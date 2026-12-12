@@ -1,0 +1,220 @@
+{
+  "archive": {
+    "name": "WinDeck-1.7.1-public.1-runtime.zip",
+    "url": "https://github.com/yuelangxu/WinDeck/releases/download/v1.7.1-public.1/WinDeck-1.7.1-public.1-runtime.zip",
+    "bytes": 549483777,
+    "sha256": "a9b9de613bc67f61c43e46279a18940500229a14782ba429a83ba2e93cf34a08"
+  },
+  "files": [
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/arm64ec_input_dlls.tzst",
+      "bytes": 558954,
+      "sha256": "a60e381bbac0c1565449fb03b948e8ec4075f39b9fe1bab859a9f150b43ebce9"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/container_pattern_common.tzst",
+      "bytes": 15482331,
+      "sha256": "a524123a7088cb612b5dc86356ccd5474db588432f4559d9247232e7a8a9d0d2"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/contents/Box64-0.4.5-415416f2b-Bionic.wcp",
+      "bytes": 2829044,
+      "sha256": "2a49a83e37467ae7b2bcfdb188f0b39a8b4541734311f1e973cc83748b2ea9e9"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/contents/FEXCore-2610.wcp",
+      "bytes": 1277714,
+      "sha256": "69671676140c9082c3bb950868a35d03bf649dc065a4704cb92b0f0141f97bea"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/contents/Proton-9.0-x86_64.wcp",
+      "bytes": 53126916,
+      "sha256": "ec90286b2b266aaa9dd4c5265383a48f05ccc96890d078cb3529e78b89cba2ea"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/ddrawrapper/cnc-ddraw.tzst",
+      "bytes": 173333,
+      "sha256": "d2aea34321200dd07a979a83c329da207d67af8e72fa182c307a39257d5e1d5b"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/ddrawrapper/dd7to9.tzst",
+      "bytes": 2931444,
+      "sha256": "60569bcd7cde3cf6914ecae66b660d36a74378e4d830de2e1df76d09a4202fdd"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/ddrawrapper/nglide.tzst",
+      "bytes": 1205148,
+      "sha256": "3f5eb40810376cdb5bb2d18ea374bbd08177053b4aa9f923b9b440ebefe0d554"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/dependencies/vulkanrt-1.3.283.0.zip",
+      "bytes": 3801606,
+      "sha256": "195a429e361e9cff6ba90fdac999f2329767fb1a4f0c1155893057b736130fea"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/dxwrapper/d8vk-1.0.txz",
+      "bytes": 1032316,
+      "sha256": "152b780e141fc960c56188031434281aba28bd9dfdeccb8f939a2e1853c5ef01"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/dxwrapper/dxvk-1.10.1.tzst",
+      "bytes": 6724726,
+      "sha256": "a1de22b82bdec1a0dabb9d52084b3d542d305327059300aa01073f43ebd24ecc"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/dxwrapper/dxvk-1.10.3-arm64ec-async.txz",
+      "bytes": 15350860,
+      "sha256": "c15f5ab5c94edf581a09e4141f04c4c42aec8b1809c7abad256acc30fef53613"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/dxwrapper/dxvk-async-1.10.3.txz",
+      "bytes": 4731772,
+      "sha256": "97b6aba0f969d81e3995ed5c11ce3abf2c3bfc916039c76d607923c634e2a497"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/dxwrapper/dxvk-sarek-1.14.1.txz",
+      "bytes": 3471480,
+      "sha256": "6d307c99d5d4fd201368400c78c6d7ad35ecc3465d134e3e5700b4650fd67053"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/extra_libs.tzst",
+      "bytes": 21125721,
+      "sha256": "965314378f251157af33bde6e33f10c464b88e981bda78062c69cdfb34e80ce9"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/leegao_bcn.tzst",
+      "bytes": 2959278,
+      "sha256": "b110763e140b08435067f9984535cf6c1bf786b4b741c87c844ce6a6fb4c64d3"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/leegao_bcn_july13.tzst",
+      "bytes": 2199808,
+      "sha256": "dd67e5701e0152f24eb97c0308d45370214b598e1973685c195338d8bc7fd7e0"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/leegao_bcn_transcode.tzst",
+      "bytes": 2927987,
+      "sha256": "5249e83d5a1921fb6b3bdd24012474854fb88e4c1cba2b01d5c7f9b1de526f4c"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/leegao_bcn_xclipse.tzst",
+      "bytes": 2108525,
+      "sha256": "37d63d2b77ef7ae4f45344b57c52bbf59ba8e4df8b36dc25d913009c44f6c633"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/libvulkan_wrapper.tar.xz",
+      "bytes": 3103336,
+      "sha256": "e634370220234bdd3c1f89c34cf3bca514c5c38d8784e64e4ce07d90da686e58"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/wrapper-default.tzst",
+      "bytes": 3830637,
+      "sha256": "b62457fd176f37b07a1d87ed8dd88491bf51e7039f7ab772e667148f8360ae35"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/wrapper-kirimu.tzst",
+      "bytes": 1090812,
+      "sha256": "719ecbb7f1d2196e3e9a231555a880f926a8f7592235187f092bfa149357dcad"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/wrapper-ld24.tzst",
+      "bytes": 5290020,
+      "sha256": "39d31e3f9f29c6f0382a20e7cd7064e007e49047057f72cb182bd6f089002da3"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/wrapper-ref4ik-v6.tzst",
+      "bytes": 5532411,
+      "sha256": "1c1a9686fbb76b65bdbeea7c10b84ced9e5348b739de289c0c86002c1787d0d7"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/wrapper-transcode.tzst",
+      "bytes": 3795109,
+      "sha256": "2005169d30ab7558b0c404ff8a3d781cddfde2f012531e097ccc95c423a706a5"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/graphics_driver/wrapper.tzst",
+      "bytes": 5725821,
+      "sha256": "9e5b2539c1b86afdfd8c144a165cfa03b9c500fe0d82ae6216a6859c00bf460f"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/imagefs.tzst",
+      "bytes": 221622108,
+      "sha256": "1e55f40c2ec283a26d50163ffdf69957b12a9890e5d0701d7db78008a74e1509"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/input_dlls.tzst",
+      "bytes": 260224,
+      "sha256": "6ad546385091393bdc3e0d69f10baebf144fccbc41b3be91ca5b35b4f0904c2f"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/layers.tzst",
+      "bytes": 4447187,
+      "sha256": "9beac20c3e2c7f2c224f2c18cc6dc253b0f70450006fc986970992c7a8814ffa"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/proton-9.0-arm64ec.tzst",
+      "bytes": 92951687,
+      "sha256": "e5e0ac1e3ad1a5492e50f97b6fe5da611a056fdee23c4a3e3903dde59837e72e"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/proton-9.0-arm64ec_container_pattern.tzst",
+      "bytes": 10309411,
+      "sha256": "9826ac61405f641ca8326335208c3e1ed5cec107f4b0354f813825ec398b841b"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/pulseaudio.tzst",
+      "bytes": 758126,
+      "sha256": "b80285a8e7f2b0db89d4935bfc90a70c06b7aad9c76137069d6517cd2e7f7666"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/ddraw.tzst",
+      "bytes": 166133,
+      "sha256": "eabb2d59ce7060767996d0c9597ee8772059126a3af01698e59a5e7905e49867"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/direct3d.tzst",
+      "bytes": 31207067,
+      "sha256": "149d55436e050bfa3fe8caf650cb97ddb2bc9fa99cd96869bd2bc4977b708fb5"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/directmusic.tzst",
+      "bytes": 337109,
+      "sha256": "eb906732d14766641edfae0b2d722c36f4632de7fa321a5844037115b513b77e"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/directplay.tzst",
+      "bytes": 429728,
+      "sha256": "70eb81449230af66286f5b4d5922dca13057600c35d4cdfe91930e966c2386d9"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/directshow.tzst",
+      "bytes": 2209278,
+      "sha256": "aa682b7ee6e5903e4571bfe5a8dc9b05d0a9f05cd860cfdc810f2ddd3745e9b4"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/directsound.tzst",
+      "bytes": 434853,
+      "sha256": "72f0e880eef1387a55602ac02b07ef26778d23c2f70d931bd2d13e92f8dc99d4"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/opengl.tzst",
+      "bytes": 8170693,
+      "sha256": "efe27f0de6a55bfb6c2e9eab79b6baaae64b35af81ce49c097de6b720f258cbb"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/vcrun2010.tzst",
+      "bytes": 1038731,
+      "sha256": "9def7b4b5c31c839d155f05e372e0e9ce4968b57f815c1abf93b7735e7d0ceb7"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/xaudio.tzst",
+      "bytes": 2329991,
+      "sha256": "2f80fd6242136b543ee2e1c8fb7daa9c0bcd0c318886ca502f84f456c83bbc43"
+    },
+    {
+      "path": "WinXclipse-0.9.6/app/src/main/assets/x86_64_input_dlls.tzst",
+      "bytes": 415584,
+      "sha256": "b877ae67f6df33dd5a5a0ef2d7078be515cf8078a5dc49db51fc9395834c11ee"
+    }
+  ]
+}

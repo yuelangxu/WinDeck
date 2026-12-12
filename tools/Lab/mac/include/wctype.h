@@ -1,0 +1,1 @@
+/* No declarations used by these two programs. */

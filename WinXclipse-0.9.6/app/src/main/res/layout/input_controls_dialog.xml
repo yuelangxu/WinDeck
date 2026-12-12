@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.winlator.cmod.widget.GestureScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:theme="@style/WinXclipseToggleControlsTheme">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.winlator.cmod.widget.GlassSpinner
+                android:id="@+id/SProfile"
+                style="@style/ComboBox"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:spinnerMode="dialog"/>
+
+            <ImageView
+                android:id="@+id/BTSettings"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:padding="10dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/settings"
+                android:src="@drawable/icon_settings"
+                app:tint="@color/colorPrimary" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/CBShowTouchscreenControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="@string/show_touchscreen_controls" />
+
+
+        <CheckBox
+            android:id="@+id/CBEnableTimeout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/enable_touchscreen_timeout"
+            android:checked="false" />
+
+        <CheckBox
+            android:id="@+id/CBAutoGrabController"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/controller_auto_grab"
+            android:checked="true" />
+
+        <CheckBox
+            android:id="@+id/CBMasterVibration"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/vibrate"
+            android:checked="true" />
+
+        <Button
+            android:id="@+id/BTTestVibration"
+            style="@style/ButtonNeutral"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:text="@string/test_vibration" />
+
+        <CheckBox
+            android:id="@+id/CBSimulateTouchScreen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/simulate_touch_screen" />
+
+        <CheckBox
+            android:id="@+id/CBDisableTouchscreenMouse"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/disable_touchscreen_mouse"
+            android:checked="false" />
+    </LinearLayout>
+</com.winlator.cmod.widget.GestureScrollView>

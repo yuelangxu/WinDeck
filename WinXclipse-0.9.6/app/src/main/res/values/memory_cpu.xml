@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_cpu_topology">Sync with Wine</string>
+    <string name="sync_cpu_topology_help">Report the selected CPU cores and their count to Wine. Uses the main CPU affinity list; 32-bit affinity stays separately configurable. Disabled by default. Requires support in the selected Wine build.</string>
+    <string name="xperf_mali_cleanup">Prepare RAM before launch</string>
+    <string name="xperf_help_mali_cleanup">Releases unused preparation memory once before launching Wine, without allocating temporary buffers to pressure the system.</string>
+</resources>

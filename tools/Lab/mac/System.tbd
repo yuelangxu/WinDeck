@@ -1,0 +1,8 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ arm64-macos, x86_64-macos ]
+install-name: '/usr/lib/libSystem.B.dylib'
+exports:
+  - targets: [ arm64-macos, x86_64-macos ]
+    symbols: [ _getwchar, _putwchar, _wcwidth, _freopen, _warn, _optarg, _read, _open, _close, _strchr, _dprintf, _getchar, _feof, _fprintf, _strtol, _getopt, _optind, _errx, ___stdinp, ___stderrp, _puts, _strlen, _write, _exit, _putchar, _strcmp, _memcpy, _memset, _getpid, ___stdoutp, _setprogname, _setlocale, _printf, _fflush, _ferror, _err, dyld_stub_binder ]
+...

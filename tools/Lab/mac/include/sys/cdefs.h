@@ -1,0 +1,5 @@
+#define __COPYRIGHT(x)
+#define __FBSDID(x)
+#define __dead2 __attribute__((noreturn))
+#define __dead __attribute__((noreturn))
+#define __RCSID(x)

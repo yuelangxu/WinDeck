@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="config_export_game">Nombre del juego (obligatorio)</string>
+    <string name="config_export_author">Autor o apodo (opcional)</string>
+    <string name="config_export_fps">FPS medios esperados (opcional)</string>
+    <string name="config_export_notes">Notas: correcciones, presets o variables (opcional)</string>
+    <string name="config_export_cover">Vista previa de la portada del juego</string>
+    <string name="config_export_find_cover">Buscar o cambiar portada en línea</string>
+    <string name="config_export_own_cover">Elegir imagen propia</string>
+    <string name="config_export_no_cover">Exportar sin portada</string>
+    <string name="config_export_compatibility">Estado de compatibilidad</string>
+    <string name="config_export_crashes">Inicia, pero se cierra inesperadamente</string>
+    <string name="config_export_menu_only">Solo el menú</string>
+    <string name="config_export_playable">Jugable</string>
+    <string name="config_export_explanation">Revisa el nombre del juego y la portada antes de guardar. La configuración se enviará automáticamente a la comunidad. El ZIP no contiene el juego ni las partidas. Compartir no requiere Discord.</string>
+    <string name="config_export_cover_empty">Ninguna portada seleccionada</string>
+    <string name="config_export_cover_preview">Esta portada se incluirá en el ZIP</string>
+    <string name="config_export_cover_loading">Preparando portada…</string>
+    <string name="config_export_cover_failed">No se pudo usar esta imagen. Se conservó la selección anterior. Elige otra imagen o exporta sin portada.</string>
+    <string name="config_export_game_required">Escribe el nombre del juego</string>
+    <string name="config_export_searching">Buscando portadas…</string>
+    <string name="config_export_search_empty">No se pudieron cargar portadas. Revisa el nombre del juego o elige una imagen propia.</string>
+    <string name="config_export_choose_cover">Elegir portada</string>
+    <string name="config_export_status_required">Selecciona el estado de compatibilidad</string>
+    <string name="config_export_failed">No se pudo exportar la configuración. Comprueba el espacio libre e inténtalo de nuevo.</string>
+    <string name="config_export_complete">Configuración exportada</string>
+    <string name="config_export_saved">Guardado en:\n%1$s</string>
+    <string name="config_export_share">Compartir ZIP</string>
+    <string name="config_export_share_unavailable">No hay una aplicación para compartir. El ZIP sigue guardado en Downloads/WinXclipse/CommunityConfigs.</string>
+    <string name="config_export_share_title">Comparte tu configuración</string>
+    <string name="config_export_catalog_tip">En Contenedores, elige Exportar configuración de la comunidad para editar el nombre del juego y la portada. Tras guardar el ZIP, elige Publicar en la comunidad o compártelo con cualquier aplicación. Los nuevos envíos aparecen sin verificación hasta que el mantenedor los revise.</string>
+    <string name="community_verified_badge">✓ Verificada</string>
+    <string name="community_verified_detail">Verificada por el mantenedor</string>
+    <string name="community_publish">Publicar en la comunidad</string>
+    <string name="community_publishing">Publicando configuración…</string>
+    <string name="community_publish_success">Configuración publicada. Aparece en el catálogo de la comunidad sin insignia de verificación hasta que el mantenedor la revise.</string>
+    <string name="community_publish_failed">No se pudo publicar la configuración. Comprueba la conexión e inténtalo de nuevo. Tu ZIP sigue guardado en Downloads/WinXclipse/CommunityConfigs.</string>
+    <string name="community_publish_limited">Límite de envíos alcanzado. Inténtalo más tarde. Tu ZIP sigue guardado.</string>
+    <string name="community_download_failed">No se pudo descargar y verificar la configuración. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="config_export_submit">Exportar y enviar</string>
+    <string name="community_cancel_submission">Cancelar envío de la configuración a la comunidad</string>
+    <string name="community_cancel_confirm">¿Retirar esta configuración de la comunidad? Se conservará el ZIP guardado en tu dispositivo.</string>
+    <string name="community_withdrawing">Retirando configuración…</string>
+    <string name="community_withdrawn">Configuración retirada de la comunidad. Tu ZIP sigue guardado.</string>
+    <string name="community_withdraw_failed">No se pudo retirar la configuración. Sigue publicada. Comprueba la conexión e inténtalo de nuevo.</string>
+</resources>

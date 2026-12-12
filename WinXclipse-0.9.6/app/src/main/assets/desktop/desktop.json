@@ -1,0 +1,294 @@
+{
+ "shortcuts": [
+  "computer",
+  "recycle",
+  "browser",
+  "downloads",
+  "library",
+  "settings",
+  "games",
+  "store",
+  "notepad",
+  "fifteen",
+  "mines",
+  "android",
+  "linux"
+ ],
+ "pinned": [
+  "browser",
+  "computer",
+  "store",
+  "library"
+ ],
+ "start": [
+  "browser",
+  "downloads",
+  "desktop",
+  "notepad",
+  "library",
+  "games",
+  "store",
+  "android",
+  "linux"
+ ],
+ "items": {
+  "computer": [
+   "Computer",
+   "computer",
+   "Drives and folders"
+  ],
+  "browser": [
+   "Internet Explorer",
+   "browser",
+   "Web browser · Android WebView"
+  ],
+  "settings": [
+   "Settings",
+   "settings",
+   "Control Panel · Device and desktop"
+  ],
+  "downloads": [
+   "Downloads",
+   "downloads",
+   "Files saved by Internet Explorer"
+  ],
+  "wifi": [
+   "Wi-Fi",
+   "wifi",
+   "Network status"
+  ],
+  "volume": [
+   "Sound",
+   "volume",
+   "Audio settings"
+  ],
+  "bluetooth": [
+   "Bluetooth",
+   "settings",
+   "Bluetooth status"
+  ],
+  "display": [
+   "Display",
+   "monitor",
+   "Brightness and screen"
+  ],
+  "calendar": [
+   "Date and time",
+   "calendar",
+   "Current date and time"
+  ],
+  "storage": [
+   "Storage",
+   "folder",
+   "Device storage"
+  ],
+  "library": [
+   "Programs",
+   "library",
+   "Installed programs"
+  ],
+  "games": [
+   "Games",
+   "games",
+   "Open a game"
+  ],
+  "store": [
+   "Get apps",
+   "store",
+   "Software and games"
+  ],
+  "desktop": [
+   "Windows desktop",
+   "monitor",
+   "Open Wine and File Manager",
+   "run"
+  ],
+  "notepad": [
+   "Notepad",
+   "notepad",
+   "Windows text editor",
+   "run"
+  ],
+  "taskmgr": [
+   "Task Manager",
+   "monitor",
+   "Windows processes",
+   "run"
+  ],
+  "winefile": [
+   "File Manager",
+   "folder",
+   "Windows file manager",
+   "run"
+  ],
+  "winecfg": [
+   "Wine configuration",
+   "settings",
+   "Windows compatibility",
+   "run"
+  ],
+  "fifteen": [
+   "Fifteen",
+   "puzzle",
+   "Sliding puzzle",
+   "run"
+  ],
+  "mines": [
+   "Mines",
+   "mines",
+   "Logic puzzle",
+   "run"
+  ],
+  "orbit": [
+   "Orbit",
+   "test",
+   "Direct3D 9 test",
+   "run"
+  ],
+  "shader": [
+   "Shader check",
+   "test",
+   "Direct3D 11 test",
+   "run"
+  ],
+  "tests": [
+   "Diagnostics",
+   "test",
+   "Graphics checks"
+  ],
+  "profile": [
+   "Performance",
+   "monitor",
+   "Switch graphics profile",
+   "profile"
+  ],
+  "engine": [
+   "Change engine",
+   "settings",
+   "Switch workspaces",
+   "engine"
+  ],
+  "reports": [
+   "Test results",
+   "test",
+   "Graphics reports",
+   "reports"
+  ],
+  "personal": [
+   "Personalize",
+   "wallpaper",
+   "Themes and wallpaper"
+  ],
+  "panel": [
+   "Control Panel",
+   "settings",
+   "Hardware and personalization"
+  ],
+  "help": [
+   "Help and support",
+   "help",
+   "Touch controls and tips"
+  ],
+  "license": [
+   "Credits",
+   "help",
+   "Software licenses",
+   "license"
+  ],
+  "native": [
+   "Classic library",
+   "library",
+   "Classic app library",
+   "library"
+  ],
+  "power": [
+   "Shut down",
+   "power",
+   "Close WinDeck only",
+   "power"
+  ],
+  "recycle": [
+   "Recycle Bin",
+   "recycle",
+   "Restore deleted files"
+  ],
+  "documents": [
+   "Documents",
+   "documents",
+   "WinDeck documents"
+  ],
+  "shared": [
+   "Device storage",
+   "disk",
+   "Android shared storage"
+  ],
+  "drive": [
+   "Library (D:)",
+   "disk",
+   "Windows software"
+  ],
+  "android": [
+   "Android Apps",
+   "monitor",
+   "Open apps on this device"
+  ],
+  "linux": [
+   "Linux Terminal",
+   "run",
+   "ARM64 shell · BusyBox"
+  ],
+  "homefolder": [
+   "Desktop",
+   "folder",
+   "Desktop files"
+  ],
+  "system": [
+   "Local Disk (C:)",
+   "disk",
+   "Windows files"
+  ],
+  "deviceDownloads": [
+   "Device downloads",
+   "downloads",
+   "Android Download folder"
+  ]
+ },
+ "downloads": [
+  [
+   "notepad",
+   "Notepad++",
+   "notepad",
+   "Text editor · 8.4 MB"
+  ],
+  [
+   "7zip",
+   "7-Zip",
+   "archive",
+   "File manager · 1.7 MB"
+  ],
+  [
+   "jpegview",
+   "JPEGView",
+   "wallpaper",
+   "Image viewer · 9 MB"
+  ],
+  [
+   "powder",
+   "The Powder Toy",
+   "powder",
+   "Physics sandbox · 8.7 MB"
+  ],
+  [
+   "armagetron",
+   "Armagetron Advanced",
+   "arena",
+   "3D racing · 3 MB"
+  ],
+  [
+   "lix",
+   "Lix",
+   "games",
+   "Action puzzle · 25.5 MB"
+  ]
+ ]
+}

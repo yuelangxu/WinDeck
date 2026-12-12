@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>TabKit</string>
+  <key>CFBundleIdentifier</key><string>dev.windeck.fixture.tabkit</string>
+  <key>CFBundleName</key><string>TabKit</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+</dict>
+</plist>

@@ -1,0 +1,47 @@
+package com.winlator.cmod.renderer.effects;
+
+import com.winlator.cmod.renderer.RenderTarget;
+import com.winlator.cmod.renderer.material.ShaderMaterial;
+
+public abstract class Effect {
+    // Instance field for the shader material
+    private ShaderMaterial material;
+
+    // Constructor
+    public Effect() {
+        // Initialize the material (if needed)
+    }
+
+    // Abstract method to be implemented by subclasses for creating the material
+    protected ShaderMaterial createMaterial() {
+        // Returning null indicates that the subclass is responsible for creating the material
+        return null;
+    }
+
+    // Returns the material associated with this effect
+    public ShaderMaterial getMaterial() {
+        // If material is not initialized, create it using the abstract method
+        if (material == null) {
+            material = createMaterial();
+        }
+        return material;
+    }
+
+    /** Optional hook for effects that need to capture or analyse the input. */
+    public void onPreRender(RenderTarget readBuffer, RenderTarget writeBuffer) {
+    }
+
+    /** Releases material resources on the GL thread. */
+    public void destroy() {
+        if (material != null) {
+            material.destroy();
+            material = null;
+        }
+    }
+
+    public void invalidateContext() {
+        if (material != null) { material.invalidateContext(); material = null; }
+    }
+
+    public void retryFailedMaterial() { if (material != null) material.retryFailedBuild(); }
+}

@@ -1,0 +1,32 @@
+{
+  "abi": "arm64-v8a",
+  "stock": {
+    "libadrenotools.so": "f8ac3538cee0fe0b1fb14b12d067da8afa1c53bb2645a38aa662d09ea02d6502",
+    "libapex.so": "f6482d0d6417e14b4294886cf2df5da9f57fe9633e6c44dc60e29c2ddb2f34be",
+    "libc++_shared.so": "92ee8da641b969254cc8723f64aa115d36c8ffa87115e38bc9cb89e3eefee839",
+    "libevshim.so": "d173fe71f18dc021bb4414d795fbe4cbb929c995a28af08f03d5514aa83d80bb",
+    "libfakeinput.so": "05702c842b62b41ce3ef12965298dedeb1fcc8b2a81ee07c222207a00cf8f7e3",
+    "libfile_redirect_hook.so": "fc8240eb33a1ca697eb8aa8141f77dde39a2b9e0f247387af6487466d607724c",
+    "libgsl_alloc_hook.so": "8e3d9b03e4450bf86e604abd0db06717b4440866af9751233ca9b86484525de6",
+    "libhook_impl.so": "117933af1dc74c4b582f3d955306b6b9ebeb477df322ad04312c5b79e194f54c",
+    "libltdl.so": "9edbccc42de49244d42a5e8fdc001828cf5a5512f1705419bcd96e23783c2998",
+    "libmain_hook.so": "7cc389bf737b9c1a0902df99bdbafb070e34bf38b7604aa52088b7bf365dbe73",
+    "libopenxr_loader.so": "b4d356dbdeb64909ae9fc1cfc2c00e23c3709c6a89c3e2510eb99826e5881ad6",
+    "libpatchelf.so": "d916f0add893435ebda90befeff00a9bacce560668c778c7bf752bc3b06d3aeb",
+    "libpulse.so": "3a97a458ffc70732d167855bc97c7dea39cb338bfa7d74d4c851ab27f2ec2d54",
+    "libpulseaudio.so": "a9511cd0984a12f235752af98c11f8a31971b10c1d62da324996d8c8a7e1d0c1",
+    "libpulsecommon-13.0.so": "c008c397967eb26fbc9bb1164998d8b62dc79179c8be27f299d5375f177981e1",
+    "libpulsecore-13.0.so": "06bc87b6f725ee2e405648bc375eb7c3c2569731eae8d37ad8ccd31e8fa7f865",
+    "libSDL2.so": "34a7a26aa4b3138f1e4fc32776e1e65ccd53a37d06978f8f9be7846759cde168",
+    "libsndfile.so": "2df0fde1f7bbc4b9839e890ff8ab5dd3b73c82e31eb140be4f804c3dcb44fc2f",
+    "libVkLayer_PerfCache.so": "5f77c0dfaf52a1ecbfd68a44a66414302ef3184ba9799ae1a2f79f3f60fbaa0c",
+    "libwinlator.so": "27e57f27a020935d0e478d235b6ea4f328a1bff6556a58d8309d1980b6fae0ea",
+    "libwinx_displayx_layer.so": "cf9b19b66aa67bd426ec95854d7d31add8a701207f7a262debedde2a70d06221",
+    "libwinx_memory.so": "6a2304c424233cf12e524b069ac59269197496341b767f7206797a4f13fb9df3",
+    "libwinx_vulkan.so": "46cc70293dbfbd0819cf5b439acb73af6f9ce10b475c1670ff835434ee77f171"
+  },
+  "dependencies": {
+    "libconscrypt_jni.so": "08f8922319958d56118d3f622b56666298d92234aeedcc401047b5602121d614",
+    "libzstd-jni-1.5.2-3.so": "e7f9255ce970c4c0e6aaf3d7c22722990d62bd66867e27b0298b3bb55ee0c255"
+  }
+}

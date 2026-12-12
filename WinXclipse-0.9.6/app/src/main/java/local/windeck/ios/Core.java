@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: MIT
+package local.windeck.ios;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import static local.windeck.ios.MachImage.*;
+
+/** A small interpreter, no host instruction execution and no system-call path. */
+final class Core {
+    static final int STEP_LIMIT=16000;
+    private static final long STACK=0x400000000L, EXIT=-4;
+    private final long[] x=new long[32], d=new long[32];
+    private final ByteBuffer stack=ByteBuffer.allocate(16384).order(ByteOrder.LITTLE_ENDIAN);
+    private final MachImage image;
+    private final Display display;
+    private boolean zero;
+    int steps;
+    Core(MachImage image,Display display) {
+        this.image=image; this.display=display;
+        x[31]=STACK+stack.capacity();
+        x[30]=EXIT;
+        if(display.hasTouch()) x[0]=Display.TOUCH;
+    }
+    void callback(EventLoop.Method method,long sender) {
+        x[0]=method.target; x[1]=method.sel; x[2]=sender;
+    }
+    private long read(long a,int n) {
+        boolean local=a>=STACK && a<=STACK+stack.capacity()-n;
+        ByteBuffer buf=local?stack:image.data;
+        int p=local?(int)(a-STACK):image.offset(a,n,1);
+        return n==4 ? buf.getInt(p)&0xffffffffL : buf.getLong(p);
+    }
+    private void write(long a,long v,int n) {
+        boolean local=a>=STACK && a<=STACK+stack.capacity()-n;
+        ByteBuffer buf=local?stack:image.data;
+        int p=local?(int)(a-STACK):image.offset(a,n,2);
+        if(n==4) buf.putInt(p,(int)v); else buf.putLong(p,v);
+    }
+    void putScalar(long ptr,double value) {
+        if(ptr!=0) {
+            require((ptr&7)==0 && ptr>=x[31] && ptr<=STACK+stack.capacity()-8,"OUT_POINTER");
+            write(ptr,Double.doubleToRawLongBits(value),8);
+        }
+    }
+    private long once() {
+        long predicate=x[0],block=x[1];
+        require((predicate&7)==0 && image.globalBlocks.contains(block),"ONCE_BLOCK");
+        int p=image.offset(predicate,8,3),q=image.offset(block,32,1);
+        require(image.data.getLong(q)==0x601 && image.data.getInt(q+8)==0x50000000,"BLOCK_FLAGS");
+        long invoke=image.data.getLong(q+16);
+        image.fetch(invoke);
+        if(image.onceTokens.contains(predicate)) {
+            require(image.data.getLong(p)==-1,"ONCE_STATE");
+            return 0;
+        }
+        require(image.data.getLong(p)==0 && image.onceTokens.size()<64,"ONCE_TOKEN");
+        image.onceTokens.add(predicate);
+        image.data.putLong(p,-1);
+        x[0]=block;
+        return invoke;
+    }
+    private static int sign(int val,int width) { return val<<(32-width)>>(32-width); }
+    private long reg(int i) { return i==31 ? 0 : x[i]; }
+    private void set(int i,long value) { if(i!=31) x[i]=value; }
+    private void pair(int op,int rn,int rt) {
+        int rt2=(op>>>10)&31, mode=(op>>>23)&3;
+        int delta=sign(op>>>15,7)*8;
+        long addr=x[rn]+(mode==1?0:delta);
+        boolean fp=(op&0x04000000)!=0;
+        require(mode!=0 && rn==31,"PAIR_MODE");
+        if((op&0x00400000)!=0) {
+            long first=read(addr,8), second=read(addr+8,8);
+            if(fp) { d[rt]=first; d[rt2]=second; }
+            else { set(rt,first); set(rt2,second); }
+        } else {
+            write(addr,fp?d[rt]:reg(rt),8);
+            write(addr+8,fp?d[rt2]:reg(rt2),8);
+        }
+        if(mode!=2) x[rn]+=delta;
+    }
+    int run(long pc,double px,double py) {
+        return run(pc,px,py,STEP_LIMIT);
+    }
+    int run(long pc,double px,double py,int budget) {
+        require(budget>=0 && budget<=STEP_LIMIT,"BUDGET");
+        d[0]=Double.doubleToRawLongBits(px);
+        d[1]=Double.doubleToRawLongBits(py);
+        while(steps<budget) {
+            steps++;
+            long at=pc;
+            int op=image.fetch(pc);
+            pc+=4;
+            int rt=op&31, rn=(op>>>5)&31, rm=(op>>>16)&31;
+            int imm=(op>>>10)&4095;
+            int rel=sign(op>>>5,19)*4;
+            if(op==0xd65f03c0) {
+                if(x[30]==EXIT) {
+                    require(x[31]==STACK+stack.capacity(),"UNBALANCED_STACK");
+                    return (int)x[0];
+                }
+                pc=x[30];
+            } else if(op==0xd503201f) {
+                continue;
+            } else if((op&0x7c000000)==0x14000000) {
+                long target=at+sign(op,26)*4L;
+                if(op<0) x[30]=pc;
+                String call=image.calls.get(target);
+                if(call==null) pc=target;
+                else {
+                    if(image.loop!=null && "_objc_msgSend".equals(call) && image.loop.handles(x[0],x[1])) {
+                        EventLoop.Method method=image.loop.lookup(x[0],x[1]);
+                        display.record(call); display.record(method.label);
+                        pc=method.pc;
+                        continue;
+                    }
+                    if("_dispatch_once".equals(call)) {
+                        require(op<0,"ONCE_CALL");
+                        display.record(call);
+                        long block=once();
+                        if(block!=0) {display.record("global block invoke");pc=block;}
+                        continue;
+                    }
+                    display.invoke(call,image,x,d,this);
+                    // A tail call through a validated import stub returns to the caller's LR.
+                    if(op>=0) {
+                        if(x[30]==EXIT) {
+                            require(x[31]==STACK+stack.capacity(),"UNBALANCED_STACK");
+                            return (int)x[0];
+                        }
+                        pc=x[30];
+                    }
+                }
+            } else if((op&0xff800000)==0x92800000) {
+                set(rt,~(((op>>>5)&65535L)<<(((op>>>21)&3)*16)));
+            } else if((op&0xffc00000)==0xd1000000) {
+                x[rt]=x[rn]-imm;
+            } else if((op&0xffc00000)==0xb1000000) {
+                long v=x[rn]+imm;zero=v==0;set(rt,v);
+            } else if((op&0x7fe0fc00)==0x1a800000) {
+                long val=zero?reg(rn):reg(rm);
+                set(rt,op<0?val:val&0xffffffffL);
+            } else if((op&0xffc00000)==0xb9800000) {
+                set(rt,(int)read(x[rn]+imm*4,4));
+            } else if((op&0xffe0fc00)==0xf8607800) {
+                set(rt,read(x[rn]+8*reg(rm),8));
+            } else if((op&0xffc00000)==0xfd400000) {
+                d[rt]=read(x[rn]+8*imm,8);
+            } else if((op&0xffa00000)==0xf8000000) {
+                int mode=(op>>>10)&3,delta=sign(op>>>12,9);
+                require(mode!=2 && (mode==0 || rn!=rt),"INDEX_MODE");
+                long addr=x[rn]+(mode==1?0:delta);
+                if((op&0x400000)!=0)set(rt,read(addr,8));else write(addr,reg(rt),8);
+                if(mode!=0)x[rn]+=delta;
+            } else if((op&0xfffffc00)==0x12000c00) {
+                set(rt,reg(rn)&15);
+            } else if((op&0x7f800000)==0x52800000) {
+                int shift=((op>>>21)&3)*16;
+                require(op<0 || shift<32,"MOVZ");
+                set(rt,((op>>>5)&65535L)<<shift);
+            } else if((op&0xff800000)==0x72800000) {
+                int shift=(op>>>21&1)*16;
+                set(rt,((reg(rt)&~(65535L<<shift))|(((op>>>5)&65535L)<<shift))&0xffffffffL);
+            } else if((op&0xffc00000)==0xf9000000) {
+                write(x[rn]+8*imm,reg(rt),8);
+            } else if((op&0xffc00000)==0x11000000) {
+                x[rt]=(x[rn]+imm)&0xffffffffL;
+            } else if((op&0xbfe0fc00)==0x0b000000) {
+                set(rt,(reg(rn)+((op&0x40000000)==0?reg(rm):-reg(rm)))&0xffffffffL);
+            } else if((op&0xffe0fc00)==0x9ba07c00) {
+                set(rt,(reg(rn)&0xffffffffL)*(reg(rm)&0xffffffffL));
+            } else if((op&0xffe00000)==0x1b000000) {
+                long product=reg(rn)*reg(rm);
+                set(rt,(reg((op>>>10)&31)+((op&0x8000)==0?product:-product))&0xffffffffL);
+            } else if((op&0xffc0fc00)==0xd340fc00) {
+                set(rt,reg(rn)>>>((op>>>16)&63));
+            } else if((op&0xffe0fc00)==0x53007c00) {
+                set(rt,((int)reg(rn)>>>((op>>>16)&31))&0xffffffffL);
+            } else if((op&0xfffffc00)==0x12003c00) {
+                set(rt,reg(rn)&65535);
+            } else if((op&0x9f000000)==0x10000000) {
+                set(rt,at+sign(((op>>>5)&0x7ffff)<<2|((op>>>29)&3),21));
+            } else if((op&0xffe0fc00)==0x38604800) {
+                long ptr=x[rn]+(reg(rm)&0xffffffffL);
+                set(rt,image.data.get(image.offset(ptr,1,1))&255);
+            } else if((op&0xfe000000)==0x36000000) {
+                if(((reg(rt)>>>((op>>>19)&31))&1)==((op>>>24)&1))pc=at+sign(op>>>5,14)*4L;
+            } else if((op&0xfffffc00)==0x1e630000) {
+                d[rt]=Double.doubleToRawLongBits((double)(reg(rn)&0xffffffffL));
+            } else if((op&0xfffffc00)==0x1e790000) {
+                double value=Double.longBitsToDouble(d[rn]);
+                set(rt,Math.min(0xffffffffL,Math.max(0L,(long)value)));
+            } else if((op&0xffe0fc00)==0x1e600800) {
+                d[rt]=Double.doubleToRawLongBits(Double.longBitsToDouble(d[rn])*Double.longBitsToDouble(d[rm]));
+            } else if((op&0xffe0ffe0)==0xaa0003e0) {
+                set(rt,reg(rm));
+            } else if((op&0xffc00000)==0x91000000) {
+                x[rt]=x[rn]+imm;
+            } else if((op&0xffc00000)==0x51000000) {
+                long result=(x[rn]-imm)&0xffffffffL;
+                x[rt]=result;
+            } else if((op&0xffe08000)==0x2a000000) {
+                int left=(int)reg(rm)<<((op>>>10)&31);
+                set(rt,((int)reg(rn)|left)&0xffffffffL);
+            } else if((op&0xffe08000)==0x53000000) {
+                int shift=(op>>>16)&31;
+                require(((op>>>10)&31)+1==shift,"UNSUPPORTED_UBFM");
+                set(rt,(reg(rn)<<(32-shift))&0xffffffffL);
+            } else if((op&0xff000000)==0x18000000) {
+                set(rt,read(at+rel,4));
+            } else if((op&0xffc00000)==0xf9400000) {
+                set(rt,read(x[rn]+8*imm,8));
+            } else if((op&0xff000000)==0x58000000) {
+                set(rt,read(at+rel,8));
+            } else if((op&0xff000000)==0x5c000000) {
+                d[rt]=read(at+rel,8);
+            } else if((op&0x9f000000)==0x90000000) {
+                int pages=sign(((op>>>5)&0x7ffff)<<2 | ((op>>>29)&3),21);
+                set(rt,(at&~4095L)+pages*4096L);
+            } else if((op&0xffc00000)==0xb9400000) {
+                set(rt,read(x[rn]+4*imm,4));
+            } else if((op&0xffc00000)==0xb9000000) {
+                write(x[rn]+4*imm,reg(rt),4);
+            } else if((op&0xfe000000)==0xa8000000 || (op&0xfe000000)==0x6c000000) {
+                pair(op,rn,rt);
+            } else if((op&0xff000000)==0xb4000000) {
+                if(reg(rt)==0) pc=at+rel;
+            } else if((op&0xffc0001f)==0xf100001f) {
+                zero=(x[rn]==imm);
+            } else if((op&0xff00001e)==0x54000000) {
+                if(zero==((op&1)==0)) pc=at+rel;
+            } else if((op&0xff000000)==0x34000000) {
+                if((int)reg(rt)==0) pc=at+rel;
+            } else if((op&0xffc0001f)==0x7100001f) {
+                zero=((int)x[rn]==imm);
+            } else if((op&0xffffffe0)==0x1a9f17e0) {
+                set(rt,zero?1:0);
+            } else if((op&0xfffffc00)==0x1e604000) {
+                d[rt]=d[rn];
+            } else if((op&0xfffffc00)==0x9e670000) {
+                d[rt]=reg(rn);
+            } else if((op&0xffe01fe0)==0x1e601000) {
+                int f=(op>>>13)&255;
+                long exponent=((f&64)==0?1024L:1020L)+((f>>>4)&3);
+                d[rt]=((long)(f>>>7)<<63)|(exponent<<52)|((long)(f&15)<<48);
+            } else if((op&0xfffffc00)==0x1e620000) {
+                d[rt]=Double.doubleToRawLongBits((int)reg(rn));
+            } else if((op&0xffff8000)==0x1e428000) {
+                int fractionBits=64-((op>>>10)&63);
+                d[rt]=Double.doubleToRawLongBits(Math.scalb((double)(int)reg(rn),-fractionBits));
+            } else if((op&0xfffffc00)==0x1e780000) {
+                set(rt,((int)Double.longBitsToDouble(d[rn]))&0xffffffffL);
+            } else if((op&0xffe0fc00)==0x1e601800) {
+                d[rt]=Double.doubleToRawLongBits(Double.longBitsToDouble(d[rn])/Double.longBitsToDouble(d[rm]));
+            } else if((op&0xffe0fc00)==0x1e602800) {
+                d[rt]=Double.doubleToRawLongBits(Double.longBitsToDouble(d[rn])+Double.longBitsToDouble(d[rm]));
+            } else throw fault("OP_"+Integer.toHexString(op)+"_AT_"+Long.toHexString(at));
+        }
+        throw fault("STEP_LIMIT");
+    }
+}

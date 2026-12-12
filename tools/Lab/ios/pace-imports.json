@@ -1,0 +1,6 @@
+{
+  "/usr/lib/libobjc.A.dylib": ["_objc_alloc","__objc_empty_cache"],
+  "/System/Library/Frameworks/UIKit.framework/UIKit": ["_OBJC_CLASS_$_UIWindow","_OBJC_CLASS_$_UIButton"],
+  "/System/Library/Frameworks/Foundation.framework/Foundation": ["_OBJC_CLASS_$_NSTimer"],
+  "/System/Library/Frameworks/QuartzCore.framework/QuartzCore": ["_CACurrentMediaTime"]
+}

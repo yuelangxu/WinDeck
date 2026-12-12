@@ -1,0 +1,53 @@
+# WinDeck
+
+WinDeck is an experimental ARM64 Android desktop for selected Windows applications and games, with a file manager, resizable windows and an embedded compatibility lab for a limited set of macOS and iOS programs.
+
+This public edition is based on the completed **1.7.1** source snapshot. Version **1.7.1-public.1** replaces private-evaluation artwork, audio and fonts, removes workstation details and excludes development tests and recordings. Work in progress from later versions is not included.
+
+## Download
+
+[Download the public APK and source assets](https://github.com/yuelangxu/WinDeck/releases/tag/v1.7.1-public.1). Install the ARM64 APK on Android 8.0 or later. The APK already includes its runtime data; the separate runtime ZIP is only needed when building from source.
+
+The public APK has a new generic signing key. Back up your data before replacing an installation signed with a different key. Never publish the `private` folder.
+
+## Compatibility
+
+- Windows programs use the Wine/Proton and Box64 stack inherited from WinXclipse/Winlator. Compatibility and speed depend on the device, driver and application.
+- The desktop provides file navigation, downloads, document handling, window movement and resizing.
+- The Mac and iOS lab interprets a narrow supported subset used by the included open-source examples. It does not provide general compatibility with modern commercial Mac or iOS software. No Apple operating system, SDK or firmware is bundled.
+- The optional Android-window helper requires an authorized ADB connection to a computer. Start `Android Windows.cmd` or `tools/Start-AndroidWindows.ps1`.
+
+The APK intentionally targets Android API 28 because this runtime executes binaries from app data. Some native libraries retain 4 KB alignment, so devices requiring 16 KB compatibility may fail. This is a sideloaded research build; 60 FPS and broad game compatibility have not been established.
+
+## Build on Windows
+
+Install JDK 17 and Android SDK platform 35 with build-tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME` (or `ANDROID_SDK_ROOT`). Gradle 8.14 is bootstrapped with a verified wrapper.
+
+```powershell
+.\Initialize-Runtime.ps1
+.\New-Key.ps1
+.\Build.ps1
+```
+
+`Initialize-Runtime.ps1` downloads the versioned runtime ZIP, verifies its hash and every extracted file. For an offline copy, pass `-ArchivePath PATH_TO_RUNTIME_ZIP`. Large compressed runtime assets live in the Release rather than Git history. The APK output is `WinXclipse-0.9.6/app/build/outputs/apk/release/app-release.apk`.
+
+`Build.ps1 -Offline` uses an existing Gradle/dependency cache. Each developer controls their own signing key. Keep it to publish compatible updates.
+
+## Source layout
+
+| Path | Contents |
+| --- | --- |
+| `WinXclipse-0.9.6/app/src/main/java` | Android application, desktop bridge and compatibility engines |
+| `WinXclipse-0.9.6/app/src/main/cpp` | Native runtime source |
+| `WinXclipse-0.9.6/app/src/main/assets/desktop` | Desktop UI and licensed guest examples |
+| `tools/Lab` | Source and build tools for bundled guest examples |
+| `tools/WinSwitch`, `tools/D3D11`, `tools/Orbit.cpp` | Windows integration and built-in diagnostic/demo programs |
+| `docs` | Public export, artwork and runtime provenance |
+
+Native `libwinlator.so` can be rebuilt separately with `tools/RebuildWinlator.py` using Android NDK 28, CMake, Ninja and Khronos OpenXR headers. It verifies exports before producing an isolated result. The default Android build packages the recorded native libraries.
+
+## License and credits
+
+The application is GPL-3.0; included components retain their own licenses. See [LICENSE](LICENSE), [third-party notices](WinXclipse-0.9.6/THIRD_PARTY_NOTICES.md), [artwork](docs/ARTWORK.md), [runtime provenance](docs/RUNTIME.md) and [public export policy](docs/PRIVACY.md).
+
+This project builds on WinXclipse, Winlator, Wine/Proton, Box64, DXVK, GameNative, scrcpy and the other credited upstream projects. Original copyright and author notices are preserved. Microsoft, Apple, Steam and GOG marks belong to their respective owners; WinDeck is independent of them.

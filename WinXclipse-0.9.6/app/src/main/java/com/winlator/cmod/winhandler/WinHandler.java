@@ -1,0 +1,1858 @@
+package com.winlator.cmod.winhandler;
+
+import static com.winlator.cmod.inputcontrols.ExternalController.TRIGGER_IS_AXIS;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.LocalServerSocket;
+import android.net.LocalSocket;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+
+import androidx.preference.PreferenceManager;
+
+import com.winlator.cmod.XServerDisplayActivity;
+import com.winlator.cmod.contentdialog.ContentDialog;
+import com.winlator.cmod.contentdialog.ControllerAssignmentDialog;
+import com.winlator.cmod.core.StringUtils;
+import com.winlator.cmod.inputcontrols.ControllerManager;
+import com.winlator.cmod.inputcontrols.ControlsProfile;
+import com.winlator.cmod.inputcontrols.ExternalController;
+import com.winlator.cmod.inputcontrols.FakeInputWriter;
+import com.winlator.cmod.inputcontrols.GamepadState;
+import com.winlator.cmod.math.Mathf;
+import com.winlator.cmod.xserver.XServer;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.MappedByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * WinHandler
+ * - UDP protocol with winhandler.exe
+ * - Publishes controller state to UDP and memory-mapped files
+ * - Applies gyro to P1 RX/RY
+ * - Applies per-slot turbo (autofire) when writing to SHM
+ */
+public class WinHandler {
+    private static final String TAG = "WinHandler";
+
+    // --- Networking ----------------------------------------------------------
+    private static final short SERVER_PORT = 7947;
+    private static final short CLIENT_PORT = 7946;
+
+    public static final byte FLAG_INPUT_TYPE_XINPUT = 0x04;
+    public static final byte FLAG_INPUT_TYPE_DINPUT = 0x08;
+    public static final byte DEFAULT_INPUT_TYPE = 0;
+
+    private static final int PACKET_BYTES = 64;
+    private static final int EXEC_BYTES = PACKET_BYTES - 13;
+    private volatile DatagramSocket socket;
+    private InetAddress localhost;
+    private final ByteBuffer sendData = ByteBuffer.allocate(PACKET_BYTES).order(ByteOrder.LITTLE_ENDIAN);
+    // One extra byte distinguishes an oversize datagram from a valid full frame.
+    private final ByteBuffer receiveData = ByteBuffer.allocate(PACKET_BYTES + 1).order(ByteOrder.LITTLE_ENDIAN);
+    private final DatagramPacket sendPacket = new DatagramPacket(sendData.array(), PACKET_BYTES);
+    private final DatagramPacket receivePacket = new DatagramPacket(receiveData.array(), receiveData.capacity());
+
+    private final ArrayDeque<Runnable> actions = new ArrayDeque<>();
+    private final List<Integer> gamepadClients = new CopyOnWriteArrayList<>();
+
+    private volatile boolean initReceived;
+    private volatile boolean running;
+    private boolean stopped; // guarded by actions
+    private byte inputType = DEFAULT_INPUT_TYPE;
+
+    // --- Context / managers --------------------------------------------------
+    private final XServerDisplayActivity activity;
+    private final ControllerManager controllerManager;
+    private SharedPreferences preferences;
+    private OnGetProcessInfoListener onGetProcessInfoListener;
+
+    // --- Controller assignment ----------------------------------------------
+    public static final int MAX_PLAYERS = 4; // P1..P4
+    private final MappedByteBuffer[] extraGamepadBuffers = new MappedByteBuffer[MAX_PLAYERS - 1]; // P2..P4
+    private final ExternalController[] extraControllers   = new ExternalController[MAX_PLAYERS - 1];
+    private MappedByteBuffer gamepadBuffer; // P1
+    private final FakeInputWriter[] fakeInputWriters = new FakeInputWriter[MAX_PLAYERS];
+    private File fakeInputDir;
+
+    private ExternalController currentController; // P1
+    private byte triggerType;                     // trigger mapping
+    private boolean xinputDisabled;               // for exclusive mouse mode
+    private boolean xinputDisabledInitialized = false;
+
+    private final java.util.Set<String>  ignoredGroups    = new java.util.HashSet<>();
+    private final java.util.Set<Integer> ignoredDeviceIds = new java.util.HashSet<>();
+    private boolean isShowingAssignDialog = false;
+
+    private boolean virtualExclusiveP1 = true;
+
+    // --- Gyro state ----------------------------------------------------------
+    private boolean gyroEnabled = false;
+    private boolean isToggleMode = false;
+    private boolean isGyroActive = false;       // live armed state (toggle/hold)
+    private boolean processGyroWithLeftTrigger = false;
+    private int     gyroTriggerButton;
+
+    // tuning
+    private float gyroSensitivityX = 0.35f;
+    private float gyroSensitivityY = 0.25f;
+    private float smoothingFactor  = 0.45f;
+    private boolean invertGyroX    = true;
+    private boolean invertGyroY    = false;
+    private float gyroDeadzone     = 0.01f;
+
+    // filtered output applied to RX/RY
+    private float smoothGyroX = 0f;
+    private float smoothGyroY = 0f;
+    private float gyroX = 0f;
+    private float gyroY = 0f;
+
+    private float lastSentGX = 0f;
+    private float lastSentGY = 0f;
+    private static final float EPS = 1e-4f; // snap-to-zero threshold
+
+    // virtual gamepad cache (for when no physical P1 controller exists)
+    private GamepadState lastVirtualState;
+    private volatile boolean hasVirtualState = false;
+
+    private boolean gyroToLeftStick = false;   // new
+    public void setGyroToLeftStick(boolean v) { this.gyroToLeftStick = v; }
+
+    private boolean lastVirtualActivatorPressed = false;
+
+    // --- Rumble cache per-slot ----------------------------------------------
+    private final short[] lastLow  = new short[MAX_PLAYERS];
+    private final short[] lastHigh = new short[MAX_PLAYERS];
+    private Thread rumblePollerThread;
+    // Throttle: o guest atualiza o SHM ate 60x/s; disparar um one-shot a cada
+    // poll empilha vibracoes sobrepostas e deixa o motor preso ("bugando"),
+    // ainda mais com gravacao de tela/ADB comendo CPU. Segura re-triggers.
+    private final long[] lastRumbleVibrateMs = new long[MAX_PLAYERS];
+    private static final long RUMBLE_MIN_INTERVAL_MS = 70L;
+    private static final long RUMBLE_ONESHOT_MS = 100L;
+    private final boolean[] phoneRumbleActive = new boolean[MAX_PLAYERS];
+
+    // --- Turbo (autofire) ----------------------------------------------------
+    private static final int BUTTON_COUNT = 15; // length of sdlButtons
+    private final ThreadLocal<byte[]> sdlButtonsScratch = ThreadLocal.withInitial(() -> new byte[BUTTON_COUNT]);
+    private static final int MAX_SLOTS = MAX_PLAYERS; // 4
+    private final boolean[][] turboEnabled = new boolean[MAX_SLOTS][BUTTON_COUNT];
+    private final boolean[] includeTriggers = new boolean[MAX_SLOTS];
+    private final long[] lastTurboTick = new long[MAX_SLOTS];
+    // Shared on/off phase: simple and light. All slots flip together.
+    private volatile boolean turboPhaseOn = true;
+    private static final int TURBO_PERIOD_MS = 33;   // ~15 Hz
+    private static final int TURBO_TICK_MS   = 8;    // check often; flip every TURBO_PERIOD_MS
+    private volatile long turboLastFlipMs = 0;
+
+    private volatile boolean anyTurboEnabled = false;
+
+    // ------------------------------------------------------------------------
+
+    public WinHandler(XServerDisplayActivity activity) {
+        this.activity = activity;
+        this.controllerManager = ControllerManager.getInstance();
+        this.preferences = PreferenceManager.getDefaultSharedPreferences(activity.getBaseContext());
+    }
+
+    // ========================== Public control ===============================
+
+    public void start() {
+        // Create/Map shared memory files (P1 + P2..P4)
+        try {
+            // P1
+            File gamepadDir = new File(activity.getFilesDir(), "imagefs/tmp");
+            String p1Path = new File(gamepadDir, "gamepad.mem").getAbsolutePath();
+            File p1 = new File(p1Path);
+            p1.getParentFile().mkdirs();
+            try (RandomAccessFile raf = new RandomAccessFile(p1, "rw")) {
+                raf.setLength(64);
+                gamepadBuffer = raf.getChannel().map(FileChannel.MapMode.READ_WRITE, 0, 64);
+                gamepadBuffer.order(ByteOrder.LITTLE_ENDIAN);
+                Log.i(TAG, "Mapped SHM for Player 1");
+            }
+
+            // P2..P4
+            for (int i = 0; i < extraGamepadBuffers.length; i++) {
+                String path = new File(gamepadDir, "gamepad" + (i + 1) + ".mem").getAbsolutePath();
+                File f = new File(path);
+                try (RandomAccessFile raf = new RandomAccessFile(f, "rw")) {
+                    raf.setLength(64);
+                    extraGamepadBuffers[i] = raf.getChannel().map(FileChannel.MapMode.READ_WRITE, 0, 64);
+                    extraGamepadBuffers[i].order(ByteOrder.LITTLE_ENDIAN);
+                    Log.i(TAG, "Mapped SHM for Player " + (i + 2));
+                }
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "FATAL: Failed to create memory-mapped file(s).", e);
+        }
+
+        startTransport();
+        startRumblePoller();
+    }
+
+    public void stop() {
+        stopTransport();
+        stopVibrationListener();
+        // Garante que nenhum motor fica preso ligado ao sair da sessao.
+        try {
+            for (int s = 0; s < MAX_PLAYERS; s++) {
+                lastLow[s] = 0; lastHigh[s] = 0;
+                lastRumbleVibrateMs[s] = 0L;
+                phoneRumbleActive[s] = false;
+            }
+            stopVibration(0, currentController);
+            for (int i = 0; i < extraControllers.length; i++) stopVibration(i + 1, extraControllers[i]);
+            try {
+                Vibrator phone = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+                if (phone != null) phone.cancel();
+            } catch (Exception ignored) {}
+        } catch (Exception ignored) {}
+
+        for (int i = 0; i < fakeInputWriters.length; i++) {
+            if (fakeInputWriters[i] != null) {
+                fakeInputWriters[i].destroy();
+                fakeInputWriters[i] = null;
+            }
+        }
+
+    }
+
+    public void setFakeInputPath(String path) {
+        if (path == null || path.trim().isEmpty()) return;
+        fakeInputDir = new File(path);
+        if (!fakeInputDir.isDirectory()) fakeInputDir.mkdirs();
+        for (int i = 0; i < MAX_PLAYERS; i++) {
+            File staleEvent = new File(fakeInputDir, "event" + i);
+            if (staleEvent.exists()) staleEvent.delete();
+        }
+        startVibrationListener();
+        Log.i(TAG, "Mali fake-input path: " + fakeInputDir.getAbsolutePath());
+    }
+
+    // ============ FakeInput rumble bridge (event-driven, via guest libfakeinput) ============
+
+    private static final String VIBRATION_SOCKET_NAME = "winlator_vibration";
+    private LocalServerSocket vibrationServer;
+    private volatile boolean vibrationRunning;
+    private final java.util.concurrent.ExecutorService vibrationExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** Listens on the abstract unix socket that libfakeinput.so (LD_PRELOAD'd into
+     *  every wine process) connects to whenever the guest uploads or plays a force
+     *  feedback effect on one of the fake evdev gamepads. Wire format: 8 bytes LE,
+     *  u16 strong, u16 weak, u16 durationMs, u16 slot. */
+    public void startVibrationListener() {
+        if (vibrationRunning) return;
+        vibrationRunning = true;
+        vibrationExecutor.execute(() -> {
+            try {
+                vibrationServer = new LocalServerSocket(VIBRATION_SOCKET_NAME);
+                while (vibrationRunning) {
+                    LocalSocket client;
+                    try {
+                        client = vibrationServer.accept();
+                    } catch (Exception e) {
+                        break; // server closed while blocking in accept()
+                    }
+                    byte[] buf = new byte[8];
+                    int read;
+                    try {
+                        read = client.getInputStream().read(buf);
+                    } catch (Exception e) {
+                        read = -1;
+                    }
+                    if (read == 8) {
+                        int strong = le16(buf, 0);
+                        int weak = le16(buf, 2);
+                        int durationMs = le16(buf, 4);
+                        int slot = le16(buf, 6);
+                        try {
+                            triggerVibration(strong, weak, durationMs, slot);
+                        } catch (Exception e) {
+                            Log.w(TAG, "triggerVibration failed", e);
+                        }
+                    }
+                    try {
+                        client.close();
+                    } catch (Exception ignored) {}
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "vibration listener terminated", e);
+            }
+        });
+    }
+
+    public void stopVibrationListener() {
+        vibrationRunning = false;
+        if (vibrationServer != null) {
+            try {
+                vibrationServer.close();
+            } catch (Exception ignored) {}
+            vibrationServer = null;
+        }
+    }
+
+    private static int le16(byte[] b, int off) {
+        return (b[off] & 0xFF) | ((b[off + 1] & 0xFF) << 8);
+    }
+
+    /** Routes a rumble request coming from the guest to the right actuator: the
+     *  physical pad assigned to the slot when it has motors of its own, otherwise
+     *  the phone's vibrator (which also covers the virtual on-screen gamepad).
+     *  FIX: bionic slot-based vibration - guest sends event_number, not XInput slot,
+     *  so map event_number to the actual assigned XInput slot. */
+    private void triggerVibration(int strong, int weak, int durationMs, int slot) {
+        if (!controllerManager.isMasterVibrationEnabled()) return;
+        // slot from guest is event_number (e.g. event5 -> 5), not XInput 0-3.
+        // Map it to the real XInput slot that owns this event device.
+        int xinputSlot = slot;
+        if (slot < 0 || slot >= MAX_PLAYERS || !controllerManager.isSlotEnabled(slot) || !controllerManager.isVibrationEnabled(slot)) {
+            // Fallback: find first enabled slot with vibration that has a device
+            xinputSlot = -1;
+            for (int i = 0; i < MAX_PLAYERS; i++) {
+                if (controllerManager.isSlotEnabled(i) && controllerManager.isVibrationEnabled(i) && controllerManager.getAssignedDeviceForSlot(i) != null) {
+                    xinputSlot = i;
+                    break;
+                }
+            }
+            // If no assigned device, use slot 0 for phone fallback if enabled
+            if (xinputSlot == -1) {
+                if (controllerManager.isSlotEnabled(0) && controllerManager.isVibrationEnabled(0)) xinputSlot = 0;
+                else return;
+            }
+        }
+        slot = xinputSlot;
+        if (slot < 0 || slot >= MAX_PLAYERS) return;
+        if (!controllerManager.isVibrationEnabled(slot)) return;
+        boolean cancel = durationMs == 0 && strong == 0 && weak == 0;
+
+        InputDevice device = controllerManager.getAssignedDeviceForSlot(slot);
+        Vibrator vibrator = null;
+        android.os.VibratorManager vibratorManager = null;
+        boolean dualMotor = false;
+
+        if (device != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            vibratorManager = device.getVibratorManager();
+            int[] ids = vibratorManager != null ? vibratorManager.getVibratorIds() : new int[0];
+            if (ids.length >= 2) dualMotor = true;
+            else if (ids.length == 1) vibrator = vibratorManager.getVibrator(ids[0]);
+        }
+        if (!dualMotor && device != null && (vibrator == null || !vibrator.hasVibrator())) {
+            vibrator = device.getVibrator(); // deprecated pre-S path
+        }
+
+        if (dualMotor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            int[] ids = vibratorManager.getVibratorIds();
+            applyOneShot(vibratorManager.getVibrator(ids[0]), strong, durationMs, cancel);
+            applyOneShot(vibratorManager.getVibrator(ids[1]), weak, durationMs, cancel);
+            return;
+        }
+
+        if (vibrator == null || !vibrator.hasVibrator()) {
+            vibrator = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+        }
+        if (vibrator == null || !vibrator.hasVibrator()) return;
+
+        int intensity = Math.max(strong, weak); // single motor merges both magnitudes
+        applyOneShot(vibrator, intensity, durationMs, cancel);
+    }
+
+    private void applyOneShot(Vibrator vibrator, int magnitude, int durationMs, boolean cancel) {
+        if (vibrator == null || !vibrator.hasVibrator()) return;
+        if (!cancel && magnitude > 0) {
+            int amplitude = clampAmplitude(magnitude);
+            // FF replay.length 0 = efeito continuo ("ate mandar parar") e
+            // 65535 = praticamente infinito: sem clamp o motor fica preso
+            // ligado ("bugando"), ainda mais se o stop se perde com gravacao
+            // de tela/ADB comendo CPU. Duracao 0 com forca vira janela curta
+            // renovada pelos proximos eventos; teto evita travao de 65s.
+            int dur = durationMs;
+            if (dur <= 0) dur = 500;
+            else if (dur > 2500) dur = 2500;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(dur, amplitude));
+            } else {
+                vibrator.vibrate(dur);
+            }
+        } else {
+            try { vibrator.cancel(); } catch (Exception ignored) {}
+        }
+    }
+
+    private static int clampAmplitude(int value) { // 0..65535 -> 1..255
+        return Math.min(255, Math.max(1, (int) ((value / 65535.0f) * 255)));
+    }
+
+    // ========================== Gyro API (called by MotionControls) =========
+
+    public void setGyroEnabled(boolean enabled) { this.gyroEnabled = enabled; }
+    public void setGyroTriggerButton(int keycode) { this.gyroTriggerButton = keycode; }
+    public void setGyroToggleMode(boolean toggle) { this.isToggleMode = toggle; }
+    public void setProcessGyroWithLeftTrigger(boolean onlyLT) { this.processGyroWithLeftTrigger = onlyLT; }
+
+
+
+    public void setGyroSensitivityX(float v) { this.gyroSensitivityX = v; }
+    public void setGyroSensitivityY(float v) { this.gyroSensitivityY = v; }
+    public void setSmoothingFactor(float v)   { this.smoothingFactor  = v; }
+    public void setInvertGyroX(boolean v)     { this.invertGyroX = v; }
+    public void setInvertGyroY(boolean v)     { this.invertGyroY = v; }
+    public void setGyroDeadzone(float v)      { this.gyroDeadzone = v; }
+
+    /** Allow UI to arm/disarm instantly (useful for toggle mode). */
+    public void setGyroActive(boolean active) { this.isGyroActive = active; }
+
+    /** Called on every sensor sample (yaw=X, pitch=Y mapping happens in MotionControls). */
+    public void updateGyroData(float rawGyroX, float rawGyroY) {
+        if (!gyroEnabled) {
+            // Reset to zero immediately if gyro is disabled.
+            if (gyroX != 0f || gyroY != 0f) {
+                gyroX = gyroY = 0f;
+                sendGamepadState();
+                pokeSharedMemory();
+                lastSentGX = gyroX;
+                lastSentGY = gyroY;
+            }
+            return;
+        }
+
+        boolean active = isGyroActive || (processGyroWithLeftTrigger && isLeftTriggerPressed());
+
+        if (!active) {
+            // Reset immediately to zero when not active.
+            if (gyroX != 0f || gyroY != 0f) {
+                gyroX = gyroY = 0f;
+                sendGamepadState();
+                pokeSharedMemory();
+                lastSentGX = gyroX;
+                lastSentGY = gyroY;
+            }
+            return;
+        }
+
+        // ---- Active gyro processing ----
+
+        // Apply deadzone
+        rawGyroX = Math.abs(rawGyroX) < gyroDeadzone ? 0f : rawGyroX;
+        rawGyroY = Math.abs(rawGyroY) < gyroDeadzone ? 0f : rawGyroY;
+
+        // Inversion
+        if (invertGyroX) rawGyroX = -rawGyroX;
+        if (invertGyroY) rawGyroY = -rawGyroY;
+
+        // Gains (TYPE_GYROSCOPE is rad/s)
+        final float baseGainX = 0.60f;
+        final float baseGainY = 0.45f;
+        float gx = rawGyroX * baseGainX * gyroSensitivityX;
+        float gy = rawGyroY * baseGainY * gyroSensitivityY;
+
+        // Exponential smoothing, but immediate zero respect
+        if (rawGyroX == 0f) smoothGyroX = 0f;
+        else smoothGyroX = smoothGyroX * smoothingFactor + gx * (1f - smoothingFactor);
+
+        if (rawGyroY == 0f) smoothGyroY = 0f;
+        else smoothGyroY = smoothGyroY * smoothingFactor + gy * (1f - smoothingFactor);
+
+        // Clamp into stick range
+        gyroX = Mathf.clamp(smoothGyroX, -0.95f, 0.95f);
+        gyroY = Mathf.clamp(smoothGyroY, -0.95f, 0.95f);
+
+        // Only send updates if significant change occurs
+        if (Math.abs(gyroX - lastSentGX) > EPS || Math.abs(gyroY - lastSentGY) > EPS) {
+            sendGamepadState();
+            pokeSharedMemory();
+            lastSentGX = gyroX;
+            lastSentGY = gyroY;
+        }
+    }
+    /** Force current values into SHM immediately. Safe to call anytime. */
+    public void pokeSharedMemory() {
+        if (gamepadBuffer == null) return;
+
+        final ControlsProfile profile = activity.getInputControlsView().getProfile();
+        final boolean useVirtual = profile != null && profile.isVirtualGamepad();
+
+        if (useVirtual) {
+            GamepadState s = profile.getGamepadState();
+            if (s != null) {
+                lastVirtualState = s;
+                hasVirtualState = true;
+                writeStateToMappedBuffer(s, gamepadBuffer, true, 0);
+            }
+            return;
+        }
+
+        ensureP1Controller();
+        if (currentController != null) {
+            writeStateToMappedBuffer(currentController.state, gamepadBuffer, true, 0);
+        } else if (hasVirtualState && lastVirtualState != null) {
+            writeStateToMappedBuffer(lastVirtualState, gamepadBuffer, true, 0);
+        }
+    }
+
+    // ========================== Event handling ==============================
+
+    public boolean onGenericMotionEvent(MotionEvent event) {
+        if (!com.winlator.cmod.core.InputSources.controller(event.getSource())) return false;
+        int deviceId = event.getDeviceId();
+        InputDevice device = InputDevice.getDevice(deviceId);
+        if (device == null || !ControllerManager.isGameController(device)) return false;
+
+        int assignedSlot = controllerManager.getSlotForDeviceOrSibling(deviceId);
+        if (assignedSlot == -1 && !isVirtualActive()) {
+            assignedSlot = controllerManager.autoAssignOnFirstInput(device);
+            if (assignedSlot >= 0) refreshControllerMappings();
+        }
+
+        // If virtual is active and this device is P1, ignore to avoid conflicts
+        if (virtualExclusiveP1 && isVirtualActive() && assignedSlot == 0) {
+            return true; // consume quietly
+        }
+
+        // Saved for reference - can re-enable if regex loop is avoided
+        // Prompt for inactive/unassigned controllers
+//        String groupKey = ControllerManager.makePhysicalGroupKey(device);
+//        if ((assignedSlot == -1 || !controllerManager.isSlotEnabled(assignedSlot))
+//                && !ignoredDeviceIds.contains(deviceId)
+//                && !ignoredGroups.contains(groupKey)) {
+//
+//            if (!isShowingAssignDialog) {
+//                isShowingAssignDialog = true;
+//                activity.runOnUiThread(() -> {
+//                    String checkboxMessage = "Don't prompt for this controller again.";
+//                    ContentDialog.confirmWithCheckbox(
+//                            activity,
+//                            device.getName() + " Detected\n\nThis controller is not active. Open assignment menu?",
+//                            checkboxMessage,
+//                            (result) -> {
+//                                if (result.confirmed) {
+//                                    ControllerAssignmentDialog.show(activity);
+//                                } else if (result.checkboxChecked) {
+//                                    ignoredDeviceIds.add(deviceId);
+//                                }
+//                                isShowingAssignDialog = false;
+//                            });
+//                });
+//            }
+//            return true;
+//        }
+
+        // P1
+        if (assignedSlot == 0) {
+            if (currentController == null || currentController.getDeviceId() != deviceId) {
+                currentController = ExternalController.getController(deviceId);
+            }
+            if (currentController != null) {
+                boolean handled = currentController.updateStateFromMotionEvent(event);
+                if (handled) {
+                    sendGamepadState();
+                    writeStateToMappedBuffer(currentController.state, gamepadBuffer, true, /*slot*/0);
+                }
+
+                // Trigger button as analog (L2/R2)
+                if (gyroTriggerButton == KeyEvent.KEYCODE_BUTTON_L2 || gyroTriggerButton == KeyEvent.KEYCODE_BUTTON_R2) {
+                    float triggerValue = (gyroTriggerButton == KeyEvent.KEYCODE_BUTTON_L2)
+                            ? event.getAxisValue(MotionEvent.AXIS_LTRIGGER)
+                            : event.getAxisValue(MotionEvent.AXIS_RTRIGGER);
+
+                    boolean pressed = triggerValue > 0.5f;
+                    if (pressed) {
+                        if (!isGyroActive) {
+                            isGyroActive = isToggleMode ? !isGyroActive : true;
+                        }
+                    } else if (!isToggleMode) {
+                        isGyroActive = false;
+                    }
+                }
+                return handled;
+            }
+        }
+        // P2..P4
+        else if (assignedSlot > 0) {
+            int idx = assignedSlot - 1;
+            ExternalController extra = extraControllers[idx];
+            if (extra == null || extra.getDeviceId() != deviceId) {
+                extraControllers[idx] = ExternalController.getController(deviceId);
+                extra = extraControllers[idx];
+            }
+            if (extra != null && extra.updateStateFromMotionEvent(event)) {
+                writeStateToMappedBuffer(extra.state, extraGamepadBuffers[idx], false, /*slot*/assignedSlot);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public boolean onKeyEvent(KeyEvent event) {
+        if (!com.winlator.cmod.core.InputSources.controllerKey(event.getSource(), KeyEvent.isGamepadButton(event.getKeyCode())))
+            return false;
+        final boolean isDown = event.getAction() == KeyEvent.ACTION_DOWN;
+        final boolean isUp   = event.getAction() == KeyEvent.ACTION_UP;
+        final int keyCode    = event.getKeyCode();
+
+        // Ignore Android system/navigation keys for prompting
+        if (isDown && isSystemNavKey(keyCode)) return false;
+
+        final int deviceId = event.getDeviceId();
+        final InputDevice device = event.getDevice();
+        if (device == null || device.isVirtual() || !ControllerManager.isGameController(device)) {
+            return false;
+        }
+
+        int assignedSlot = controllerManager.getSlotForDeviceOrSibling(deviceId);
+        if (assignedSlot == -1 && !isVirtualActive()) {
+            assignedSlot = controllerManager.autoAssignOnFirstInput(device);
+            if (assignedSlot >= 0) refreshControllerMappings();
+        }
+
+        if (virtualExclusiveP1 && isVirtualActive() && assignedSlot == 0) {
+            return true; // consume quietly
+        }
+
+
+        // Saved for reference - can re-enable if regex loop is avoided
+        // Prompt for inactive/unassigned on DOWN
+//        if (isDown
+//                && ((assignedSlot == -1 || !controllerManager.isSlotEnabled(assignedSlot))
+//                && !ignoredGroups.contains(ControllerManager.makePhysicalGroupKey(device))
+//                && !ignoredDeviceIds.contains(deviceId))) {
+//
+//            if (!isShowingAssignDialog) {
+//                isShowingAssignDialog = true;
+//                activity.runOnUiThread(() -> {
+//                    String msg = "This controller is not active. Open assignment menu? (" + device.getName() + ")";
+//                    String checkboxMessage = "Don't prompt for this controller again.";
+//                    ContentDialog.confirmWithCheckbox(activity, msg, checkboxMessage, result -> {
+//                        if (result.confirmed) {
+//                            ControllerAssignmentDialog.show(activity);
+//                        } else if (result.checkboxChecked) {
+//                            ignoredDeviceIds.add(deviceId);
+//                        }
+//                        isShowingAssignDialog = false;
+//                    });
+//                });
+//            }
+//            return true;
+//        }
+
+        if (assignedSlot == -1) return false;
+
+        ExternalController controller;
+        MappedByteBuffer buffer;
+
+        if (assignedSlot == 0) {
+            controller = currentController;
+            buffer     = gamepadBuffer;
+        } else {
+            int idx = assignedSlot - 1;
+            controller = extraControllers[idx];
+            buffer     = extraGamepadBuffers[idx];
+        }
+
+        if (controller == null || controller.getDeviceId() != deviceId) {
+            controller = ExternalController.getController(deviceId);
+            if (assignedSlot == 0) {
+                currentController = controller;
+                refreshControllerMappings(); // keep sibling mapping sane
+            } else {
+                extraControllers[assignedSlot - 1] = controller;
+            }
+        }
+        if (controller == null) return false;
+
+        boolean handled = controller.updateStateFromKeyEvent(event);
+        if (handled) {
+            // Gyro trigger only for P1
+            if (assignedSlot == 0 && keyCode == gyroTriggerButton && event.getRepeatCount() == 0) {
+                if (isDown) {
+                    isGyroActive = isToggleMode ? !isGyroActive : true;
+                } else if (isUp && !isToggleMode) {
+                    isGyroActive = false;
+                }
+            }
+
+            writeStateToMappedBuffer(controller.state, buffer, assignedSlot == 0, /*slot*/assignedSlot);
+            if (assignedSlot == 0) sendGamepadState();
+        }
+        return handled;
+    }
+
+    // ========================== UDP helpers =================================
+
+    // Bind before the guest starts. Wine sends a single INIT from its bound
+    // IPv4 socket on 7946, while the input DLLs use separate loopback ports.
+    private void startTransport() {
+        synchronized (actions) {
+            if (stopped || running) return;
+            running = true;
+            try {
+                localhost = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
+                socket = new DatagramSocket(new InetSocketAddress(localhost, SERVER_PORT));
+            } catch (IOException | SecurityException e) {
+                stopped = true;
+                actions.clear();
+                Log.e(TAG, "Could not bind the WinHandler loopback socket", e);
+                return; // Shared-memory gamepads can still run.
+            }
+            DatagramSocket local = socket;
+            startSendThread();
+            new Thread(() -> receiveLoop(local), "WinHandler-receive").start();
+        }
+    }
+
+    private void stopTransport() {
+        synchronized (actions) {
+            running = false;
+            stopped = true;
+            initReceived = false;
+            actions.clear();
+            gamepadClients.clear();
+            if (socket != null) socket.close();
+            socket = null;
+            actions.notifyAll();
+        }
+    }
+
+    private void receiveLoop(DatagramSocket local) {
+        try {
+            while (running) {
+                receivePacket.setLength(receiveData.capacity());
+                local.receive(receivePacket);
+                synchronized (actions) {
+                    if (!running) return;
+                    if (!acceptPacket(receivePacket)) continue;
+                    try {
+                        handleRequest(receiveData.get(), receivePacket.getPort());
+                    } catch (RuntimeException e) {
+                        Log.w(TAG, "Discarding a failed WinHandler request", e);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            if (running) Log.e(TAG, "WinHandler receive failed", e);
+        } finally {
+            stopTransport();
+        }
+    }
+
+    private boolean acceptPacket(DatagramPacket packet) {
+        int length = packet.getLength();
+        int port = packet.getPort();
+        if (!localhost.equals(packet.getAddress()) || port <= 0 || port == SERVER_PORT
+                || length < 1 || length > PACKET_BYTES) return false;
+        receiveData.clear();
+        receiveData.limit(length);
+        byte code = receiveData.get(0);
+        if (code == RequestCodes.INIT)
+            return port == CLIENT_PORT && length == PACKET_BYTES;
+        if (!initReceived) return false;
+        switch (code) {
+            case RequestCodes.GET_PROCESS:
+                // The bundled guest reports the entire 64-byte frame at +1.
+                if (port != CLIENT_PORT || length != PACKET_BYTES ||
+                        receiveData.getInt(1) != PACKET_BYTES) return false;
+                int count = receiveData.getShort(5);
+                int index = receiveData.getShort(7);
+                return index >= 0 && index < count;
+            case RequestCodes.CURSOR_POS_FEEDBACK:
+                return port == CLIENT_PORT && length == PACKET_BYTES;
+            case RequestCodes.GET_GAMEPAD:
+                return port >= 1024 && length >= 2 &&
+                        (receiveData.get(1) == 0 || receiveData.get(1) == 1);
+            case RequestCodes.GET_GAMEPAD_STATE:
+                return port >= 1024 && length >= 5;
+            case RequestCodes.RELEASE_GAMEPAD:
+                return port == CLIENT_PORT || gamepadClients.contains(port);
+            default:
+                return false;
+        }
+    }
+
+    private void handleRequest(byte requestCode, final int port) {
+        switch (requestCode) {
+            case RequestCodes.INIT: {
+                preferences = PreferenceManager.getDefaultSharedPreferences(activity.getBaseContext());
+
+                // Input/gyro prefs
+                gyroEnabled       = preferences.getBoolean("gyro_enabled", false);
+                gyroTriggerButton = preferences.getInt("gyro_trigger_button", KeyEvent.KEYCODE_BUTTON_L1);
+                isToggleMode      = preferences.getInt("gyro_mode", 0) == 1;
+                triggerType = (byte) preferences.getInt("trigger_type", TRIGGER_IS_AXIS);
+                gyroToLeftStick   = preferences.getBoolean("gyro_to_left_stick", false);
+                virtualExclusiveP1 = preferences.getBoolean("virtual_exclusive_p1", true);
+
+                // Only set xinputDisabled if not set explicitly by Activity
+                if (!xinputDisabledInitialized) {
+                    xinputDisabled = preferences.getBoolean("xinput_toggle", false);
+                }
+
+                // Gyro tuning
+                setGyroSensitivityX(preferences.getFloat("gyro_x_sensitivity", 1.0f));
+                setGyroSensitivityY(preferences.getFloat("gyro_y_sensitivity", 1.0f));
+                setSmoothingFactor (preferences.getFloat("gyro_smoothing", 0.9f));
+                setInvertGyroX     (preferences.getBoolean("invert_gyro_x", false));
+                setInvertGyroY     (preferences.getBoolean("invert_gyro_y", false));
+                setGyroDeadzone    (preferences.getFloat("gyro_deadzone", 0.05f));
+
+                processGyroWithLeftTrigger = preferences.getBoolean("process_gyro_with_left_trigger", false);
+
+                refreshControllerMappings();
+
+                initReceived = true;
+                actions.notifyAll();
+                break;
+            }
+
+            case RequestCodes.GET_PROCESS: {
+                if (onGetProcessInfoListener == null) return;
+                receiveData.position(receiveData.position() + 4);
+                int numProcesses = receiveData.getShort();
+                int index = receiveData.getShort();
+                int pid = receiveData.getInt();
+                long memoryUsage = receiveData.getLong();
+                int affinityMask = receiveData.getInt();
+                boolean wow64 = receiveData.get() == 1;
+
+                byte[] bytes = new byte[32];
+                receiveData.get(bytes);
+                String name = StringUtils.fromANSIString(bytes);
+
+                onGetProcessInfoListener.onGetProcessInfo(index, numProcesses,
+                        new ProcessInfo(pid, name, memoryUsage, affinityMask, wow64));
+                break;
+            }
+
+            case RequestCodes.GET_GAMEPAD: {
+                if (xinputDisabled) return;
+                boolean notify = receiveData.get() == 1;
+
+                final ControlsProfile profile = activity.getInputControlsView().getProfile();
+                boolean useVirtual = profile != null && profile.isVirtualGamepad();
+
+                if (!useVirtual && (currentController == null || !currentController.isConnected())) {
+                    currentController = ExternalController.getController(0);
+                    if (currentController != null) currentController.setTriggerType(triggerType);
+                }
+
+                final ExternalController controller = currentController;
+                final boolean enabled = controller != null || useVirtual;
+
+                if (enabled && notify) {
+                    if (!gamepadClients.contains(port)) gamepadClients.add(port);
+                } else {
+                    gamepadClients.remove(Integer.valueOf(port));
+                }
+
+                addAction(() -> {
+                    sendData.rewind();
+                    sendData.put(RequestCodes.GET_GAMEPAD);
+
+                    if (enabled) {
+                        sendData.putInt(!useVirtual ? controller.getDeviceId() : profile.id);
+                        sendData.put(inputType);
+
+                        String original = useVirtual ? profile.getName() : controller.getName();
+                        byte[] nameBytes = original.getBytes(StandardCharsets.UTF_8);
+
+                        final int MAX_NAME_LENGTH = 54; // 64 total - 10 already used
+                        if (nameBytes.length > MAX_NAME_LENGTH) {
+                            Log.w(TAG, "Controller name too long (" + nameBytes.length + " bytes), truncating: " + original);
+                            int end = MAX_NAME_LENGTH;
+                            while (end > 0 && (nameBytes[end] & 0xc0) == 0x80) end--;
+                            nameBytes = Arrays.copyOf(nameBytes, end);
+                        }
+
+                        sendData.putInt(nameBytes.length);
+                        sendData.put(nameBytes);
+                    } else {
+                        sendData.putInt(0);
+                    }
+
+                    sendPacket(port);
+                });
+                break;
+            }
+
+            case RequestCodes.GET_GAMEPAD_STATE: {
+                if (xinputDisabled) return;
+
+                int gamepadId = receiveData.getInt();
+                final ControlsProfile profile = activity.getInputControlsView().getProfile();
+                boolean useVirtual = profile != null && profile.isVirtualGamepad();
+                final ExternalController controller = currentController;
+                final boolean enabled = useVirtual || (controller != null &&
+                        controller.getDeviceId() == gamepadId);
+
+                addAction(() -> {
+                    sendData.rewind();
+                    sendData.put(RequestCodes.GET_GAMEPAD_STATE);
+                    sendData.put((byte) (enabled ? 1 : 0));
+
+                    if (enabled) {
+                        sendData.putInt(gamepadId);
+
+                        GamepadState state = useVirtual
+                                ? profile.getGamepadState()
+                                : controller.state;
+
+                        // cache for SHM pokes when virtual
+                        if (useVirtual && state != null) {
+                            lastVirtualState = state;
+                            hasVirtualState  = true;
+                            // also update gyro arming from the virtual state
+                            updateVirtualActivator(state);
+                        }
+
+                        // Temporarily apply gyro, write, then restore
+                        float oLX = state.thumbLX, oLY = state.thumbLY;
+                        float oRX = state.thumbRX, oRY = state.thumbRY;
+
+                        if (gyroEnabled) {
+                            if (gyroToLeftStick) {
+                                state.thumbLX = Mathf.clamp(oLX + gyroX, -1f, 1f);
+                                state.thumbLY = Mathf.clamp(oLY + gyroY, -1f, 1f);
+                            } else {
+                                state.thumbRX = Mathf.clamp(oRX + gyroX, -1f, 1f);
+                                state.thumbRY = Mathf.clamp(oRY + gyroY, -1f, 1f);
+                            }
+                        }
+
+                        state.writeTo(sendData);
+
+                        // restore
+                        state.thumbLX = oLX; state.thumbLY = oLY;
+                        state.thumbRX = oRX; state.thumbRY = oRY;
+                    }
+
+                    sendPacket(port);
+                });
+                break;
+            }
+
+            case RequestCodes.RELEASE_GAMEPAD: {
+                if (port == CLIENT_PORT) gamepadClients.clear();
+                else gamepadClients.remove(Integer.valueOf(port));
+                if (gamepadClients.isEmpty()) currentController = null;
+                break;
+            }
+
+            case RequestCodes.CURSOR_POS_FEEDBACK: {
+                short x = receiveData.getShort();
+                short y = receiveData.getShort();
+                XServer xServer = activity.getXServer();
+                xServer.pointer.setX(x);
+                xServer.pointer.setY(y);
+                activity.getXServerView().requestRender();
+                break;
+            }
+
+            default:
+                break;
+        }
+    }
+
+    public void sendGamepadState() {
+        if (!initReceived || gamepadClients.isEmpty() || xinputDisabled) return;
+
+        final ControlsProfile profile = activity.getInputControlsView().getProfile();
+        final boolean useVirtual = profile != null && profile.isVirtualGamepad();
+        final ExternalController controller = currentController;
+        final boolean enabled = controller != null || useVirtual;
+
+        for (final int port : gamepadClients) {
+            addAction(() -> {
+                sendData.rewind();
+                sendData.put(RequestCodes.GET_GAMEPAD_STATE);
+                sendData.put((byte) (enabled ? 1 : 0));
+
+                if (enabled) {
+                    sendData.putInt(!useVirtual ? controller.getDeviceId() : profile.id);
+
+                    GamepadState state = useVirtual ? profile.getGamepadState()
+                            : controller.state;
+
+                    // cache for SHM pokes when virtual
+                    if (useVirtual && state != null) {
+                        lastVirtualState = state;
+                        hasVirtualState  = true;
+                        // also update gyro arming from the virtual state
+                        updateVirtualActivator(state);
+                    }
+
+                    // Temporarily apply gyro offsets, write, then restore
+                    float oLX = state.thumbLX, oLY = state.thumbLY;
+                    float oRX = state.thumbRX, oRY = state.thumbRY;
+
+                    if (gyroEnabled) {
+                        if (gyroToLeftStick) {
+                            state.thumbLX = Mathf.clamp(oLX + gyroX, -1f, 1f);
+                            state.thumbLY = Mathf.clamp(oLY + gyroY, -1f, 1f);
+                        } else {
+                            state.thumbRX = Mathf.clamp(oRX + gyroX, -1f, 1f);
+                            state.thumbRY = Mathf.clamp(oRY + gyroY, -1f, 1f);
+                        }
+                    }
+
+                    state.writeTo(sendData);
+
+                    // restore original values
+                    state.thumbLX = oLX; state.thumbLY = oLY;
+                    state.thumbRX = oRX; state.thumbRY = oRY;
+                }
+
+                sendPacket(port);
+            });
+        }
+    }
+
+
+    public void setXInputDisabled(boolean disabled) {
+        this.xinputDisabled = disabled;
+        this.xinputDisabledInitialized = true;
+        Log.d(TAG, "XInput Disabled set to: " + xinputDisabled);
+    }
+
+    // ========================== Rumble ======================================
+
+    private void startRumblePoller() {
+        rumblePollerThread = new Thread(() -> {
+            long lastTick = 0;
+            while (running) {
+                // Rumble
+                pollSlotRumble(0, gamepadBuffer, currentController);
+                for (int i = 0; i < extraGamepadBuffers.length; i++) {
+                    pollSlotRumble(i + 1, extraGamepadBuffers[i], extraControllers[i]);
+                }
+
+                // Turbo tick
+                if (anyTurboEnabled) {
+                    // run at ~120 Hz check
+                    long now = android.os.SystemClock.uptimeMillis();
+                    if (now - lastTick >= TURBO_TICK_MS) {
+                        lastTick = now;
+                        if (maybeFlipTurboPhase()) {
+                            // Re-write SHM for all slots and send UDP once for P1
+                            republishForTurboPhase();
+                        }
+                    }
+                }
+
+                try {
+                    // Idle rumble polling only needs ~60 Hz; keep a fast cadence
+                    // only while turbo is active so it stays phase-accurate.
+                    Thread.sleep(anyTurboEnabled ? 5 : 16);
+                } catch (InterruptedException ignored) { break; }
+            }
+        });
+        rumblePollerThread.start();
+    }
+
+
+    private void pollSlotRumble(int slot, MappedByteBuffer buf, ExternalController ctrl) {
+        if (buf == null || slot < 0 || slot >= MAX_PLAYERS) return;
+        // Master OFF ou slot desativado: precisa PARAR vibracao presa em vez de
+        // so retornar (senao o motor fica ligado apos desligar a chave).
+        if (!controllerManager.isMasterVibrationEnabled()
+                || !controllerManager.isSlotEnabled(slot)
+                || !controllerManager.isVibrationEnabled(slot)) {
+            if (lastLow[slot] != 0 || lastHigh[slot] != 0) {
+                lastLow[slot] = 0; lastHigh[slot] = 0;
+                stopVibration(slot, ctrl);
+            }
+            return;
+        }
+
+        short low;
+        short high;
+        try {
+            low = buf.getShort(32);
+            high = buf.getShort(34);
+        } catch (Exception ignored) { return; }
+
+        if (low == lastLow[slot] && high == lastHigh[slot]) {
+            // Mesmo valor: mantem o motor vivo sem re-disparar a cada 16ms.
+            // Se ainda ha intensidade, renova o one-shot so apos o intervalo
+            // para nao deixar gaps nem empilhar vibracoes.
+            if ((low != 0 || high != 0)
+                    && android.os.SystemClock.uptimeMillis() - lastRumbleVibrateMs[slot] >= (RUMBLE_ONESHOT_MS + 20L)) {
+                startVibration(slot, ctrl, low, high);
+            }
+            return;
+        }
+        lastLow[slot] = low; lastHigh[slot] = high;
+
+        if (low == 0 && high == 0) {
+            stopVibration(slot, ctrl);
+        } else {
+            startVibration(slot, ctrl, low, high);
+        }
+    }
+
+    private void startVibration(int slot, ExternalController ctrl, short low, short high) {
+        int amplitude = Math.max(low & 0xFFFF, high & 0xFFFF);
+        if (amplitude <= 0) { stopVibration(slot, ctrl); return; }
+        long now = android.os.SystemClock.uptimeMillis();
+        // Stop (0,0) sempre passa; mudanca de intensidade respeita o throttle
+        // para nao sobrecarregar o vibrador quando o jogo modula a cada frame.
+        if (now - lastRumbleVibrateMs[slot] < RUMBLE_MIN_INTERVAL_MS) return;
+        lastRumbleVibrateMs[slot] = now;
+        int a = Math.min(255, Math.round(amplitude / 65535f * 254f) + 1);
+
+        // Prefer controller's own motors, with dual-motor support (API 31+)
+        // igual ao path event-driven (triggerVibration). O path antigo usava
+        // so device.getVibrator() deprecated, que em alguns pads retorna stub
+        // sem amplitude e a vibracao "buga".
+        if (ctrl != null) {
+            try {
+                InputDevice dev = InputDevice.getDevice(ctrl.getDeviceId());
+                if (dev != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        try {
+                            android.os.VibratorManager vm = dev.getVibratorManager();
+                            int[] ids = vm != null ? vm.getVibratorIds() : new int[0];
+                            if (ids != null && ids.length >= 2) {
+                                int strongA = Math.min(255, Math.round((low & 0xFFFF) / 65535f * 254f) + 1);
+                                int weakA = Math.min(255, Math.round((high & 0xFFFF) / 65535f * 254f) + 1);
+                                Vibrator v0 = vm.getVibrator(ids[0]);
+                                Vibrator v1 = vm.getVibrator(ids[1]);
+                                if (v0 != null && v0.hasVibrator())
+                                    v0.vibrate(VibrationEffect.createOneShot(RUMBLE_ONESHOT_MS, Math.max(1, strongA)));
+                                if (v1 != null && v1.hasVibrator())
+                                    v1.vibrate(VibrationEffect.createOneShot(RUMBLE_ONESHOT_MS, Math.max(1, weakA)));
+                                return;
+                            } else if (ids != null && ids.length == 1) {
+                                Vibrator v = vm.getVibrator(ids[0]);
+                                if (v != null && v.hasVibrator()) {
+                                    v.vibrate(VibrationEffect.createOneShot(RUMBLE_ONESHOT_MS, a));
+                                    return;
+                                }
+                            }
+                        } catch (Exception ignored) { /* cai para o fallback abaixo */ }
+                    }
+                    Vibrator v = dev.getVibrator();
+                    if (v != null && v.hasVibrator()) {
+                        v.vibrate(VibrationEffect.createOneShot(RUMBLE_ONESHOT_MS, a));
+                        return;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // Optional: fall back to phone vibrator only for slot 0
+        if (slot == 0) {
+            try {
+                Vibrator phone = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+                if (phone != null && phone.hasVibrator()) {
+                    float curved = (float) Math.pow(a / 255f, 0.6f);
+                    int pa = Math.max(0, Math.min(255, Math.round(curved * 255f)));
+                    if (pa > 0) {
+                        phone.vibrate(VibrationEffect.createOneShot(RUMBLE_ONESHOT_MS, pa));
+                        phoneRumbleActive[slot] = true;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void stopVibration(int slot, ExternalController ctrl) {
+        lastRumbleVibrateMs[slot] = 0L;
+        if (ctrl != null) {
+            try {
+                InputDevice dev = InputDevice.getDevice(ctrl.getDeviceId());
+                if (dev != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        try {
+                            android.os.VibratorManager vm = dev.getVibratorManager();
+                            int[] ids = vm != null ? vm.getVibratorIds() : new int[0];
+                            if (ids != null && ids.length > 0) {
+                                for (int id : ids) {
+                                    try {
+                                        Vibrator vv = vm.getVibrator(id);
+                                        if (vv != null) vv.cancel();
+                                    } catch (Exception ignored) {}
+                                }
+                            } else {
+                                Vibrator v = dev.getVibrator();
+                                if (v != null) v.cancel();
+                            }
+                        } catch (Exception ignored) {
+                            try {
+                                Vibrator v = dev.getVibrator();
+                                if (v != null) v.cancel();
+                            } catch (Exception ignored2) {}
+                        }
+                    } else {
+                        Vibrator v = dev.getVibrator();
+                        if (v != null) v.cancel();
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        // O vibrador do celular e compartilhado: so cancela quando nenhum slot
+        // que usa o fallback ainda esta ativo, senao P2 derruba a vibracao de P1.
+        if (slot >= 0 && slot < MAX_PLAYERS) phoneRumbleActive[slot] = false;
+        boolean anyPhone = false;
+        for (boolean b : phoneRumbleActive) if (b) { anyPhone = true; break; }
+        if (!anyPhone) {
+            try {
+                Vibrator phone = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+                // So cancela o celular se nenhum pad fisico assumiu o slot 0;
+                // se P1 tem vibrador proprio, o celular nem foi usado.
+                boolean p1HasMotor = false;
+                if (currentController != null) {
+                    try {
+                        InputDevice d0 = InputDevice.getDevice(currentController.getDeviceId());
+                        Vibrator vv = d0 != null ? d0.getVibrator() : null;
+                        p1HasMotor = vv != null && vv.hasVibrator();
+                    } catch (Exception ignored) {}
+                }
+                if (!p1HasMotor && phone != null) phone.cancel();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    // ========================== SHM writing =================================
+
+    private void writeStateToMappedBuffer(GamepadState src,
+                                          MappedByteBuffer buffer,
+                                          boolean isP1,
+                                          int slotIndex) {
+        if (src == null) return;
+
+        // SHM writer: compute final LX/LY/RX/RY based on target
+        float lx = src.thumbLX, ly = src.thumbLY;
+        float rx = src.thumbRX, ry = src.thumbRY;
+
+        if (isP1 && gyroEnabled) {
+            if (gyroToLeftStick) {
+                lx = Mathf.clamp(lx + gyroX, -1f, 1f);
+                ly = Mathf.clamp(ly + gyroY, -1f, 1f);
+            } else {
+                rx = Mathf.clamp(rx + gyroX, -1f, 1f);
+                ry = Mathf.clamp(ry + gyroY, -1f, 1f);
+            }
+        }
+
+        // Triggers (curved)
+        float rawL = Math.max(0f, Math.min(1f, src.triggerL));
+        float rawR = Math.max(0f, Math.min(1f, src.triggerR));
+
+        // Buttons & dpad (SDL-style ordering)
+        // Per-thread scratch: written from both the rumble poller and input
+        // paths, so a shared array would race; ThreadLocal avoids the
+        // per-event allocation without locking.
+        byte[] sdlButtons = sdlButtonsScratch.get();
+        sdlButtons[0]  = src.isPressed(0)  ? (byte)1 : 0;  // A
+        sdlButtons[1]  = src.isPressed(1)  ? (byte)1 : 0;  // B
+        sdlButtons[2]  = src.isPressed(2)  ? (byte)1 : 0;  // X
+        sdlButtons[3]  = src.isPressed(3)  ? (byte)1 : 0;  // Y
+        sdlButtons[9]  = src.isPressed(4)  ? (byte)1 : 0;  // LB
+        sdlButtons[10] = src.isPressed(5)  ? (byte)1 : 0;  // RB
+        sdlButtons[4]  = src.isPressed(6)  ? (byte)1 : 0;  // Back
+        sdlButtons[6]  = src.isPressed(7)  ? (byte)1 : 0;  // Start
+        sdlButtons[7]  = src.isPressed(8)  ? (byte)1 : 0;  // LStick
+        sdlButtons[8]  = src.isPressed(9)  ? (byte)1 : 0;  // RStick
+        sdlButtons[11] = src.dpad[0]       ? (byte)1 : 0;  // Up
+        sdlButtons[12] = src.dpad[2]       ? (byte)1 : 0;  // Down
+        sdlButtons[13] = src.dpad[3]       ? (byte)1 : 0;  // Left
+        sdlButtons[14] = src.dpad[1]       ? (byte)1 : 0;  // Right
+
+        // apply turbo
+        applyTurboMask(slotIndex, sdlButtons);
+
+        // Note trigger gating uses the phase:
+        if (!turboPhaseOn && slotIndex >= 0 && slotIndex < includeTriggers.length && includeTriggers[slotIndex]) {
+            rawL = 0f; rawR = 0f;
+        }
+
+        // Curve triggers after potential gating
+        float lCurve = (float) Math.sqrt(rawL);
+        float rCurve = (float) Math.sqrt(rawR);
+        int lAxis = Math.round(lCurve * 65_534f) - 32_767;
+        int rAxis = Math.round(rCurve * 65_534f) - 32_767;
+
+        if (buffer != null) {
+            buffer.clear();
+            buffer.putShort((short) (lx * 32767));
+            buffer.putShort((short) (ly * 32767));
+            buffer.putShort((short) (rx * 32767));
+            buffer.putShort((short) (ry * 32767));
+            buffer.putShort((short) lAxis);
+            buffer.putShort((short) rAxis);
+            buffer.put(sdlButtons);
+            buffer.put((byte) 0); // HAT ignored
+        }
+
+        publishFakeInputState(src, slotIndex, lx, ly, rx, ry, rawL, rawR, sdlButtons);
+    }
+
+    private void publishFakeInputState(GamepadState source, int slot, float lx, float ly,
+                                       float rx, float ry, float triggerL, float triggerR,
+                                       byte[] buttons) {
+        if (fakeInputDir == null || slot < 0 || slot >= fakeInputWriters.length) return;
+        FakeInputWriter writer = fakeInputWriters[slot];
+        if (writer == null) {
+            writer = new FakeInputWriter(fakeInputDir, slot);
+            fakeInputWriters[slot] = writer;
+        }
+
+        GamepadState state = new GamepadState();
+        state.copy(source);
+        state.thumbLX = lx;
+        state.thumbLY = ly;
+        state.thumbRX = rx;
+        state.thumbRY = ry;
+        state.triggerL = triggerL;
+        state.triggerR = triggerR;
+        for (int i = 0; i < 10; i++) state.setPressed(i, false);
+        state.setPressed(0, buttons[0] != 0);
+        state.setPressed(1, buttons[1] != 0);
+        state.setPressed(2, buttons[2] != 0);
+        state.setPressed(3, buttons[3] != 0);
+        state.setPressed(4, buttons[9] != 0);
+        state.setPressed(5, buttons[10] != 0);
+        state.setPressed(6, buttons[4] != 0);
+        state.setPressed(7, buttons[6] != 0);
+        state.setPressed(8, buttons[7] != 0);
+        state.setPressed(9, buttons[8] != 0);
+        state.dpad[0] = buttons[11] != 0;
+        state.dpad[1] = buttons[14] != 0;
+        state.dpad[2] = buttons[12] != 0;
+        state.dpad[3] = buttons[13] != 0;
+        writer.writeGamepadState(state);
+    }
+
+    /** Virtual gamepad writes directly to P1 buffer, caches last state for gyro-only updates. */
+    public void sendVirtualGamepadState(GamepadState state) {
+        if (state == null) return;
+        lastVirtualState = state;
+        hasVirtualState = true;
+        writeStateToMappedBuffer(state, gamepadBuffer, true, /*slot*/0);
+        updateVirtualActivator(state); // keep gyroActive in sync with virtual presses
+    }
+
+    /**
+     * Publishes an unconditional neutral P1 state through every controller
+     * backend. This recovers games whose fake-input consumer missed a release
+     * even though the shared-memory state already returned to zero.
+     */
+    public void neutralizeVirtualGamepadState() {
+        final ControlsProfile profile = activity.getInputControlsView().getProfile();
+        if (profile == null || !profile.isVirtualGamepad()) return;
+
+        GamepadState state = profile.getGamepadState();
+        state.reset();
+        lastVirtualState = state;
+        hasVirtualState = true;
+        gyroX = gyroY = 0f;
+        smoothGyroX = smoothGyroY = 0f;
+        isGyroActive = false;
+        lastVirtualActivatorPressed = false;
+
+        writeStateToMappedBuffer(state, gamepadBuffer, true, 0);
+        FakeInputWriter writer = fakeInputWriters[0];
+        if (writer != null) writer.reset();
+        sendGamepadState();
+    }
+
+    // ========================== Controller mapping ==========================
+
+    public void refreshControllerMappings() {
+        Log.d(TAG, "Refreshing controller assignments from settings...");
+
+        currentController = null;
+        for (int i = 0; i < extraControllers.length; i++) extraControllers[i] = null;
+
+        controllerManager.scanForDevices();
+
+        // P1
+        if (virtualExclusiveP1 && isVirtualActive()) {
+            currentController = null; // ensure no physical P1 is kept
+        } else {
+            InputDevice p1Device = controllerManager.getAssignedDeviceForSlot(0);
+            if (p1Device != null) {
+                currentController = ExternalController.getController(p1Device.getId());
+                if (currentController != null) {
+                    currentController.setContext(activity);
+                    currentController.setTriggerType(triggerType);
+                    Log.i(TAG, "Initialized Player 1 with: " + p1Device.getName());
+                }
+            }
+        }
+
+        // P2..P4
+        for (int i = 0; i < extraControllers.length; i++) {
+            InputDevice dev = controllerManager.getAssignedDeviceForSlot(i + 1);
+            if (dev != null) {
+                extraControllers[i] = ExternalController.getController(dev.getId());
+                Log.i(TAG, "Initialized Player " + (i + 2) + " with: " + dev.getName());
+            }
+        }
+
+        loadTurboPrefsForAllSlots();
+    }
+
+    public void ensureP1Controller() {
+        // If a virtual profile is active, do not resurrect a physical fallback.
+        final ControlsProfile profile = activity.getInputControlsView().getProfile();
+        if (profile != null && profile.isVirtualGamepad()) {
+            currentController = null;
+            return;
+        }
+
+        if (currentController != null) return;
+        InputDevice p1 = controllerManager.getAssignedDeviceForSlot(0);
+        if (p1 != null) currentController = ExternalController.getController(p1.getId());
+        if (currentController == null) currentController = ExternalController.getController(0);
+    }
+
+    public void clearIgnoredDevices() {
+        ignoredDeviceIds.clear();
+    }
+
+    // ========================== Exec / process mgmt =========================
+
+    private boolean sendPacket(int port) {
+        DatagramSocket local = socket;
+        int size = sendData.position();
+        if (local == null || size == 0) return false;
+        // The guest expects a 64-byte frame. Never include a previous action's
+        // trailing bytes when sending a shorter message to another client.
+        Arrays.fill(sendData.array(), size, PACKET_BYTES, (byte) 0);
+        try {
+            sendPacket.setAddress(localhost);
+            sendPacket.setPort(port);
+            local.send(sendPacket);
+            return true;
+        } catch (IOException e) {
+            if (running) Log.w(TAG, "WinHandler send failed", e);
+            return false;
+        }
+    }
+
+    private boolean addAction(Runnable action) {
+        synchronized (actions) {
+            // Secondary execution can be scheduled before start() runs.
+            if (stopped) return false;
+            actions.add(action);
+            actions.notify();
+            return true;
+        }
+    }
+
+    private void startSendThread() {
+        new Thread(() -> {
+            while (running) {
+                synchronized (actions) {
+                    while (running && (!initReceived || actions.isEmpty())) {
+                        try { actions.wait(); }
+                        catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                    if (!running) return;
+                    sendData.clear();
+                    try {
+                        actions.removeFirst().run();
+                    } catch (RuntimeException e) {
+                        Log.w(TAG, "Discarding a failed WinHandler send action", e);
+                    }
+                }
+            }
+        }, "WinHandler-send").start();
+    }
+
+    private static boolean validText(String text, int maxBytes) {
+        if (text == null || text.length() > maxBytes) return false;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if ((ch < ' ' && ch != '\t') || ch == 127) return false;
+            if (Character.isHighSurrogate(ch)) {
+                if (++i == text.length() || !Character.isLowSurrogate(text.charAt(i))) return false;
+            } else if (Character.isLowSurrogate(ch)) return false;
+        }
+        return true;
+    }
+
+    private static byte[] nameBytes(String name, int maxBytes) {
+        if (!validText(name, maxBytes) || name.trim().isEmpty()) return null;
+        byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+        return bytes.length <= maxBytes ? bytes : null;
+    }
+
+    /** True means accepted into the local queue, not a guest launch acknowledgement. */
+    public boolean exec(String command) {
+        if (!validText(command, 4096)) return false;
+        command = command.trim();
+        if (command.isEmpty()) return false;
+        // Wine takes an unquoted filename and a separate, intact Windows
+        // argument string. Only the first token is an executable.
+        int end;
+        String filename;
+        if (command.charAt(0) == '"') {
+            end = command.indexOf('"', 1);
+            if (end < 0) return false;
+            filename = command.substring(1, end++);
+            if (end < command.length() && command.charAt(end) != ' ' && command.charAt(end) != '\t')
+                return false;
+        } else {
+            end = 0;
+            while (end < command.length() && command.charAt(end) != ' ' && command.charAt(end) != '\t')
+                end++;
+            filename = command.substring(0, end);
+        }
+        return execFile(filename, command.substring(end).trim());
+    }
+
+    /** Structured launch. Callers supply an unquoted filename and raw parameters. */
+    public boolean execFile(String filename, String parameters) {
+        final byte[] filenameBytes = nameBytes(filename, EXEC_BYTES);
+        if (filenameBytes == null || filename.indexOf('"') >= 0 || filename.indexOf('\t') >= 0
+                || !validText(parameters, EXEC_BYTES - filenameBytes.length)) return false;
+        final byte[] parametersBytes = parameters.getBytes(StandardCharsets.UTF_8);
+        int size = filenameBytes.length + parametersBytes.length;
+        if (size > EXEC_BYTES) return false;
+        return addAction(() -> {
+            sendData.put(RequestCodes.EXEC);
+            sendData.putInt(size + 8);
+            sendData.putInt(filenameBytes.length);
+            sendData.putInt(parametersBytes.length);
+            sendData.put(filenameBytes);
+            sendData.put(parametersBytes);
+            sendPacket(CLIENT_PORT);
+        });
+    }
+
+    public void killProcess(final String processName) {
+        final byte[] bytes = nameBytes(processName, PACKET_BYTES - 5);
+        if (bytes == null) return;
+        addAction(() -> {
+            sendData.put(RequestCodes.KILL_PROCESS);
+            sendData.putInt(bytes.length);
+            sendData.put(bytes);
+            sendPacket(CLIENT_PORT);
+        });
+    }
+
+    public void listProcesses() {
+        addAction(() -> {
+            sendData.rewind();
+            sendData.put(RequestCodes.LIST_PROCESSES);
+            sendData.putInt(0);
+
+            if (!sendPacket(CLIENT_PORT) && onGetProcessInfoListener != null) {
+                onGetProcessInfoListener.onGetProcessInfo(0, 0, null);
+            }
+        });
+    }
+
+    public void setProcessAffinity(final String processName, final int affinityMask) {
+        final byte[] bytes = nameBytes(processName, PACKET_BYTES - 14);
+        if (bytes == null) return;
+        addAction(() -> {
+            sendData.rewind();
+            sendData.put(RequestCodes.SET_PROCESS_AFFINITY);
+            sendData.putInt(9 + bytes.length);
+            sendData.putInt(0);
+            sendData.putInt(affinityMask);
+            sendData.put((byte) bytes.length);
+            sendData.put(bytes);
+            sendPacket(CLIENT_PORT);
+        });
+    }
+
+    public void setProcessAffinity(final int pid, final int affinityMask) {
+        addAction(() -> {
+            sendData.rewind();
+            sendData.put(RequestCodes.SET_PROCESS_AFFINITY);
+            sendData.putInt(9);
+            sendData.putInt(pid);
+            sendData.putInt(affinityMask);
+            sendData.put((byte) 0);
+            sendPacket(CLIENT_PORT);
+        });
+    }
+
+    public void mouseEvent(int flags, int dx, int dy, int wheelDelta) {
+        if (!initReceived) return;
+        addAction(() -> {
+            sendData.rewind();
+            sendData.put(RequestCodes.MOUSE_EVENT);
+            sendData.putInt(10);
+            sendData.putInt(flags);
+            sendData.putShort((short) dx);
+            sendData.putShort((short) dy);
+            sendData.putShort((short) wheelDelta);
+            sendData.put((byte) ((flags & MouseEventFlags.MOVE) != 0 ? 1 : 0)); // cursor pos feedback
+            sendPacket(CLIENT_PORT);
+        });
+    }
+
+    public void keyboardEvent(byte vkey, int flags) {
+        if (!initReceived) return;
+        addAction(() -> {
+            sendData.rewind();
+            sendData.put(RequestCodes.KEYBOARD_EVENT);
+            sendData.put(vkey);
+            sendData.putInt(flags);
+            sendPacket(CLIENT_PORT);
+        });
+    }
+
+    public void bringToFront(final String processName) {
+        bringToFront(processName, 0);
+    }
+
+    public void bringToFront(final String processName, final long handle) {
+        final byte[] bytes = nameBytes(processName, PACKET_BYTES - 13);
+        if (bytes == null) return;
+        addAction(() -> {
+            sendData.put(RequestCodes.BRING_TO_FRONT);
+            sendData.putInt(bytes.length);
+            sendData.put(bytes);
+            sendData.putLong(handle);
+            sendPacket(CLIENT_PORT);
+        });
+    }
+
+    // ========================== Misc getters/setters ========================
+
+    public OnGetProcessInfoListener getOnGetProcessInfoListener() { return onGetProcessInfoListener; }
+    public void setOnGetProcessInfoListener(OnGetProcessInfoListener l) {
+        synchronized (actions) { this.onGetProcessInfoListener = l; }
+    }
+
+    public byte getInputType() { return inputType; }
+    public void setInputType(byte inputType) { this.inputType = inputType; }
+
+    public ExternalController getCurrentController() { return currentController; }
+
+    public void execWithDelay(String command, int delaySeconds) {
+        if (command == null || command.trim().isEmpty() || delaySeconds < 0) return;
+        java.util.concurrent.ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
+        try {
+            timer.schedule(() -> { exec(command); }, delaySeconds, TimeUnit.SECONDS);
+        } finally {
+            timer.shutdown(); // Keep the single delayed job, release its worker afterward.
+        }
+    }
+
+    /** Public hook for MacrosDialog to apply changes instantly. */
+    public void reloadTurboFromPrefs() {
+        loadTurboPrefsForAllSlots();
+    }
+
+    // ========================== Helpers =====================================
+
+    private static boolean isSystemNavKey(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BACK:
+            case KeyEvent.KEYCODE_HOME:
+            case KeyEvent.KEYCODE_APP_SWITCH:
+            case KeyEvent.KEYCODE_MENU:
+            case KeyEvent.KEYCODE_VOLUME_UP:
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+            case KeyEvent.KEYCODE_VOLUME_MUTE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private boolean isLeftTriggerPressed() {
+        // Physical P1
+        if (currentController != null && currentController.state != null) {
+            return currentController.state.triggerL > 0.5f;
+        }
+
+        // Virtual P1
+        ControlsProfile profile = activity.getInputControlsView().getProfile();
+        if (profile != null && profile.isVirtualGamepad()) {
+            GamepadState s = profile.getGamepadState();
+            return s != null && s.triggerL > 0.5f;
+        }
+
+        return false;
+    }
+
+
+    private void loadTurboPrefsForAllSlots() {
+        SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(activity);
+        boolean any = false;
+
+        for (int slot = 0; slot < MAX_SLOTS; slot++) {
+            setTurbo(slot,  0, sp.getBoolean(prefKey(slot,"A"), false));        any |= turboEnabled[slot][0];
+            setTurbo(slot,  1, sp.getBoolean(prefKey(slot,"B"), false));        any |= turboEnabled[slot][1];
+            setTurbo(slot,  2, sp.getBoolean(prefKey(slot,"X"), false));        any |= turboEnabled[slot][2];
+            setTurbo(slot,  3, sp.getBoolean(prefKey(slot,"Y"), false));        any |= turboEnabled[slot][3];
+            setTurbo(slot,  9, sp.getBoolean(prefKey(slot,"LB"), false));       any |= turboEnabled[slot][9];
+            setTurbo(slot, 10, sp.getBoolean(prefKey(slot,"RB"), false));       any |= turboEnabled[slot][10];
+            setTurbo(slot,  4, sp.getBoolean(prefKey(slot,"Back"), false));     any |= turboEnabled[slot][4];
+            setTurbo(slot,  6, sp.getBoolean(prefKey(slot,"Start"), false));    any |= turboEnabled[slot][6];
+            setTurbo(slot,  7, sp.getBoolean(prefKey(slot,"L3"), false));       any |= turboEnabled[slot][7];
+            setTurbo(slot,  8, sp.getBoolean(prefKey(slot,"R3"), false));       any |= turboEnabled[slot][8];
+            setTurbo(slot, 11, sp.getBoolean(prefKey(slot,"DpadUp"), false));   any |= turboEnabled[slot][11];
+            setTurbo(slot, 12, sp.getBoolean(prefKey(slot,"DpadDown"), false)); any |= turboEnabled[slot][12];
+            setTurbo(slot, 13, sp.getBoolean(prefKey(slot,"DpadLeft"), false)); any |= turboEnabled[slot][13];
+            setTurbo(slot, 14, sp.getBoolean(prefKey(slot,"DpadRight"), false));any |= turboEnabled[slot][14];
+
+            includeTriggers[slot] = sp.getBoolean(prefKey(slot, "IncludeTriggers"), false);
+            any |= includeTriggers[slot];
+        }
+
+        anyTurboEnabled = any;
+    }
+
+
+    private static String prefKey(int slot, String logical) {
+        return com.winlator.cmod.contentdialog.MacrosDialog.PREF_PREFIX
+                + "p" + (slot + 1) + "_" + logical;
+    }
+
+    private void setTurbo(int slot, int buttonIndex, boolean enabled) {
+        if (slot < 0 || slot >= MAX_SLOTS || buttonIndex < 0 || buttonIndex >= BUTTON_COUNT) return;
+        turboEnabled[slot][buttonIndex] = enabled;
+    }
+
+    /**
+     * Flips global turbo phase if needed for this slot and applies mask to sdlButtons.
+     * @return current phase (true = on-phase, presses pass through).
+     */
+    private boolean updateTurboPhaseAndApply(int slot, byte[] sdlButtons) {
+        if (slot < 0 || slot >= MAX_SLOTS) return true;
+
+        long now = android.os.SystemClock.uptimeMillis();
+        long last = lastTurboTick[slot];
+        if (now - last >= TURBO_PERIOD_MS) {
+            turboPhaseOn = !turboPhaseOn; // shared phase flip
+            lastTurboTick[slot] = now;
+        }
+
+        if (!turboPhaseOn) {
+            boolean[] mask = turboEnabled[slot];
+            for (int i = 0; i < BUTTON_COUNT && i < sdlButtons.length; i++) {
+                if (mask[i] && sdlButtons[i] != 0) {
+                    sdlButtons[i] = 0; // off-phase => drop press
+                }
+            }
+        }
+        return turboPhaseOn;
+    }
+
+    /** Returns true if phase flipped. */
+    private boolean maybeFlipTurboPhase() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - turboLastFlipMs >= TURBO_PERIOD_MS) {
+            turboPhaseOn = !turboPhaseOn;
+            turboLastFlipMs = now;
+            return true;
+        }
+        return false;
+    }
+
+    private void applyTurboMask(int slot, byte[] sdlButtons) {
+        if (slot < 0 || slot >= MAX_SLOTS) return;
+        if (turboPhaseOn) return; // on-phase => pass through
+
+        boolean[] mask = turboEnabled[slot];
+        for (int i = 0; i < BUTTON_COUNT && i < sdlButtons.length; i++) {
+            if (mask[i] && sdlButtons[i] != 0) {
+                sdlButtons[i] = 0; // off-phase => drop press
+            }
+        }
+    }
+
+    private void republishForTurboPhase() {
+        // P1 => SHM + UDP
+        if (gamepadBuffer != null) {
+            final ControlsProfile profile = activity.getInputControlsView().getProfile();
+            boolean useVirtual = profile != null && profile.isVirtualGamepad();
+
+            if (useVirtual && profile != null) {
+                lastVirtualState = profile.getGamepadState();
+                hasVirtualState = true;
+                writeStateToMappedBuffer(lastVirtualState, gamepadBuffer, true, 0);
+            } else if (currentController != null) {
+                writeStateToMappedBuffer(currentController.state, gamepadBuffer, true, 0);
+            }
+        }
+
+        // P2..P4
+        for (int i = 0; i < extraGamepadBuffers.length; i++) {
+            if (extraGamepadBuffers[i] != null && extraControllers[i] != null) {
+                writeStateToMappedBuffer(extraControllers[i].state, extraGamepadBuffers[i], false, i + 1);
+            }
+        }
+
+        // UDP for connected clients (P1)
+        sendGamepadState();
+    }
+
+    private void updateVirtualActivator(GamepadState s) {
+        if (s == null) return;
+        boolean pressed = isVirtualActivatorPressed(s);
+
+        if (isToggleMode) {
+            if (pressed && !lastVirtualActivatorPressed) {
+                isGyroActive = !isGyroActive;
+            }
+        } else {
+            isGyroActive = pressed;
+        }
+        lastVirtualActivatorPressed = pressed;
+    }
+
+    private boolean isVirtualActivatorPressed(GamepadState s) {
+        switch (gyroTriggerButton) {
+            case KeyEvent.KEYCODE_BUTTON_A:      return s.isPressed(0);
+            case KeyEvent.KEYCODE_BUTTON_B:      return s.isPressed(1);
+            case KeyEvent.KEYCODE_BUTTON_X:      return s.isPressed(2);
+            case KeyEvent.KEYCODE_BUTTON_Y:      return s.isPressed(3);
+            case KeyEvent.KEYCODE_BUTTON_L1:     return s.isPressed(4); // LB
+            case KeyEvent.KEYCODE_BUTTON_R1:     return s.isPressed(5); // RB
+            case KeyEvent.KEYCODE_BUTTON_SELECT:
+            case KeyEvent.KEYCODE_BACK:          return s.isPressed(6); // Back
+            case KeyEvent.KEYCODE_BUTTON_START:  return s.isPressed(7); // Start
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return s.isPressed(8); // L3
+            case KeyEvent.KEYCODE_BUTTON_THUMBR: return s.isPressed(9); // R3
+            case KeyEvent.KEYCODE_BUTTON_L2:     return s.triggerL > 0.5f;
+            case KeyEvent.KEYCODE_BUTTON_R2:     return s.triggerR > 0.5f;
+            default:                             return false;
+        }
+    }
+
+    private boolean isVirtualActive() {
+        final com.winlator.cmod.inputcontrols.ControlsProfile p =
+                activity.getInputControlsView().getProfile();
+        return p != null && p.isVirtualGamepad();
+    }
+
+}

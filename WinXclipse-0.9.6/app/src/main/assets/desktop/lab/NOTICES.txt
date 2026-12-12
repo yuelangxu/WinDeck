@@ -1,0 +1,83 @@
+WinDeckIOS 0.4
+Original runtime, sample drivers, demo and project tooling are provided under the attached MIT license.
+Duet includes a separately compiled, unmodified third-party component. See the full notice below.
+The research index describes upstreams and does not relicense their contents.
+
+CGRect.java adapts CGRectContainsPoint and CGRectStandardize from
+https://github.com/darlinghq/darling-cocotron/blob/b2bb61be972a507e0f5f53867dcf6caa8d0fd561/CoreGraphics/CGGeometry.m
+Copyright (c) 2006-2007 Christopher J. W. Lloyd. MIT.
+Changes include Java doubles, no external CGRect struct and an explicit zero-area check.
+The original notice and repository license accompany this file.
+
+DeckViewport.java adapts view fitting and point mapping from MIT-0 marked EdgeMap.kt
+https://github.com/Scion-Project/scion/blob/90ba49f5c3746a81b2f846019e4dadad7d850b34/app/src/main/java/io/github/dylanneve1/iosonpixel/EdgeMap.kt
+Copyright (c) 2025-2026 Scion Project contributors.
+Changes include Java, integer view bounds, fixed dimensions and rejecting black bar contacts.
+Scion's other code, firmware and system resources are not included.
+
+The Apple platform identifiers in samples/imports.json name interfaces only.
+The separate integration probe records source identifiers only. No touchHLE or SDL library is bundled.
+No Apple SDK, Apple library, device image or third-party app is supplied.
+
+Duet uses UIColor+FlatColors (category implementation and header, no source edits).
+https://github.com/mokagio/UIColor-FlatColors/tree/a237fdf097922b4677224f130450deb604135f62
+Build adaptation: separate freestanding declarations and driver. No upstream application assets.
+
+The MIT License (MIT)
+
+Copyright (c) 2014 Giovanni Lodi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+WinDeckMac 0.5.0
+Core and examples from revision 93b865e970c098aeedb12d450e6104d6d965b498.
+These macOS samples are interpreted inside Compatibility Lab.
+The four external executables are unmodified. No Apple SDK or runtime is included.
+
+llvm-hello.bin and llvm-global.bin are LLVM 20.1.8 test fixtures.
+https://github.com/llvm/llvm-project/blob/llvmorg-20.1.8/llvm/test/tools/llvm-objdump/MachO/Inputs/hello-macho-thin
+https://github.com/llvm/llvm-project/blob/llvmorg-20.1.8/llvm/test/tools/dsymutil/Inputs/accel-imported-declaration.macho-arm64
+See LLVM-LICENSE.txt for the full LLVM notices and exceptions.
+
+go-hello.bin is the decoded Clang test fixture in Go go1.25.0.
+https://github.com/golang/go/blob/go1.25.0/src/debug/macho/testdata/clang-amd64-darwin-exec-with-rpath.base64
+See Go-LICENSE.txt.
+
+hello-macos.bin is a Universal 2 example from MarketKernel/html-disasm v0.2.0.
+https://github.com/MarketKernel/html-disasm/blob/v0.2.0/tests/fixtures/x86/hello-macos
+See MarketKernel-LICENSE.txt.
+
+bsd-echo.bin was compiled from NetBSD echo.c v1.23 using local declarations.
+https://github.com/NetBSD/src/blob/trunk/bin/echo/echo.c
+See NetBSD-NOTICE.txt.
+
+bsd-colrm.bin uses NetBSD colrm 1.9. The source is compiled with local declarations.
+https://github.com/NetBSD/src/blob/33790d447f0b6270001c8bf87140c7b8688fee39/usr.bin/colrm/colrm.c
+See colrm-NOTICE.txt.
+
+xv6-wc.bin and xv6-cat.bin use original MIT xv6-riscv source compiled for Darwin with local declarations.
+https://github.com/mit-pdos/xv6-riscv/blob/fa2ddcb7ca87a77af579380a6eafd5aff163b44f/user/wc.c
+https://github.com/mit-pdos/xv6-riscv/blob/fa2ddcb7ca87a77af579380a6eafd5aff163b44f/user/cat.c
+See xv6-LICENSE.txt.
+
+expand.bin and unexpand.bin use unmodified sources from Apple's text_cmds-199.
+TabKit links copies of these filters with renamed stream and option functions
+and a return to the editor in place of the normal command-line exit.
+https://github.com/apple-oss-distributions/text_cmds/blob/592aaf8a50aa5810ee8183df20f0ba48bb23aa7e/expand/expand.c
+https://github.com/apple-oss-distributions/text_cmds/blob/592aaf8a50aa5810ee8183df20f0ba48bb23aa7e/unexpand/unexpand.c
+See text_cmds-LICENSE.txt.

@@ -1,0 +1,867 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/SettingsPage"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <LinearLayout style="@style/FieldSet">
+                    <com.winlator.cmod.widget.GlassSpinner
+                        android:id="@+id/SAppLanguage"
+                        style="@style/ComboBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:spinnerMode="dialog" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/TVAppLanguage"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/app_language" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <LinearLayout style="@style/FieldSet">
+                    <com.winlator.cmod.widget.GlassSpinner
+                        android:id="@+id/SStorageUnits"
+                        style="@style/ComboBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:spinnerMode="dialog" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/TVStorageUnits"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/storage_units" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/box64_preset" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SBox64Preset"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:spinnerMode="dialog" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="end|center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageButton
+                            style="@style/ListMenuButton"
+                            android:id="@+id/BTAddBox64Preset"
+                            android:src="@drawable/icon_add" />
+
+                        <ImageButton
+                            style="@style/ListMenuButton"
+                            android:id="@+id/BTEditBox64Preset"
+                            android:src="@drawable/icon_edit" />
+
+                        <ImageButton
+                            style="@style/ListMenuButton"
+                            android:id="@+id/BTDuplicateBox64Preset"
+                            android:src="@drawable/icon_duplicate" />
+
+                        <ImageButton
+                            style="@style/ListMenuButton"
+                            android:id="@+id/BTRemoveBox64Preset"
+                            android:src="@drawable/icon_remove" />
+
+                        <ImageButton
+                            android:id="@+id/BTExportBox64Preset"
+                            style="@style/ListMenuButton"
+                            android:contentDescription="@string/export"
+                            android:src="@drawable/icon_export" />
+
+                        <ImageButton
+                            android:id="@+id/BTImportBox64Preset"
+                            style="@style/ListMenuButton"
+                            android:layout_marginRight="0dp"
+                            android:contentDescription="@string/import_preset"
+                            android:src="@drawable/icon_popup_menu_download" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVBox86Box64"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/box86_box64" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/fexcore_preset" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            android:id="@+id/SFEXCorePreset"
+                            style="@style/ComboBox"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:spinnerMode="dialog" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="end|center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageButton
+                            android:id="@+id/BTAddFEXCorePreset"
+                            style="@style/ListMenuButton"
+                            android:contentDescription="@string/add"
+                            android:src="@drawable/icon_add" />
+
+                        <ImageButton
+                            android:id="@+id/BTEditFEXCorePreset"
+                            style="@style/ListMenuButton"
+                            android:contentDescription="@string/edit"
+                            android:src="@drawable/icon_edit" />
+
+                        <ImageButton
+                            android:id="@+id/BTDuplicateFEXCorePreset"
+                            style="@style/ListMenuButton"
+                            android:contentDescription="@string/duplicate"
+                            android:src="@drawable/icon_duplicate" />
+
+                        <ImageButton
+                            android:id="@+id/BTRemoveFEXCorePreset"
+                            style="@style/ListMenuButton"
+                            android:contentDescription="@string/remove"
+                            android:src="@drawable/icon_remove" />
+
+                        <ImageButton
+                            android:id="@+id/BTExportFEXCorePreset"
+                            style="@style/ListMenuButton"
+                            android:contentDescription="@string/export"
+                            android:src="@drawable/icon_export" />
+
+                        <ImageButton
+                            android:id="@+id/BTImportFEXCorePreset"
+                            style="@style/ListMenuButton"
+                            android:layout_marginRight="0dp"
+                            android:contentDescription="@string/import_preset"
+                            android:src="@drawable/icon_popup_menu_download" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVFEXCore"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/fexcore_config" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/midi_sound_font" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            android:id="@+id/SMIDISoundFont"
+                            style="@style/ComboBox"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1" />
+
+                        <ImageButton
+                            android:id="@+id/BTInstallSF"
+                            style="@style/ListMenuButton"
+                            android:src="@drawable/icon_add" />
+
+                        <ImageButton
+                            android:id="@+id/BTRemoveSF"
+                            style="@style/ListMenuButton"
+                            android:layout_marginRight="0dp"
+                            android:src="@drawable/icon_remove" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVSound"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/sound" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout style="@style/FieldSet">
+                    <LinearLayout android:id="@+id/BTDefaultContainerConfig" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:gravity="center_vertical" android:orientation="horizontal" android:clickable="true" android:focusable="true" android:background="?android:attr/selectableItemBackground">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/edit_default_container_config" />
+                        <ImageView android:id="@+id/BTDefaultContainerConfigIcon" android:layout_width="36dp" android:layout_height="36dp" android:padding="6dp" android:src="@drawable/icon_settings" android:contentDescription="@string/edit_default_container_config" app:tint="?colorAccent" />
+                    </LinearLayout>
+                </LinearLayout>
+                <TextView style="@style/FieldSetLabel" android:text="@string/container" />
+            </FrameLayout>
+
+            <!-- Theme Settings -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <LinearLayout style="@style/FieldSet">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <CheckBox
+                            android:id="@+id/CBDarkMode"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/enable_dark_mode" />
+                        <ImageView
+                            android:id="@+id/BTHelpDarkMode"
+                            android:layout_gravity="center"
+                            style="@style/HelpButton" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <CheckBox
+                            android:id="@+id/CBFollowSystemTheme"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/follow_system_theme" />
+                        <ImageView
+                            android:id="@+id/BTHelpFollowSystemTheme"
+                            android:layout_gravity="center"
+                            style="@style/HelpButton" />
+                    </LinearLayout>
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/TVTheme"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/theme" />
+            </FrameLayout>
+
+            <!-- Launcher icon -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    style="@style/FieldSet"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_marginEnd="12dp"
+                        android:contentDescription="@string/alternative_app_icon_preview"
+                        android:src="@mipmap/ic_launcher_alternative" />
+
+                    <CheckBox
+                        android:id="@+id/CBUseAlternativeAppIcon"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/use_alternative_app_icon" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVAppIcon"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/app_icon" />
+            </FrameLayout>
+
+            <!-- Shortcuts -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <LinearLayout style="@style/FieldSet">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/shortcut_artwork_source" />
+
+                    <com.winlator.cmod.widget.GlassSpinner
+                        android:id="@+id/SShortcutArtworkMode"
+                        style="@style/ComboBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/frontend_export_path" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:id="@+id/TVFrontendExportPath"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/frontend_default_path" />
+                        <Button
+                            android:id="@+id/BTChooseFrontendExportPath"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/choose_path" />
+                    </LinearLayout>
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/TVShortcutSettings"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/shortcut_settings" />
+            </FrameLayout>
+
+
+            <!-- Big Picture Mode -->
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <LinearLayout style="@style/FieldSet">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <CheckBox
+                                    android:id="@+id/CBEnableCustomApiKey"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/steamgrid_custom_key" />
+
+                                <ImageView
+                                    android:id="@+id/BTHelpApiKey"
+                                    style="@style/HelpButton"
+                                    android:contentDescription="@string/help_steamgrid"
+                                    android:src="@drawable/icon_help" />
+                            </LinearLayout>
+
+                            <EditText
+                                android:id="@+id/ETCustomApiKey"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:hint="@string/steamgrid_key_hint"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/TVCustomApiKey"
+                            style="@style/FieldSetLabel"
+                            android:text="@string/steamgrid_key" />
+                    </FrameLayout>
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVBigPictureMode"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/shortcut_artwork" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="8dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/cursor_speed"/>
+
+                        <TextView
+                            android:id="@+id/TVCursorSpeed"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/SBCursorSpeed"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:min="10"
+                        android:max="200" />
+
+                    <CheckBox
+                        android:id="@+id/CBUseDRI3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/use_dri3_extension"
+                        android:layout_marginTop="8dp" />
+
+                    <CheckBox
+                        android:id="@+id/CBUseXR"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/use_xr"
+                        android:layout_marginTop="8dp" />
+
+                    <!-- First ever mod =D - Cursor Lock Checkbox. You now live with relative mouse mode, Bye, Felicia -->
+<!--                    <CheckBox-->
+<!--                        android:id="@+id/CBCursorLock"-->
+<!--                        android:layout_width="wrap_content"-->
+<!--                        android:layout_height="wrap_content"-->
+<!--                        android:text="True Mouse Control (Toggle with Volume Down)"-->
+<!--                        android:layout_marginTop="8dp" />-->
+
+                    <!-- New Xinput Toggle Checkbox -->
+                    <CheckBox
+                        android:id="@+id/CBXinputToggle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/disable_controller_input"
+                        android:layout_marginTop="8dp" />
+
+                    <CheckBox
+                        android:id="@+id/CBXTouchscreenToggle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/touchscreen_global"
+                        android:layout_marginTop="8dp" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVXServer"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/xserver" />
+            </FrameLayout>
+
+<!--            &lt;!&ndash; Gyroscope Settings Section &ndash;&gt;-->
+<!--            <FrameLayout-->
+<!--                android:layout_width="match_parent"-->
+<!--                android:layout_height="wrap_content"-->
+<!--                android:layout_marginTop="16dp"> &lt;!&ndash; Add margin for spacing &ndash;&gt;-->
+
+<!--                <LinearLayout style="@style/FieldSet">-->
+
+<!--                    &lt;!&ndash; Enable Gyroscope Checkbox &ndash;&gt;-->
+<!--                    <CheckBox-->
+<!--                        android:id="@+id/CBGyroEnabled"-->
+<!--                        android:layout_width="wrap_content"-->
+<!--                        android:layout_height="wrap_content"-->
+<!--                        android:text="Enable Right-Stick Gyroscope (Experimental)"-->
+<!--                        android:layout_marginBottom="16dp" /> &lt;!&ndash; Added margin for better spacing &ndash;&gt;-->
+
+<!--                    &lt;!&ndash; Gyro Activator Button Label &ndash;&gt;-->
+<!--                    <TextView-->
+<!--                        android:id="@+id/TVGyroTriggerLabel"-->
+<!--                        android:layout_width="wrap_content"-->
+<!--                        android:layout_height="wrap_content"-->
+<!--                        android:text="Gyro Activator Button:"-->
+<!--                        android:layout_marginBottom="8dp"/> &lt;!&ndash; Add some bottom margin for better spacing &ndash;&gt;-->
+
+<!--                    &lt;!&ndash; Spinner for selecting the gyro trigger button &ndash;&gt;-->
+<!--                    <Spinner-->
+<!--                        android:id="@+id/SBGyroTriggerButton"-->
+<!--                        android:layout_width="match_parent"-->
+<!--                        android:layout_height="wrap_content"-->
+<!--                        android:entries="@array/button_options"-->
+<!--                        android:layout_marginBottom="16dp" /> &lt;!&ndash; Add bottom margin to separate it from other elements &ndash;&gt;-->
+
+<!--                    &lt;!&ndash; RadioGroup for selecting gyro mode (toggle/hold) &ndash;&gt;-->
+<!--                    <RadioGroup-->
+<!--                        android:id="@+id/RGyroMode"-->
+<!--                        android:layout_width="wrap_content"-->
+<!--                        android:layout_height="wrap_content"-->
+<!--                        android:orientation="horizontal">-->
+
+<!--                        <RadioButton-->
+<!--                            android:id="@+id/RBHoldMode"-->
+<!--                            android:layout_width="wrap_content"-->
+<!--                            android:layout_height="wrap_content"-->
+<!--                            android:text="Hold Mode"-->
+<!--                            android:layout_marginEnd="16dp" /> &lt;!&ndash; Add end margin for spacing &ndash;&gt;-->
+
+<!--                        <RadioButton-->
+<!--                            android:id="@+id/RBToggleMode"-->
+<!--                            android:layout_width="wrap_content"-->
+<!--                            android:layout_height="wrap_content"-->
+<!--                            android:text="Toggle Mode" />-->
+<!--                    </RadioGroup>-->
+
+<!--                    &lt;!&ndash; Configure Gyroscope Button &ndash;&gt;-->
+<!--                    <Button-->
+<!--                        android:id="@+id/BTConfigureGyro"-->
+<!--                        android:layout_width="wrap_content"-->
+<!--                        android:layout_height="wrap_content"-->
+<!--                        android:text="Calibrate Gyroscope"-->
+<!--                        android:layout_marginTop="16dp" />-->
+
+<!--                </LinearLayout>-->
+
+<!--                <TextView-->
+<!--                    android:id="@+id/TVGyroSettings"-->
+<!--                    style="@style/FieldSetLabel"-->
+<!--                    android:text="Gyro Settings" />-->
+<!--            </FrameLayout>-->
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+
+                    <!--                    <LinearLayout-->
+                    <!--                        android:layout_width="match_parent"-->
+                    <!--                        android:layout_height="wrap_content"-->
+                    <!--                        android:orientation="horizontal">-->
+
+                    <!--                        <TextView-->
+                    <!--                            android:layout_width="wrap_content"-->
+                    <!--                            android:layout_height="wrap_content"-->
+                    <!--                            android:text="@string/trigger_type"-->
+                    <!--                            android:layout_gravity="center"/>-->
+
+                    <!--                        <ImageView-->
+                    <!--                            android:id="@+id/BTHelpTriggerMode"-->
+                    <!--                            android:layout_gravity="center"-->
+                    <!--                            style="@style/HelpButton" />-->
+                    <!--                    </LinearLayout>-->
+
+
+                    <!--                    <RadioGroup-->
+                    <!--                        android:id="@+id/RGTriggerType"-->
+                    <!--                        android:layout_width="match_parent"-->
+                    <!--                        android:layout_height="wrap_content"-->
+                    <!--                        android:orientation="horizontal">-->
+                    <!--                        <RadioButton-->
+                    <!--                            android:id="@+id/RBTriggerIsButton"-->
+                    <!--                            android:layout_width="wrap_content"-->
+                    <!--                            android:layout_height="wrap_content"-->
+                    <!--                            android:layout_weight="1"-->
+                    <!--                            android:text="@string/as_button"/>-->
+
+                    <!--                        <RadioButton-->
+                    <!--                            android:id="@+id/RBTriggerIsAxis"-->
+                    <!--                            android:layout_width="wrap_content"-->
+                    <!--                            android:layout_height="wrap_content"-->
+                    <!--                            android:layout_weight="1"-->
+                    <!--                            android:text="@string/as_axis"/>-->
+
+                    <!--                        <RadioButton-->
+                    <!--                            android:id="@+id/RBTriggerIsMixed"-->
+                    <!--                            android:visibility="gone"-->
+                    <!--                            android:layout_width="wrap_content"-->
+                    <!--                            android:layout_height="wrap_content"-->
+                    <!--                            android:layout_weight="1"-->
+                    <!--                            android:text="@string/mixed"/>-->
+                    <!--                    </RadioGroup>-->
+
+                    <!--                    <CheckBox-->
+                    <!--                        android:id="@+id/CBLegacyInputMode"-->
+                    <!--                        android:layout_width="wrap_content"-->
+                    <!--                        android:layout_height="wrap_content"-->
+                    <!--                        android:text="@string/enable_legacy_input_mode"-->
+                    <!--                        android:layout_marginTop="8dp" />-->
+
+                    <Button
+                        android:id="@+id/BTConfigureAnalogSticks"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/override_joystick"
+                        android:layout_marginTop="8dp" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVGameControllerLabel"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/game_controller" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+                    <CheckBox
+                        android:id="@+id/CBEnableWineDebug"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/enable_wine_debug" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <LinearLayout
+                            android:id="@+id/LLWineDebugChannels"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:padding="4dp" />
+                    </HorizontalScrollView>
+
+                    <View style="@style/FieldSeparator" />
+
+                    <CheckBox
+                        android:id="@+id/CBEnableBox86_64Logs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/enable_box86_64_logs"
+                        android:layout_marginTop="8dp" />
+
+                    <View style="@style/FieldSeparator" />
+
+                    <CheckBox
+                        android:id="@+id/CBEnablePebLogs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8.0dip"
+                        android:text="@string/enable_peb_logs" />
+
+                    <View style="@style/FieldSeparator" />
+
+                    <CheckBox
+                        android:id="@+id/CBEnableWineLifecycleLogs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/enable_wine_lifecycle_logs" />
+
+                    <View style="@style/FieldSeparator" />
+
+                    <CheckBox
+                        android:id="@+id/SWShowBackendLogsSidebar"
+                        style="@style/WinXclipseToggleCheckBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/show_backend_logs_sidebar" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVLogs"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/logs" />
+            </FrameLayout>
+
+
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <CheckBox
+                            android:id="@+id/CBEnableFileProvider"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:text="@string/enable_file_provider" />
+
+                        <ImageView
+                            android:id="@+id/BTHelpFileProvider"
+                            android:layout_gravity="center"
+                            style="@style/HelpButton" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" >
+
+                        <CheckBox
+                            android:id="@+id/CBOpenWithAndroidBrowser"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="left|center"
+                            android:text="@string/open_with_android_browser" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBLockLandscape"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="left|center"
+                                android:checked="true"
+                                android:text="@string/lock_landscape" />
+                            <ImageView
+                                android:id="@+id/BTHelpLockLandscape"
+                                android:layout_gravity="center"
+                                style="@style/HelpButton" />
+                        </LinearLayout>
+<CheckBox
+                            android:id="@+id/CBShareAndroidClipboard"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="left|center"
+                            android:text="@string/share_android_clipboard" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVExperimental"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/experimental" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+                    <Button
+                        android:id="@+id/BTOpenSaves"
+                        style="@style/ButtonPositive"
+                        android:layout_width="220dp"
+                        android:layout_height="44dp"
+                        android:layout_marginVertical="2dp"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/saves" />
+
+                    <Button
+                        android:id="@+id/BTOpenBox64RCFile"
+                        style="@style/ButtonPositive"
+                        android:layout_width="220dp"
+                        android:layout_height="44dp"
+                        android:layout_marginVertical="2dp"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/box64_rc_file" />
+
+                    <Button
+                        android:id="@+id/BTOpenBackendLogs"
+                        style="@style/ButtonPositive"
+                        android:layout_width="220dp"
+                        android:layout_height="44dp"
+                        android:layout_marginVertical="2dp"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/backend_logs" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVSettingsTools"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/settings_tools" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout style="@style/FieldSet">
+
+                    <Button
+                        style="@style/ButtonPositive"
+                        android:id="@+id/BTReInstallImagefs"
+                        android:layout_width="220dp"
+                        android:layout_height="44dp"
+                        android:layout_marginVertical="2dp"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/reinstall_imagefs" />
+
+                    <Button
+                        style="@style/ButtonPositive"
+                        android:id="@+id/BTBackupData"
+                        android:layout_width="220dp"
+                        android:layout_height="44dp"
+                        android:layout_marginVertical="2dp"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/backup_data" />
+
+                    <Button
+                        style="@style/ButtonPositive"
+                        android:id="@+id/BTRestoreData"
+                        android:layout_width="220dp"
+                        android:layout_height="44dp"
+                        android:layout_marginVertical="2dp"
+                        android:layout_gravity="center_horizontal"
+                        android:text="@string/restore_data" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/TVImageFs"
+                    style="@style/FieldSetLabel"
+                    android:text="@string/imagefs" />
+            </FrameLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/BTConfirm"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="right|bottom"
+        android:tint="#ffffff"
+        android:src="@drawable/icon_confirm"
+        android:layout_margin="16dp" />
+</FrameLayout>

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:theme="@style/WinXclipseToggleControlsTheme"
+    android:orientation="vertical">
+
+    <com.winlator.cmod.widget.GestureScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fadeScrollbars="false"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <Button android:id="@+id/BTHudPanels" style="@style/ButtonNeutral" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:text="@string/hud_panels" />
+            <com.winlator.cmod.widget.GlassSpinner android:id="@+id/SPHudAppearance" style="@style/ComboBox" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="8dp" android:entries="@array/hud_appearance_entries" />
+
+            <CheckBox
+                android:id="@+id/CBHudEnable"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/hud_show"
+                android:textStyle="bold" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp">
+
+                <LinearLayout style="@style/FieldSet">
+                    <CheckBox android:id="@+id/CBHudFPS" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/show_fps" />
+                    <CheckBox android:id="@+id/CBHudGraph" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_graph" />
+                    <CheckBox android:id="@+id/CBHudFGLatency" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_fg_latency" />
+                    <CheckBox android:id="@+id/CBHudFGStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_fg_status" />
+                    <CheckBox android:id="@+id/CBHudDisplayTransport" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_display_transport" />
+                    <CheckBox android:id="@+id/CBHudRenderer" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_api" />
+                    <CheckBox android:id="@+id/CBHudWrapper" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_wrapper" />
+                    <CheckBox android:id="@+id/CBHudDriverName" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_show_driver_name" />
+                    <CheckBox android:id="@+id/CBHudVertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_vertical" />
+                    <CheckBox android:id="@+id/CBHudLocked" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_lock" />
+                </LinearLayout>
+
+                <TextView style="@style/FieldSetLabel" android:text="@string/performance" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
+
+                <LinearLayout style="@style/FieldSet">
+                    <CheckBox android:id="@+id/CBHudDevice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_show_device" />
+                    <com.winlator.cmod.widget.GlassSpinner android:id="@+id/SPHudDeviceFormat" style="@style/ComboBox" android:layout_width="match_parent" android:layout_height="44dp" android:entries="@array/hud_device_format_entries" />
+                    <CheckBox android:id="@+id/CBHudGPU" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_gpu_load" />
+                    <CheckBox android:id="@+id/CBHudCPU" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_cpu_load" />
+                    <Button android:id="@+id/BTHudCores" style="@style/ButtonNeutral" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_select_cores" />
+                    <CheckBox android:id="@+id/CBHudCoreFrequency" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_core_frequency" />
+                    <CheckBox android:id="@+id/CBHudCoreUsage" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_core_usage" />
+                    <CheckBox android:id="@+id/CBHudCoreName" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_core_name" />
+                    <CheckBox android:id="@+id/CBHudGpuFrequency" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_gpu_frequency" />
+                    <CheckBox android:id="@+id/CBHudCPUTemp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_cpu_temp" />
+                    <CheckBox android:id="@+id/CBHudGPUTemp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_gpu_temp" />
+                    <CheckBox android:id="@+id/CBHudPhoneGPU" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_phone_gpu" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_gpu_format" />
+                    <com.winlator.cmod.widget.GlassSpinner android:id="@+id/SPHudGpuFormat" style="@style/ComboBox" android:layout_width="match_parent" android:layout_height="44dp" android:entries="@array/hud_hardware_format_entries" />
+                    <CheckBox android:id="@+id/CBHudSOC" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_soc" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_soc_format" />
+                    <com.winlator.cmod.widget.GlassSpinner android:id="@+id/SPHudSocFormat" style="@style/ComboBox" android:layout_width="match_parent" android:layout_height="44dp" android:entries="@array/hud_hardware_format_entries" />
+                    <CheckBox android:id="@+id/CBHudVram" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_vram" />
+                    <CheckBox android:id="@+id/CBHudSwap" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_swap" />
+                    <CheckBox android:id="@+id/CBHudRAM" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_ram" />
+                    <com.winlator.cmod.widget.GlassSpinner android:id="@+id/SPHudRamFormat" style="@style/ComboBox" android:layout_width="match_parent" android:layout_height="44dp" android:entries="@array/hud_ram_format_entries" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                        <CheckBox android:id="@+id/CBHudRamWarning" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/disable_ram_warning" />
+                        <ImageView
+                            android:id="@+id/BTHudRamWarningHelp"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_marginLeft="4dp"
+                            android:src="@drawable/icon_help"
+                            app:tint="?colorAccent" />
+                    </LinearLayout>
+                    <CheckBox android:id="@+id/CBHudBattery" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_battery" />
+                    <CheckBox android:id="@+id/CBHudBatteryCharge" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_battery_charge" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_sensor_note" />
+                    <CheckBox android:id="@+id/CBHudBatteryPct" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_battery_percent" />
+                </LinearLayout>
+
+                <TextView style="@style/FieldSetLabel" android:text="@string/hardware_info" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
+
+                <LinearLayout style="@style/FieldSet">
+                    <CheckBox android:id="@+id/CBHudMono" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_monochrome" />
+                    <CheckBox android:id="@+id/CBHudBorder" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_border" />
+                    <CheckBox android:id="@+id/CBHudCompact" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/hud_compact" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/transparency" android:textColor="?attr/winxOnSurfaceColor" />
+                        <TextView android:id="@+id/TVHudAlpha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="?attr/winxOnSurfaceColor" />
+                    </LinearLayout>
+                    <SeekBar android:id="@+id/SBHudAlpha" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/scale" android:textColor="?attr/winxOnSurfaceColor" />
+                        <TextView android:id="@+id/TVHudScale" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1.0x" android:textColor="?attr/winxOnSurfaceColor" />
+                    </LinearLayout>
+                    <SeekBar android:id="@+id/SBHudScale" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" />
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/hud_position" android:textColor="?attr/winxOnSurfaceColor" />
+                    <com.winlator.cmod.widget.GlassSpinner android:id="@+id/SPHudPreset" style="@style/ComboBox" android:layout_width="match_parent" android:layout_height="44dp" />
+                </LinearLayout>
+
+                <TextView style="@style/FieldSetLabel" android:text="@string/appearance" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+                <LinearLayout style="@style/FieldSet">
+                    <CheckBox android:id="@+id/CBMeasurementButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_button" />
+                    <CheckBox android:id="@+id/CBMeasurementSave" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_auto_save" />
+                    <CheckBox android:id="@+id/CBMeasurementFPS" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_fps" />
+                    <CheckBox android:id="@+id/CBMeasurementLow" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_low" />
+                    <CheckBox android:id="@+id/CBMeasurementRange" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_range" />
+                    <CheckBox android:id="@+id/CBMeasurementPower" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_power" />
+                    <CheckBox android:id="@+id/CBMeasurementBattery" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_battery" />
+                    <CheckBox android:id="@+id/CBMeasurementMah" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_mah" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/measurement_help" />
+                </LinearLayout>
+                <TextView style="@style/FieldSetLabel" android:text="@string/measurement_results" />
+            </FrameLayout>
+
+            <Button
+                android:id="@+id/BTHudReset"
+                style="@style/ButtonNeutral"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:text="@string/reset_defaults" />
+        </LinearLayout>
+    </com.winlator.cmod.widget.GestureScrollView>
+</LinearLayout>

@@ -1,0 +1,199 @@
+/* WinDeck Aero. Frame measurements belong to desk.js and the native surface.
+   Paint the rims outside the client and keep the full button hit areas. */
+body:not(.xp) .win.glass:not(.full) {
+  --frame-rim:#23394bba;
+  --frame-light:#f7fcffe6;
+  --frame-fill:#d3e3eeac;
+  --frame-shade:#b1c9da9e;
+  --glass-shadow:0 2px 7px #0013234a,0 5px 14px #00122527;
+  --sash:#506878c7;
+  --cap-edge:#41556599;
+  --cap-ink:#486073bb;
+  --cap-fill:linear-gradient(#ffffff54,#ecf6ff26 46%,#69879e2a 49%,#b0ccdb14 80%,#e2f7ff42);
+  --cap-reflection:inset 0 0 0 .7px #fff8;
+  background:
+    linear-gradient(90deg,#fff6,transparent 3px,transparent calc(100% - 3px),#fff5),
+    linear-gradient(to top,#fff7,transparent 5px,transparent calc(100% - 9px),#ffffff46),
+    linear-gradient(126deg,transparent 24%,#ffffff22 24.4%,transparent 42%,transparent 72%,#effbff24 72.5%,transparent 83%),
+    linear-gradient(var(--frame-fill),var(--frame-shade) 63%,var(--frame-fill));
+  box-shadow:inset 0 0 0 .75px var(--frame-light),0 0 0 .8px var(--frame-rim),var(--glass-shadow);
+}
+body:not(.xp) .win.glass.front:not(.full) {
+  --frame-rim:#051924ed;
+  --frame-light:#f6fffff5;
+  --frame-fill:#addbfc7a;
+  --frame-shade:#70abe673;
+  --sash:#1c3547e0;
+  --cap-edge:#163d5adb;
+  --cap-ink:#1a3b54;
+  --glass-shadow:0 2px 6px #01101d61,0 6px 20px #00162e73;
+  --cap-fill:linear-gradient(#ffffff85,#eaf6ff57 42%,#e0f5ff47 46%,#43719578 49%,#5083a85e 66%,#98d8f784);
+  --cap-reflection:inset 0 0 0 .7px #ffffffb3,inset 0 -2px 3px #cbfaff5e;
+}
+body:not(.xp) .win.glass.maximized:not(.full) { border-radius:0 }
+body:not(.xp) .win.glass:not(.full) > .client {
+  box-shadow:0 0 0 .8px var(--sash),0 0 0 1.45px #ffffffc7,0 1px 2px #1025374f;
+}
+body:not(.xp) .win.glass:not(.full) > .grip { opacity:.6 }
+body:not(.xp) .win.glass.prompt > .grip { opacity:0 }
+
+/* Frost only one narrow title strip. The slowest devices can use these
+   gradients on their own. Reflections are painted above the frosted layer. */
+body:not(.xp) .win.glass:not(.full) > .title {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  color:#243440;
+  background:
+    radial-gradient(ellipse 165px 22px at 85px 52%,#faffff80,transparent),
+    linear-gradient(124deg,#ffffff24 2%,transparent 18%,#fff3 18.5%,#ffffff0a 25%,transparent 25.5%),
+    linear-gradient(#ccdfee87,#bed5ea90);
+  text-shadow:0 0 2px white,0 0 4px white,0 0 7px white;
+}
+body:not(.xp) .win.glass.front:not(.full) > .title {
+  -webkit-backdrop-filter:blur(5px);
+  backdrop-filter:blur(5px);
+  color:#050f19;
+  background:
+    radial-gradient(ellipse 160px 21px at 89px 54%,#fff9,transparent),
+    linear-gradient(122deg,#f5fbff36 0%,#ffffff0a 15%,#ffffff38 15.4%,#fff1 24%,transparent 24.4%,
+      transparent 27%,#ffffff27 27.3%,transparent 38%,transparent 63%,#fff2 63.5%,transparent 74%),
+    linear-gradient(#ffffff19,#d7f0ff0a 65%,#91d6fe30);
+}
+/* In a pair of tiled windows keep desktop lettering out of the back title.
+   Only the newest visible background window needs this extra pass. */
+@supports selector(:nth-last-child(1 of .win)) {
+  body:not(.xp) #windows > .win.glass:nth-last-child(1 of .win:not(.front,.full,[hidden])) > .title {
+    -webkit-backdrop-filter:blur(2px);
+    backdrop-filter:blur(2px);
+  }
+}
+body:not(.xp) .win.glass:not(.full) > .title > .controls {
+  position:relative;
+  border-color:transparent;
+  background:none;
+  box-shadow:none;
+  overflow:visible;
+  opacity:1;
+}
+body:not(.xp) .win.glass .controls::before {
+  content:"";
+  position:absolute;
+  inset:0 -1px 3px;
+  z-index:1;
+  border:1px solid var(--cap-edge);
+  border-top:0;
+  border-radius:0 0 5px 5px;
+  box-shadow:0 .8px #fcffffdf,.8px 0 #fff7,-.8px 0 #fff7;
+  pointer-events:none;
+}
+body:not(.xp) .win.glass .title > .controls > button,
+body:not(.xp) .win.glass .title > .controls > button.x {
+  background:none;
+  border-color:transparent;
+  box-shadow:none;
+  filter:none;
+}
+body:not(.xp) .win.glass .controls > button::after {
+  content:"";
+  position:absolute;
+  inset:0 -1px 3px 0;
+  pointer-events:none;
+  border-right:1px solid var(--cap-edge);
+  background:var(--cap-fill);
+  box-shadow:var(--cap-reflection);
+}
+body:not(.xp) .win.glass .controls > button:first-child::after,
+body:not(.xp) .win.glass.prompt .controls > button.x::after { border-bottom-left-radius:4px }
+body:not(.xp) .win.glass .controls > button.x::after {
+  border-right:none;
+  right:0;
+  border-bottom-right-radius:4px;
+}
+body:not(.xp) .win.glass.front .controls > button.x::after {
+  background:
+    radial-gradient(ellipse at 50% 130%,#ffb77cbd,transparent 61%),
+    linear-gradient(#f7b7ae,#df796e 45%,#b03829 48%,#b33121 72%,#d05836);
+  box-shadow:inset 0 0 0 .7px #fffa,inset 0 -1.5px 4px #ffa15a8f;
+}
+body:not(.xp) .win.glass .title > .controls > button::before {
+  z-index:2;
+  top:calc(50% - 1.5px);
+}
+body:not(.xp) .win.glass .controls > button[title="Minimize"]::before {
+  height:3px;
+  width:11px;
+  box-shadow:0 0 0 .7px var(--cap-ink),0 1px 1px #0004;
+}
+body:not(.xp) .win.glass .controls > button[title="Maximize or restore"]::before {
+  width:12px;
+  height:10px;
+  box-shadow:0 0 0 .7px var(--cap-ink),inset 0 0 0 .7px var(--cap-ink),0 1px 1px #0004;
+}
+body:not(.xp) .win.glass.maximized .controls > button[title="Maximize or restore"]::before {
+  width:10px;
+  height:9px;
+  margin:1px 0 0 -1.5px;
+  border-top-width:2px;
+  box-shadow:0 0 0 .7px var(--cap-ink),inset 0 0 0 .7px var(--cap-ink),
+    3px -3px 0 -2px #739cb8,3px -3px 0 0 white,3px -3px 0 .7px var(--cap-ink);
+}
+body:not(.xp) .win.glass .controls > button.x::before {
+  width:15px;
+  height:15px;
+  filter:drop-shadow(0 0 .8px #3b120f) drop-shadow(.5px .5px .3px #351a1a99);
+}
+body:not(.xp) .win.glass:not(.front) .controls > button.x::before {
+  filter:drop-shadow(0 0 .9px #294761);
+}
+@media (hover:hover) {
+  body:not(.xp) .win.glass .controls > button:hover::after {
+    background:linear-gradient(#d1f5ff,#75c5f4 45%,#0f75ae 48%,#20a7dd 80%,#7ceaff);
+    box-shadow:inset 0 0 0 1px #defaffb0,0 0 7px 1px #48cbfff2;
+  }
+  body:not(.xp) .win.glass .controls > button.x:hover::after {
+    background:linear-gradient(#ffd0b6,#ff8b6e 45%,#d73210 48%,#ef471a 75%,#ff9f52);
+    box-shadow:inset 0 0 0 1px #fff8,0 0 7px 1px #ff6246ed;
+  }
+}
+body:not(.xp) .win.glass .controls > button:active::after {
+  background:linear-gradient(#156080,#39a8dc 45%,#0370ab 48%,#1bc8fb);
+  box-shadow:inset 0 2px 4px #002749b0,inset 0 0 0 .7px #d8f8ffb0;
+}
+body:not(.xp) .win.glass .controls > button.x:active::after {
+  background:linear-gradient(#b83f28,#e26952 45%,#ae230a 48%,#ff7743);
+  box-shadow:inset 0 2px 4px #611f0bab,inset 0 0 0 .7px #feebd999;
+}
+
+/* The shell's Bevel task sprites carry their own highlights and borders. */
+body:not(.xp) #bar {
+  -webkit-backdrop-filter:blur(4px);
+  backdrop-filter:blur(4px);
+  background:
+    linear-gradient(120deg,#f2fbff09 15%,#ffffff10 15.2%,transparent 26%,
+      transparent 71%,#ffffff0c 71.2%,transparent 80%),
+    linear-gradient(#bce4ff33,#bfdbfa14 16%,#bfdfff0d 46%,#08244020 49%,#051c3621 68%,#ade5ff15),
+    linear-gradient(#173750c4,#0a2c4ac7);
+  box-shadow:0 -1px #00182ecf,inset 0 1px #ebffffb0,inset 0 -1px #071e33a1;
+}
+body:not(.xp) #tasks button.live {
+  background-color:#6396ba19;
+  background-blend-mode:normal;
+  box-shadow:none;
+}
+body:not(.xp) #tasks button.top {
+  background-color:#9ac3d943;
+  background-blend-mode:multiply;
+  box-shadow:inset 0 0 0 .8px #061f3775,0 0 5px #86d7fd52;
+}
+body:not(.xp) #tray #time { text-shadow:0 1px 2px #021928,0 0 5px #021e34ad }
+body:not(.xp) #tray #peek {
+  box-shadow:inset 1px 0 #061d30dc,inset 2px 0 #f2ffff94,inset -1px 0 #f4ffff70;
+}
+@media (prefers-reduced-transparency:reduce) {
+  body:not(.xp) #bar,body:not(.xp) .win.glass:not(.full) > .title {
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+    background-color:#a1c9e3;
+  }
+  body:not(.xp) #bar { background-color:#122d44 }
+}

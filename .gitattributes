@@ -1,0 +1,2 @@
+# Preserve exact upstream and guest-source bytes across Windows checkouts.
+* -text

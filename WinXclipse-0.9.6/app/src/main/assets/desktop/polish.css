@@ -1,0 +1,199 @@
+/* One continuous piece of glass underneath the pinned apps, notification
+   icons and clock. The Bevel artwork still supplies the interactive states. */
+body:not(.xp) #bar {
+  background:
+    linear-gradient(to bottom, #b1deff29, #80c3f211 14%, #63abed0b 46%,
+      #041a3609 48%, #02183519 65%, #7bbef316),
+    linear-gradient(to bottom, #143b60f5, #123659f2 48%, #0d2e50f2 49%, #153e64f5);
+  background-blend-mode:normal;
+  border:0;
+  box-shadow:0 -1px #061f38ed, inset 0 1px #c3e9ffa6, inset 0 -1px #051f38ad;
+}
+body:not(.xp) #tray {
+  background:none;
+  background-blend-mode:normal;
+  box-shadow:none;
+}
+body:not(.xp) #tray::before { content:none }
+body:not(.xp) #tray button,
+body:not(.xp) #tray #time {
+  background:transparent none center / 100% 100% no-repeat;
+  box-shadow:none;
+  color:white;
+  text-shadow:0 1px 2px #001327;
+}
+body:not(.xp) #tray #peek {
+  background:linear-gradient(125deg,#e9fbff42,#c0e5ff14 37%,transparent 38%,#84c8ee20) center / 100% 100% no-repeat;
+  box-shadow:inset 1px 0 #031f38c9, inset 2px 0 #dcf8ff85, inset -1px 0 #d8f3ff55;
+}
+@media (hover:hover) {
+  body:not(.xp) #tray button:hover,
+  body:not(.xp) #tray #time:hover { background-image:url(bevel/tray-hover.png) }
+  body:not(.xp) #tray #peek:hover { background-image:url(bevel/show-desktop-hover.png) }
+}
+body:not(.xp) #tray button:active,
+body:not(.xp) #tray #time:active { background-image:url(bevel/tray-pressed.png) }
+body:not(.xp) #tray #peek:active { background-image:url(bevel/show-desktop-pressed.png) }
+
+/* Keep all the measured title and client rectangles unchanged. The hairlines
+   sit outside the client so Android and WebView share the same content edges. */
+body:not(.xp) .win.glass:not(.full) {
+  --rim:#344c61c9;
+  --lit:#f7fdffcf;
+  --edge:#4b6376cf;
+  --glass-top:#c5dcebd9;
+  --glass-base:#9ebbcfd9;
+  --depth:0 3px 11px #00132645;
+  border-radius:7px;
+  background:
+    linear-gradient(123deg,transparent 11%,#ffffff14 11.3%,#ffffff30 21%,
+      transparent 21.4%,transparent 27%,#fff2 27.3%,transparent 42%,
+      transparent 68%,#ffffff15 68.4%,transparent 84%),
+    linear-gradient(to bottom,#fff5,#fff1 10px,transparent 25px,#37709724 100%),
+    linear-gradient(to bottom,var(--glass-top),var(--glass-base) 58%,var(--glass-top));
+  box-shadow:inset 0 0 0 .7px var(--lit),inset 0 -2px 3px #f2fdff4a,
+    0 0 0 .7px var(--rim),var(--depth);
+}
+body:not(.xp) .win.glass.front:not(.full) {
+  --rim:#0c2c47f0;
+  --lit:#f5fdffed;
+  --edge:#314a60e3;
+  --glass-top:#a8d4f2ce;
+  --glass-base:#80b5e2c2;
+  --depth:0 5px 16px #00182d80,0 2px 5px #00142359;
+}
+body:not(.xp) .win:not(.full) > .client {
+  box-shadow:0 0 0 .7px var(--edge),0 0 0 1.35px #effbffc9,0 1px 2px #0e2a4640;
+}
+body:not(.xp) .win:not(.full) > .grip {
+  background:repeating-linear-gradient(135deg,transparent 0 2px,#193b5866 2px 3px,#fffa 3px 4px);
+  clip-path:polygon(100% 46%,100% 100%,46% 100%);
+}
+body:not(.xp) .win:not(.full) > .title {
+  color:#203446;
+  text-shadow:0 0 2px white,0 0 6px #fff,0 0 11px #fffffff5;
+  font-weight:400;
+  /* Limit blur to the small caption strip, never the guest rendering surface. */
+  -webkit-backdrop-filter:blur(5px);
+  backdrop-filter:blur(5px);
+}
+body:not(.xp) .win.front > .title { color:#061522 }
+body:not(.xp) .win > .title > img {
+  width:20px;
+  height:20px;
+  flex:none;
+  object-fit:contain;
+  margin-left:1px;
+}
+body:not(.xp) .win > .title > span { min-width:0 }
+body:not(.xp) .title > .controls {
+  border:1px solid #244660d4;
+  border-top:0;
+  border-radius:0 0 5px 5px;
+  background:#c0d7e947;
+  box-shadow:0 1px #ffffffbd,0 2px 3px #28466635;
+}
+body:not(.xp) .title > .controls > button {
+  position:relative;
+  border-right:1px solid #284966bd;
+  background:linear-gradient(#e7f6ff98,#c3e0f779 45%,#5082aa91 48%,#76add195 90%,#8aceee99);
+  box-shadow:inset 0 0 0 .7px #fff9,inset 0 -2px 4px #83daff69;
+  color:#fff;
+  text-shadow:0 1px 1px #153350,0 0 2px #183656;
+}
+body:not(.xp) .title > .controls > button.x {
+  border-right:0;
+  background:
+    radial-gradient(ellipse at 50% 105%,#ffb3786e,transparent 65%),
+    linear-gradient(#fac3b8,#e58378 44%,#ba3b2b 48%,#bc3624 81%,#dc6248);
+  box-shadow:inset 0 0 0 .7px #fff9,inset 0 -2px 3px #fb90586b;
+}
+body:not(.xp) .win:not(.front) .controls { opacity:.82 }
+body:not(.xp) .title > .controls > button:is([title="Minimize"],[title="Maximize or restore"],.x) {
+  font-size:0;
+  text-shadow:none;
+}
+body:not(.xp) .title > .controls > button:is([title="Minimize"],[title="Maximize or restore"],.x)::before {
+  content:"";
+  position:absolute;
+  box-sizing:border-box;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+}
+body:not(.xp) .title > .controls > button[title="Minimize"]::before {
+  width:11px;
+  height:3px;
+  margin-top:3px;
+  background:#fff;
+  box-shadow:0 0 0 .7px #234968,0 1px 2px #133755cc;
+}
+body:not(.xp) .title > .controls > button[title="Maximize or restore"]::before {
+  width:13px;
+  height:11px;
+  border:2px solid #fff;
+  border-top-width:3px;
+  box-shadow:0 0 0 .7px #234968,inset 0 0 0 .65px #264862,0 1px 2px #133755ba;
+}
+body:not(.xp) .title > .controls > button.x::before {
+  width:16px;
+  height:16px;
+  transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(white,white) center/3px 100% no-repeat,
+    linear-gradient(white,white) center/100% 3px no-repeat;
+  filter:drop-shadow(0 0 .7px #5d140e) drop-shadow(.6px .6px .5px #781b15cc);
+}
+@media (hover:hover) {
+  body:not(.xp) .title > .controls > button:hover {
+    background:linear-gradient(#c8f1ff,#65bffa 45%,#1076bd 49%,#3bcbfa);
+    box-shadow:inset 0 0 0 1px #ddfaffcc,inset 0 -3px 7px #46f1ff;
+  }
+  body:not(.xp) .title > .controls > button.x:hover {
+    background:linear-gradient(#ffcbb1,#ff8469 44%,#cc2d10 48%,#f14d1a);
+    box-shadow:inset 0 0 0 1px #fff8,inset 0 -3px 6px #ffb550;
+  }
+}
+body:not(.xp) .title > .controls > button:active {
+  filter:brightness(.91);
+  box-shadow:inset 0 2px 5px #102d4c9c,inset 0 0 0 1px #fff7;
+}
+
+/* Keep activity and progress local to this window. The native surface
+   is offscreen until its first mapped client is available. */
+.guest .client .opening {
+ width:100%;height:100%;padding:18px max(16px,7%);display:flex;gap:18px;
+ align-items:center;justify-content:center;
+ background:linear-gradient(155deg,#fff 35%,#f5fbff 82%,#edf6ff);
+}
+.guest .client .opening img {width:48px;height:48px;object-fit:contain}
+.open-info {min-width:0;max-width:350px;flex:1}
+.open-name {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:18px;color:#003399}
+.open-stage {font-size:13px;color:#30383c;line-height:18px;margin:7px 0 14px}
+.open-track {position:relative;border:1px solid #939a9e;height:13px;overflow:hidden;border-radius:3px;
+ background:linear-gradient(#efefef,#f4f5f5 48%,#ddd 51%,#eee);box-shadow:inset 0 1px 3px #43505730}
+.open-track::after {content:"";display:block;height:100%;width:43%;border-radius:2px;
+ box-shadow:inset 0 0 1px #008734;
+ background:linear-gradient(#baefb3,#72d66b 45%,#22b528 50%,#51da49 95%,#7ee382);
+ animation:opening 1.85s linear infinite}
+@keyframes opening {from{transform:translateX(-105%)}to{transform:translateX(237%)}}
+@media (prefers-reduced-motion:reduce){.open-track::after{animation:none;width:100%}}
+
+/* The top-left program icon is the traditional Windows system menu. */
+.win .title button.system-menu {
+ width:32px;height:100%;margin:0 -3px 0 -4px;display:grid;place-items:center;flex:none;
+}
+.win .title button.system-menu img {width:20px;height:20px;object-fit:contain}
+body:not(.xp) .win .title .controls button.x {min-width:46px}
+body:not(.xp) .win .title .controls button:not(.x) {min-width:34px}
+.win.prompt .controls button:not(.x) {display:none}
+.guest.full .client {background:#172839}
+.guest.full .client img[src^="preview/"] {display:none}
+body:not(.xp) #tasks button.live {
+ background-color:#9cd5fd4f;background-blend-mode:multiply;
+ border-radius:4px;box-shadow:inset 0 0 0 1px #021c33ba,inset 0 0 0 2px #e1f6ff61;
+}
+body:not(.xp) #tasks button.top {
+ background-color:#a8dafe9e;
+ box-shadow:inset 0 0 0 1px #022442e8,inset 0 0 0 2px #e1f6ffb5,0 0 6px #7dd2ff75;
+}

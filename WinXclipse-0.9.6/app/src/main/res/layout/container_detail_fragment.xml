@@ -1,0 +1,1226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingTop="16dp"
+            android:paddingRight="16dp"
+            android:paddingBottom="96dp">
+
+            <TextView
+                style="@style/ContainerSectionHeading"
+                android:layout_marginTop="0dp"
+                android:text="@string/container_section_identity" />
+
+            <TextView style="@style/ContainerFieldLabel"
+                android:labelFor="@id/ETName"
+                android:text="@string/name" />
+
+            <EditText
+                style="@style/EditText"
+                android:id="@+id/ETName"
+                android:inputType="textCapSentences"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="@drawable/container_name_field"
+                android:backgroundTint="@null"
+                android:hint="@string/container_name_hint"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:selectAllOnFocus="true" />
+
+            <TextView
+                style="@style/ContainerSectionHeading"
+                android:text="@string/container_section_display" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView style="@style/ContainerFieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/screen_size" />
+
+                    <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                        style="@style/ComboBox"
+                        android:layout_width="match_parent"
+                        android:id="@+id/SScreenSize"
+                        android:entries="@array/screen_size_entries"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:clickable="true"
+                        android:spinnerMode="dialog" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/LLCustomScreenSize"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/width" />
+
+                        <EditText
+                            style="@style/EditText"
+                            android:layout_width="78dp"
+                            android:layout_height="wrap_content"
+                            android:id="@+id/ETScreenWidth"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textStyle="bold"
+                        android:textSize="18dp"
+                        android:layout_gravity="bottom"
+                        android:layout_marginLeft="2dp"
+                        android:layout_marginRight="2dp"
+                        android:layout_marginBottom="4dp"
+                        android:text="x" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/height" />
+
+                        <EditText
+                            style="@style/EditText"
+                            android:layout_width="78dp"
+                            android:layout_height="wrap_content"
+                            android:id="@+id/ETScreenHeight"
+                            android:inputType="number" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/LLWineVersion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView style="@style/ContainerFieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/wine_version" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                        android:id="@+id/SWineVersion"
+                        style="@style/ComboBox"
+                        android:layout_width="0dp"
+                        android:layout_weight="1" />
+
+                    <ImageButton
+                        android:id="@+id/BTManageWineContent"
+                        android:contentDescription="@string/install_runtime"
+                        android:src="@drawable/ic_download_compact"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView style="@style/ContainerFieldLabel"
+                android:text="@string/graphics_driver" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                    android:id="@+id/SGraphicsDriverVersionExternal"
+                    style="@style/ComboBox"
+                    android:layout_width="0dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/BTManageDriverContent"
+                    android:contentDescription="@string/download_drivers"
+                    android:src="@drawable/ic_download_compact"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/LLWrapperLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="6dp">
+                <TextView
+                    android:id="@+id/TVWrapperLabel"
+                    style="@style/ContainerFieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:layout_marginBottom="0dp"
+                    android:text="@string/wrapper" />
+                <ImageView
+                    android:id="@+id/BTHelpGraphicsDriver"
+                    style="@style/HelpButton"
+                    android:layout_gravity="center_vertical" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                    style="@style/ComboBox"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:id="@+id/SGraphicsDriver"
+                    android:entries="@array/graphics_driver_entries" />
+
+                <ImageButton
+                    android:id="@+id/BTManageGraphicsContent"
+                    android:contentDescription="@string/download_wrappers"
+                    android:src="@drawable/ic_download_compact"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+
+                <ImageButton
+                    android:id="@+id/BTGraphicsDriverConfig"
+                    android:src="@drawable/icon_settings"
+                    android:visibility="gone"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+
+            </LinearLayout>
+
+            <TextView style="@style/ContainerFieldLabel"
+                android:text="@string/android_compositor" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                    android:id="@+id/SRenderer"
+                    style="@style/ComboBox"
+                    android:layout_width="0dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/BTVideoConfig"
+                    android:src="@drawable/icon_settings"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+            </LinearLayout>
+            <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp" android:id="@+id/SWineRenderer"
+                style="@style/ComboBox" android:layout_width="match_parent" android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="12dp" android:layout_marginBottom="6dp">
+
+                <TextView style="@style/ContainerFieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp" android:layout_marginBottom="0dp" android:text="@string/dxwrapper" />
+
+                <ImageView
+                    android:id="@+id/BTHelpDXWrapper"
+                    style="@style/HelpButton" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                    android:id="@+id/SDXWrapper"
+                    style="@style/ComboBox"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:entries="@array/dxwrapper_entries" />
+
+                <ImageButton
+                    android:id="@+id/BTDXWrapperConfig"
+                    android:src="@drawable/icon_settings"
+                    android:visibility="gone"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+
+            </LinearLayout>
+
+            <TextView
+                style="@style/ContainerFieldLabel"
+                android:text="@string/ddraw_wrapper"
+                android:visibility="gone" >
+            </TextView>
+
+            <com.winlator.cmod.widget.GlassSpinner
+                android:id="@+id/SDDrawrapper"
+                style="@style/ComboBox"
+                android:layout_width="match_parent"
+                android:layout_weight="1"
+                android:visibility="gone"
+                android:entries="@array/ddrawrapper_entries">
+            </com.winlator.cmod.widget.GlassSpinner>
+
+            <TextView style="@style/ContainerFieldLabel"
+                android:text="@string/audio_driver" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                    android:id="@+id/SAudioDriver"
+                    style="@style/ComboBox"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:entries="@array/audio_driver_entries" />
+
+                <ImageButton
+                    android:id="@+id/BTAudioConfig"
+                    android:contentDescription="@string/audio_configuration"
+                    android:src="@drawable/icon_settings"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:id="@+id/LLEmulator">
+                <TextView style="@style/ContainerFieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/emulator_64bit" />
+
+                <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SEmulator64"
+                    android:entries="@array/emulator_entries"/>
+                <TextView style="@style/ContainerFieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dll_emulator" />
+
+                <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SEmulator"
+                    android:entries="@array/emulator_entries"/>
+            </LinearLayout>
+
+            <TextView style="@style/ContainerFieldLabel"
+                android:text="@string/midi_sound_font"
+                android:visibility="gone" />
+
+            <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                style="@style/ComboBox"
+                android:layout_width="match_parent"
+                android:id="@+id/SMIDISoundFont"
+                android:visibility="gone" />
+
+            <TextView style="@style/ContainerFieldLabel"
+                android:text="@string/lc_all" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <EditText
+                    style="@style/EditText"
+                    android:layout_gravity="center"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:id="@+id/ETlcall" />
+
+                <ImageButton
+                    style="@style/ListMenuButton"
+                    android:id="@+id/BTShowLCALL"
+                    android:layout_gravity="center"
+                    android:src="@drawable/icon_menu" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/CBShowFPS"
+                style="@style/WinXclipseToggleCheckBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/show_fps"
+                android:layout_marginTop="8dp" />
+
+            <TextView
+                android:id="@+id/TVHudMode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/hud_mode" />
+
+            <com.winlator.cmod.widget.GlassSpinner android:layout_height="48dp"
+                android:id="@+id/SHudMode"
+                style="@style/ComboBox"
+                android:layout_width="match_parent"
+                android:entries="@array/hud_mode_entries" />
+
+            <CheckBox
+                android:id="@+id/CBFullscreenStretched"
+                style="@style/WinXclipseToggleCheckBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fullscreen_stretched"
+                android:layout_marginTop="8dp" />
+
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/TabLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/tab_layout_background"
+                app:tabGravity="center"
+                app:tabMode="auto">
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/wine_configuration" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/win_components" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/environment_variables" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/drives" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/advanced" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/xr" />
+            </com.google.android.material.tabs.TabLayout>
+
+            <LinearLayout
+                android:id="@+id/LLTabWineConfiguration"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout style="@style/FieldSet">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/theme" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SDesktopTheme"
+                            android:layout_width="match_parent"
+                            android:entries="@array/desktop_theme_entries" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/background" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <com.winlator.cmod.widget.GlassSpinner
+                                android:id="@+id/SDesktopBackgroundType"
+                                style="@style/ComboBox"
+                                android:layout_width="match_parent"
+                                android:entries="@array/desktop_background_type_entries" />
+
+                            <com.winlator.cmod.widget.ColorPickerView
+                                android:id="@+id/CPVDesktopBackgroundColor"
+                                android:layout_width="84dp"
+                                android:layout_height="wrap_content"
+                                android:visibility="gone" />
+
+                            <com.winlator.cmod.widget.ImagePickerView
+                                android:id="@+id/IPVDesktopBackgroundImage"
+                                android:layout_width="match_parent"
+                                android:layout_height="112dp"
+                                android:layout_marginTop="8dp"
+                                android:visibility="gone" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        style="@style/FieldSetLabel"
+                        android:id="@+id/TVDesktop"
+                        android:text="@string/desktop" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout style="@style/FieldSet">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/csmt" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SCSMT"
+                            android:layout_width="match_parent" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/gpu_name"
+                            android:visibility="gone" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SGPUName"
+                            android:layout_width="match_parent"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:clickable="true"
+                            android:visibility="gone"
+                            android:spinnerMode="dialog" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/offscreen_rendering_mode" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SOffscreenRenderingMode"
+                            android:layout_width="match_parent" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/strict_shader_math" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SStrictShaderMath"
+                            android:layout_width="match_parent" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/video_memory_size" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SVideoMemorySize"
+                            android:layout_width="match_parent"
+                            android:entries="@array/video_memory_size_entries" />
+
+                        <View style="@style/FieldSeparator" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/mouse_warp_override" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SMouseWarpOverride"
+                            android:layout_width="match_parent" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/TVRegistryKeys"
+                        style="@style/FieldSetLabel"
+                        android:text="@string/registry_keys" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/LLTabWinComponents"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout
+                        style="@style/FieldSet"
+                        android:id="@+id/LLWinComponentsDirectX" />
+
+                    <TextView
+                        android:id="@+id/TVDirectX"
+                        style="@style/FieldSetLabel"
+                        android:text="@string/directx" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout
+                        style="@style/FieldSet"
+                        android:id="@+id/LLWinComponentsGeneral" />
+
+                    <TextView
+                        android:id="@+id/TVGeneral"
+                        style="@style/FieldSetLabel"
+                        android:text="@string/general" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/LLTabEnvVars"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.winlator.cmod.widget.EnvVarsView
+                    android:id="@+id/EnvVarsView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"/>
+
+                <View style="@style/HorizontalLine" />
+
+                <Button
+                    style="@style/ButtonNeutral"
+                    android:id="@+id/BTAddEnvVar"
+                    android:layout_width="160dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/add" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/LLTabDrives"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingLeft="20dp"
+                    android:paddingRight="20dp"
+                    android:layout_marginBottom="4dp">
+
+                    <TextView
+                        android:layout_width="100dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/letter" />
+
+                    <TextView
+                        android:layout_width="100dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/target_path" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/LLDrives"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"/>
+
+                <TextView
+                    android:id="@+id/TVDrivesEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="@string/no_items_to_display_drives"
+                    android:padding="16dp"
+                    android:visibility="gone" />
+
+                <View style="@style/HorizontalLine" />
+
+                <Button
+                    style="@style/ButtonNeutral"
+                    android:id="@+id/BTAddDrive"
+                    android:layout_width="160dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/add" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/LLTabAdvanced"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:id="@+id/box86box64Frame">
+
+                    <LinearLayout style="@style/FieldSet">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/box64_version" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.winlator.cmod.widget.GlassSpinner
+                                android:id="@+id/SBox64Version"
+                                style="@style/ComboBox"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:spinnerMode="dialog" />
+
+                            <ImageButton
+                                android:id="@+id/BTManageBox64Content"
+                                android:contentDescription="@string/download_box64"
+                                android:src="@drawable/ic_download_compact"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+
+                            <ImageButton
+                                android:id="@+id/BTManageWowBox64Content"
+                                android:contentDescription="@string/download_wowbox64"
+                                android:src="@drawable/ic_download_compact"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/box64_preset" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SBox64Preset"
+                            android:layout_width="match_parent"
+                            android:spinnerMode="dialog" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/box86_64_rc_files" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:id="@+id/SRCFile"
+                            android:layout_width="match_parent" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/TVBox86Box64"
+                        style="@style/FieldSetLabel"
+                        android:text="@string/box86_box64" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/fexcoreFrame"
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout style="@style/FieldSet">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/fexcore_version" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.winlator.cmod.widget.GlassSpinner
+                                android:id="@+id/SFEXCoreVersion"
+                                style="@style/ComboBox"
+                                android:layout_width="0dp"
+                                android:layout_weight="1" />
+
+                            <ImageButton
+                                android:id="@+id/BTManageFEXCoreContent"
+                                android:contentDescription="@string/download_fexcore"
+                                android:src="@drawable/ic_download_compact"  style="@style/FieldActionButton" android:scaleType="centerInside" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/fexcore_preset" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            android:id="@+id/SFEXCorePreset"
+                            android:layout_width="fill_parent"
+                            android:layout_height="48dp"
+                            android:spinnerMode="dialog"
+                            style="@style/ComboBox" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/TVFEXCore"
+                        style="@style/FieldSetLabel"
+                        android:text="@string/fexcore_config" />
+
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout style="@style/FieldSet">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/startup_selection" />
+
+                        <com.winlator.cmod.widget.GlassSpinner
+                            style="@style/ComboBox"
+                            android:layout_width="match_parent"
+                            android:id="@+id/SStartupSelection"
+                            android:entries="@array/startup_selection_entries" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBWoW64Mode"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:checked="true"
+                                android:enabled="false"
+                                android:text="@string/enable_experimental_wow64_mode" />
+                            <Space
+                                android:layout_width="60dp"
+                                android:layout_height="1dp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBWoW64PerformancePin"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/xperf_wow64_pin" />
+                            <Space
+                                android:layout_width="34dp"
+                                android:layout_height="1dp" />
+                            <ImageView
+                                style="@style/HelpButton"
+                                android:id="@+id/BTWOW64PerformancePinHelp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBTranslationTurbo"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/xperf_translation_turbo" />
+                            <Space
+                                android:layout_width="34dp"
+                                android:layout_height="1dp" />
+                            <ImageView
+                                style="@style/HelpButton"
+                                android:id="@+id/BTTranslationTurboHelp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBGStreamerWorkaroundToggle"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/enable_gstreamer_workaround" />
+                            <Space
+                                android:layout_width="60dp"
+                                android:layout_height="1dp" />
+                        </LinearLayout>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="6dp" android:text="@string/experimental_options_notice" android:textColor="?attr/winxOnSurfaceColor" android:textSize="14sp" />
+                        <include layout="@layout/experimental_performance_options" />
+                        <LinearLayout android:id="@+id/LLInlineBcnOptimized" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:orientation="horizontal" android:gravity="center_vertical">
+                            <CheckBox android:id="@+id/CBInlineBcnOptimized" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/bcn_xclipse_optimized" />
+                            <ImageView android:id="@+id/BTInlineBcnOptimizedHelp" style="@style/HelpButton" android:src="@drawable/icon_help" app:tint="?colorAccent" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:orientation="horizontal" android:gravity="center_vertical">
+                            <CheckBox android:id="@+id/CBDisableExperimentalBCN" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/disable_experimental_bcn" />
+                            <ImageView android:id="@+id/BTDisableExperimentalBCNHelp" style="@style/HelpButton" android:src="@drawable/icon_help" app:tint="?colorAccent" />
+                        </LinearLayout>
+
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal" android:visibility="gone">
+                            <CheckBox
+                                android:id="@+id/CBExperimentalPerformance"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:text="@string/experimental_performance" />
+                            <ImageView
+                                android:id="@+id/BTExperimentalPerformanceConfig"
+                                android:layout_width="26dp"
+                                android:layout_height="26dp"
+                                android:layout_marginEnd="8dp"
+                                android:contentDescription="@string/experimental_performance_config"
+                                android:src="@drawable/icon_settings"
+                                app:tint="?colorAccent" />
+                            <ImageView
+                                android:id="@+id/BTExperimentalPerformanceHelp"
+                                android:layout_width="26dp"
+                                android:layout_height="26dp"
+                                android:contentDescription="@string/help"
+                                android:src="@drawable/icon_help"
+                                app:tint="?colorAccent" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:visibility="gone">
+                            <CheckBox
+                                android:id="@+id/CBExperimentalBCN"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:checked="false"
+                                android:text="@string/experimental_bcn" />
+                            <Space
+                                android:layout_width="34dp"
+                                android:layout_height="1dp" />
+                            <ImageView
+                                android:id="@+id/BTExperimentalBCNHelp"
+                                android:layout_width="26dp"
+                                android:layout_height="26dp"
+                                android:contentDescription="@string/help"
+                                android:src="@drawable/icon_help"
+                                app:tint="?colorAccent" />
+                        </LinearLayout>
+
+<!--                        <CheckBox-->
+<!--                            android:id="@+id/CBRelativeMouseMovement"-->
+<!--                            android:layout_width="wrap_content"-->
+<!--                            android:layout_height="wrap_content"-->
+<!--                            android:text="Enable relative mouse movement"-->
+<!--                            android:checked="false"-->
+<!--                            android:enabled="true"-->
+<!--                            android:layout_marginTop="8dp" />-->
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/TVSystem"
+                        style="@style/FieldSetLabel"
+                        android:text="@string/system" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout style="@style/FieldSet">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBEnableXInput"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/enable_xinput_for_wine_game" />
+                            <ImageView
+                                android:id="@+id/BTXInputHelp"
+                                style="@style/HelpButton" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBEnableDInput"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/enable_dinput_for_wine_game" />
+                            <ImageView
+                                android:id="@+id/BTDInputHelp"
+                                style="@style/HelpButton" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/CBExclusiveXInput"
+                                style="@style/WinXclipseToggleCheckBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/exclusive_input" />
+                            <ImageView
+                                android:id="@+id/BTExclusiveInputHelp"
+                                style="@style/HelpButton" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/TVGameController"
+                        style="@style/FieldSetLabel"
+                        android:text="@string/game_controller" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/processor_affinity"
+                    android:layout_marginTop="8dp" />
+
+                <CheckBox
+                    android:id="@+id/CBSyncCpuTopology"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/sync_cpu_topology"
+                    android:tooltipText="@string/sync_cpu_topology_help"
+                    android:minHeight="48dp" />
+
+                <com.winlator.cmod.widget.CPUListView
+                    android:id="@+id/CPUListView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:layout_marginTop="4dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/processor_affinity_32_bit_apps"
+                    android:layout_marginTop="8dp" />
+
+                <com.winlator.cmod.widget.CPUListView
+                    android:id="@+id/CPUListViewWoW64"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:layout_marginTop="4dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/LLTabXR"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/primary_controller" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SPrimaryController"
+                    android:entries="@array/xr_controllers" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_a" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SButtonA" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_b" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SButtonB" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_x" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SButtonX" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_y" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SButtonY" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_grip" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SButtonGrip" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_trigger" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SButtonTrigger" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/thumbstick_left" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SThumbstickLeft" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/thumbstick_right" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SThumbstickRight" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/thumbstick_up" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SThumbstickUp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/thumbstick_down" />
+                <com.winlator.cmod.widget.GlassSpinner
+                    style="@style/ComboBox"
+                    android:layout_width="match_parent"
+                    android:id="@+id/SThumbstickDown" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/BTConfirm"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="right|bottom"
+        android:tint="#ffffff"
+        android:src="@drawable/icon_confirm"
+        android:layout_margin="16dp" />
+</FrameLayout>
