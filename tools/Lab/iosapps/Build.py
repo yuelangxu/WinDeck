@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import hashlib
 import sys
+import uuid
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[2]
@@ -16,7 +17,7 @@ def digest(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, default=REPOSITORY / 'work/ios-examples')
+    parser.add_argument('--out', type=Path, default=REPOSITORY / 'work' / ('ios-examples-' + uuid.uuid4().hex[:12]))
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

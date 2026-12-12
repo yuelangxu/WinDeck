@@ -10,6 +10,6 @@ On Windows, set `ANDROID_HOME` to an Android SDK containing NDK 28.0.13004108, t
 py -3 tools/Lab/iosapps/Build.py
 ```
 
-The builder uses the NDK's Clang and LLD to emit the narrow guest programs supported by WinDeck. It does not sign or install them. Outputs go under the repository's ignored `work/ios-examples` folder; use `--out` to select another build directory. The upstream generator cache under this directory's `work` folder is also ignored.
+The builder uses the NDK's Clang and LLD to emit the narrow guest programs supported by WinDeck. It does not sign or install them. Each run creates a fresh folder under the repository's ignored `work/ios-examples-*` path; use `--out` to select another fresh build directory. The upstream generator cache under this directory's `work` folder is also ignored.
 
 The included programs demonstrate a limited compatibility subset. Their successful execution does not imply compatibility with arbitrary iOS applications.
