@@ -18,14 +18,28 @@ class DeskSurface extends FrameLayout {
     private int a,b,edges;
     private boolean consuming;
     private float unit=1;
-    private static final class Frame {
+    private final DeskSheet snapshot=new DeskSheet(this);
+    static final class Frame {
         final String id;
         final RectF r;
         final boolean maximized;
+        final int[] sheet;
+        boolean title(float x,float y){
+            return sheet!=null&&!maximized&&x>=r.left+sheet[1]&&x<r.right-sheet[2]&&y>=r.top&&y<r.top+sheet[4];
+        }
         Frame(JSONArray row) throws JSONException {
             id=row.getString(0);
             r=new RectF((float)row.getDouble(1),(float)row.getDouble(2),(float)row.getDouble(3),(float)row.getDouble(4));
             maximized=row.optBoolean(5);
+            JSONArray meta=row.optJSONArray(6);
+            if(meta!=null&&(meta.length()==7||meta.length()==8)){
+                sheet=new int[8];
+                for(int n=0;n<meta.length();n++){
+                    int value=meta.getInt(n);
+                    if(value<0||value>65536)throw new JSONException("Invalid window inset");
+                    sheet[n]=value;
+                }
+            }else sheet=null;
         }
     }
 
@@ -38,11 +52,12 @@ class DeskSurface extends FrameLayout {
             JSONArray all=new JSONArray(data);
             unit=Math.max(0.5f,Math.min(8f,(float)all.getDouble(0)));
             for(int i=1;i<all.length();i++)frames.add(new Frame(all.getJSONArray(i)));
+            if(!frames.isEmpty())snapshot.sync(frames.get(0));
         }catch(JSONException ex){frames.clear();}
     }
 
     private Frame at(float x,float y,float pad){
-        if(shell==null||shell.getParent()!=this||!shell.isShown())return null;
+        if(shell==null||shell.getParent()!=this||!shell.isShown()||shell.bar.contains(x,y))return null;
         for(Frame f:frames)if(x>=f.r.left-pad&&x<f.r.right+pad&&y>=f.r.top-pad&&y<f.r.bottom+pad)return f;
         return null;
     }
@@ -66,6 +81,7 @@ class DeskSurface extends FrameLayout {
     }
     @Override public PointerIcon onResolvePointerIcon(MotionEvent ev,int index){
         float x=ev.getX(index),y=ev.getY(index);
+        if(resizing!=null&&edges==DeskSheetGeometry.MOVE)return super.onResolvePointerIcon(ev,index);
         int m=resizing!=null?edges:border(at(x,y,3*unit),x,y,6*unit);
         if(m==0||m==PINCH)return super.onResolvePointerIcon(ev,index);
         int icon=(m&3)==0?PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW:
@@ -83,7 +99,21 @@ class DeskSurface extends FrameLayout {
         if(resizing==null||shell==null||shell.getParent()!=this)return;
         int i=e.findPointerIndex(a),k=edges==PINCH?e.findPointerIndex(b):i;
         if(phase!=1){pendingMove=null;removeCallbacks(pulse);}
-        if(i<0||k<0||e.getActionMasked()==MotionEvent.ACTION_CANCEL){
+        boolean cancelled=i<0||k<0||e.getActionMasked()==MotionEvent.ACTION_CANCEL;
+        if(phase==0&&!cancelled&&!frames.isEmpty()&&resizing==frames.get(0)&&
+                snapshot.begin(shell,resizing,edges,unit,e.getX(i),e.getY(i),e.getX(k),e.getY(k)))return;
+        if(snapshot.active()){
+            if(phase==2||cancelled){
+                if(cancelled)snapshot.end(true,0,0,0,0);
+                else snapshot.end(false,e.getX(i),e.getY(i),e.getX(k),e.getY(k));
+                // Hand the released rectangle to the next DOWN synchronously.
+                // The corresponding DOM frame may still be in the render queue.
+                snapshot.sync(resizing);
+                if(!frames.isEmpty())snapshot.sync(frames.get(0));
+            }else if(phase==1)snapshot.move(e.getX(i),e.getY(i),e.getX(k),e.getY(k));
+            return;
+        }
+        if(cancelled){
             if(phase==2)shell.resize(new JSONArray().put(resizing.id).put(edges).put(3));
             return;
         }
@@ -99,13 +129,30 @@ class DeskSurface extends FrameLayout {
         getParent().requestDisallowInterceptTouchEvent(true);
         deliver(0,ev);
     }
+    void sheetMasked(DeskWeb owner,int ticket){
+        if(owner==shell&&owner.getParent()==this)snapshot.masked(ticket);
+    }
+    void sheetReady(DeskWeb owner,int ticket){
+        if(owner==shell&&owner.getParent()==this)snapshot.settled(ticket);
+    }
+    void releaseWeb(DeskWeb owner){
+        if(owner!=shell)return;
+        snapshot.detach();frames.clear();resizing=null;first=null;
+        pendingMove=null;removeCallbacks(pulse);consuming=false;shell=null;
+    }
+    @Override protected void onDetachedFromWindow(){
+        snapshot.detach();pendingMove=null;removeCallbacks(pulse);
+        first=resizing=null;consuming=false;
+        super.onDetachedFromWindow();
+    }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         int action=e.getActionMasked();
         if(action==MotionEvent.ACTION_DOWN){
             if(resizing!=null){
                 // Pointer IDs are recycled. A new DOWN never supplies the old UP position.
                 pendingMove=null;removeCallbacks(pulse);
-                if(shell!=null&&shell.getParent()==this)
+                if(snapshot.active())snapshot.end(true,0,0,0,0);
+                else if(shell!=null&&shell.getParent()==this)
                     shell.resize(new JSONArray().put(resizing.id).put(edges).put(3));
             }
             consuming=false;resizing=null;edges=0;a=e.getPointerId(0);
@@ -113,7 +160,8 @@ class DeskSurface extends FrameLayout {
             boolean mouse=e.getToolType(0)==MotionEvent.TOOL_TYPE_MOUSE;
             first=at(x,y,(mouse?3:6)*unit);
             int m=border(first,x,y,(mouse?6:7)*unit);
-            if(m!=0&&(e.getButtonState()&MotionEvent.BUTTON_SECONDARY)==0){
+            if(m==0&&first!=null&&first==frames.get(0)&&first.title(x,y))m=DeskSheetGeometry.MOVE;
+            if(m!=0&&(e.getButtonState()&(MotionEvent.BUTTON_SECONDARY|MotionEvent.BUTTON_TERTIARY))==0){
                 begin(first,m,e);return true;
             }
         }
@@ -126,6 +174,10 @@ class DeskSurface extends FrameLayout {
                     MotionEvent cancel=MotionEvent.obtain(e);
                     cancel.setAction(MotionEvent.ACTION_CANCEL);
                     try{super.dispatchTouchEvent(cancel);}finally{cancel.recycle();}
+                }
+                if(snapshot.active()){
+                    snapshot.end(false,e.getX(e.findPointerIndex(a)),e.getY(e.findPointerIndex(a)),e.getX(idx),e.getY(idx));
+                    snapshot.sync(second);
                 }
                 begin(second,PINCH,e);return true;
             }

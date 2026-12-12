@@ -29,6 +29,7 @@ final class DeskHost extends DeskSurface {
     final XServerDisplayActivity activity;
     final DeskWeb web;
     private final DrawerLayout guest;
+    private final DeskFlyouts flyouts;
     private volatile boolean minimized = true;
     private volatile boolean closed;
     private volatile boolean exiting;
@@ -37,6 +38,7 @@ final class DeskHost extends DeskSurface {
     DeskHost(XServerDisplayActivity activity) {
         super(activity);
         this.activity = activity;
+        flyouts=new DeskFlyouts(this);
         waiting=true;
         postDelayed(()->{if(active()&&waiting){stage("Still starting. Use the window menu to show the workspace.");}},45000);
         web = DeskWeb.attachTo(this);
@@ -47,8 +49,13 @@ final class DeskHost extends DeskSurface {
         guest.setClickable(true);
         addView(guest, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
                 Gravity.TOP | Gravity.LEFT));
+        addView(flyouts,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
     }
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+        return flyouts.touch(event)||super.dispatchTouchEvent(event);
+    }
+    boolean popupHover(android.view.MotionEvent event){return flyouts.hover(event);}
     boolean isMinimized() { return minimized || waiting || exiting; }
 
     private boolean active() {
@@ -64,6 +71,7 @@ final class DeskHost extends DeskSurface {
         if (width <= 0 || height <= 0) {
             if (minimized) return;
             rememberSurface();minimized = true;
+            flyouts.place(false,0,0,0,0);flyouts.cancel();
             activity.suspendDeckInput();
             // A GONE SurfaceView can release its swapchain. Keep both the
             // surface and the input layer attached at their current size.
@@ -109,6 +117,7 @@ final class DeskHost extends DeskSurface {
         guest.setTranslationX(waiting||detachedForMotion?-8192f:dx);
         guest.setTranslationY(dy);
         if(!waiting)fitScene(width,height);
+        flyouts.place(!waiting&&!detachedForMotion&&!minimized&&!whole,dx,dy,width,height);
     }
 
     void bringFront() {
@@ -178,6 +187,7 @@ final class DeskHost extends DeskSurface {
     private final java.util.concurrent.atomic.AtomicBoolean pumping=new java.util.concurrent.atomic.AtomicBoolean();
     private volatile int firstPaint;
     void dirtyWindow(int id){
+        flyouts.changed(id);
         // X11 may map a window before its caption is painted. Recheck once on
         // damage, including second programs launched into an existing session.
         if(id!=0&&id==firstPaint){firstPaint=0;scheduleFrame();}
@@ -243,6 +253,7 @@ final class DeskHost extends DeskSurface {
         if(v==null||s==null||!v.getHolder().getSurface().isValid())return;
         removeCallbacks(sendSize);
         motion=seq;still=null;
+        flyouts.place(false,0,0,0,0);
         v.holdDesktopFrame(true);
         postDelayed(()->{if(motion==seq)finishMotion(seq);},30000);
         if(reuse){detachMotion(seq);return;}
@@ -455,6 +466,16 @@ final class DeskHost extends DeskSurface {
     private android.graphics.Rect client;
     private boolean whole,waiting;
     private final DeskChrome chrome=new DeskChrome(this);
+    private int settling;
+    private long settleBy;
+    private boolean waitForCaption(int id,WineFrame frame){
+        if(frame.measured||frame.top==0||currentId==id)return false;
+        long now=android.os.SystemClock.uptimeMillis();
+        if(settling!=id){settling=id;settleBy=now+170;}
+        if(now>=settleBy)return false;
+        scheduleFrame();
+        return true;
+    }
     private String identity="";
     private final java.util.concurrent.atomic.AtomicBoolean queued=new java.util.concurrent.atomic.AtomicBoolean();
     private int attempts;
@@ -465,6 +486,7 @@ final class DeskHost extends DeskSurface {
     }
     void whole(boolean show) {
         whole=show; identity="";chrome.whole(show);
+        if(show)flyouts.clear();
         if(show){client=null;waiting=false;web.desktopReady();if(!minimized){placeGuest();activity.resumeDeckInput();}}
         else reframe();
     }
@@ -483,9 +505,50 @@ final class DeskHost extends DeskSurface {
         String title=windowTitle(w);
         return !title.isEmpty() && !w.getClassName().isEmpty() && (owner!=null||group!=0||!w.attributes.isOverrideRedirect());
     }
+    private static String windowType(Window w){
+        int atom=Atom.getId("_NET_WM_WINDOW_TYPE");
+        Property p=atom>0?w.getProperty(atom):null;
+        if(p==null||p.data==null||p.data.limit()<4)return "";
+        int target=p.getInt(0);
+        return Atom.isValid(target)?Atom.getName(target):"";
+    }
+    private static boolean skipped(Window w){
+        int atom=Atom.getId("_NET_WM_STATE"),flag=Atom.getId("_NET_WM_STATE_SKIP_TASKBAR");
+        Property p=atom>0?w.getProperty(atom):null;
+        if(p==null||flag<=0||p.data==null)return false;
+        for(int i=0;i<p.data.limit()/4;i++)if(p.getInt(i)==flag)return true;
+        return false;
+    }
+    private static boolean transientSurface(Window w){
+        if(WinePopup.typed(windowType(w)))return true;
+        if(!w.isApplicationWindow()||w.getParent()==null||!windowTitle(w).trim().isEmpty())return false;
+        String ownerClass=w.getClassName();
+        if(ownerClass.isEmpty())return false;
+        // Inspect the stacking order under the same X11 manager lock, using the
+        // nearest titled same-process sibling below this particular popup.
+        java.util.List<Window> siblings=w.getParent().getChildren();
+        for(int i=siblings.indexOf(w)-1;i>=0;i--){
+            Window candidate=siblings.get(i);
+            if(!candidate.attributes.isMapped()||!candidate.isInputOutput()
+                    ||!ownerClass.equalsIgnoreCase(candidate.getClassName()))continue;
+            if(candidate.originClient!=w.originClient &&
+                    (w.getProcessId()==0||w.getProcessId()!=candidate.getProcessId()))continue;
+            boolean dialog=ownedDialog(candidate);
+            if(!dialog&&(!candidate.isApplicationWindow()||windowTitle(candidate).isEmpty()))continue;
+            return WinePopup.anchored(w.getRootX(),w.getRootY(),w.getWidth(),w.getHeight(),
+                candidate.getRootX(),candidate.getRootY(),candidate.getWidth(),candidate.getHeight(),
+                dialog,w.attributes.isOverrideRedirect(),skipped(w));
+        }
+        return false;
+    }
+    static String windowHints(Window w){
+        return " override="+w.attributes.isOverrideRedirect()+" type="+windowType(w)
+                +" skip="+skipped(w)+" title="+windowTitle(w).length()+" anchored="+transientSurface(w);
+    }
     private static boolean normal(com.winlator.cmod.xserver.Window w){
         if(!w.attributes.isMapped()||w.getWidth()<64||w.getHeight()<36)return false;
         if(!w.isApplicationWindow()&&!ownedDialog(w))return false;
+        if(transientSurface(w))return false;
         switch(w.getClassName().toLowerCase(Locale.ROOT)){
             case "explorer.exe": case "tabtip.exe": case "winhandler.exe": case "services.exe": case "":return false;
             default:return true;
@@ -519,6 +582,8 @@ final class DeskHost extends DeskSurface {
             case "notepad.exe": case "notepad++.exe": case "7zfm.exe": case "winefile.exe": case "taskmgr.exe":
                 edge=4;break;
         }
+        int dpi=DeckEngine.prefs(activity).getInt("lastWineDpi",96);
+        if(edge!=0&&dpi>96&&dpi<=192)edge=Math.round(edge*dpi/96f);
         com.winlator.cmod.xserver.Drawable d=w.getContent();
         // Never map an accelerated surface or sample a stale buffer during resize.
         if(d==null||d.width!=width||d.height!=height||d.getTexture() instanceof com.winlator.cmod.renderer.GPUImage)
@@ -536,6 +601,7 @@ final class DeskHost extends DeskSurface {
         try(com.winlator.cmod.xserver.XLock lock=s.lock(12L,XServer.Lockable.WINDOW_MANAGER,XServer.Lockable.DRAWABLE_MANAGER)){
             com.winlator.cmod.xserver.Window w=findApp(s.windowManager.rootWindow);
             if(w==null){
+                flyouts.clear();
                 if(currentId!=0&&!identity.isEmpty()){
                     identity="";int last=currentId;
                     postDelayed(()->{
@@ -563,24 +629,28 @@ final class DeskHost extends DeskSurface {
             ids.add(id);
             exe=w.getClassName().toLowerCase(Locale.ROOT);
             dialog=!w.isApplicationWindow();
+            if(dialog&&chrome.recover(w,s))return;
             caption=windowTitle(w);
             int l=w.getRootX(),t=w.getRootY(),rw=w.getWidth(),rh=w.getHeight();
             frame=frameFor(w,exe,s);
+            if(waitForCaption(id,frame))return;
             chrome.consider(w,frame,s);
             r=new android.graphics.Rect(l+frame.side,t+frame.top,l+rw-frame.side,t+rh-frame.side);
-            // Popups, file pickers and dropdowns can extend beyond the client.
-            // Keep them reachable without zooming into a floating tooltip.
-            if(w.getParent()!=null) {
+            // Clip the main surface to its own client. A tall submenu must never
+            // enlarge the owner's HWND, change its aspect, or expose the X11 root.
+            java.util.ArrayList<Window> overflow=new java.util.ArrayList<>();
+            if(w.getParent()!=null){
                 boolean above=false;
-                for(com.winlator.cmod.xserver.Window other:w.getParent().getChildren()){
+                for(Window other:w.getParent().getChildren()){
                     if(other==w){above=true;continue;}
                     if(!above||!other.attributes.isMapped()||!other.isInputOutput()||other.getWidth()<20||other.getHeight()<12)continue;
-                    if(!other.getClassName().equalsIgnoreCase(exe)||normal(other)) continue;
+                    if(!other.getClassName().equalsIgnoreCase(exe)||normal(other))continue;
+                    if(other.originClient!=w.originClient&&(other.getProcessId()==0||other.getProcessId()!=w.getProcessId()))continue;
                     int x=other.getRootX(),y=other.getRootY();
-                    if(x<r.left-4||y<r.top-4||x+other.getWidth()>r.right+6||y+other.getHeight()>r.bottom+6)
-                        r.union(x,y,x+other.getWidth(),y+other.getHeight());
+                    if(!r.contains(x,y,x+other.getWidth(),y+other.getHeight()))overflow.add(other);
                 }
             }
+            if(!flyouts.plan(overflow,r))flyouts.clear();
             if(!r.intersect(0,0,sw,sh)||r.width()<50||r.height()<20)return;
         }catch(RuntimeException ignored){if(attempts++<4)scheduleFrame();return;}
         attempts=0;
@@ -627,7 +697,7 @@ final class DeskHost extends DeskSurface {
 
 
     void dispose() {
-        closed = true; chrome.clear(); finishMotion(motion); cached.clear();taskIds=java.util.Collections.emptySet();
+        closed = true; flyouts.cancel();flyouts.clear(); chrome.clear(); finishMotion(motion); cached.clear();taskIds=java.util.Collections.emptySet();
         if(!web.returnHome(this)){removeView(web);web.destroy();}
     }
 }

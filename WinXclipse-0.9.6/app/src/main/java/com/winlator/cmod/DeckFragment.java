@@ -26,13 +26,30 @@ public class DeckFragment extends Fragment {
     private TextView[] tabs;
     private int tab;
     private DeskWeb web;
+    private DeskSurface frame;
+    private DeskHome home;
+    private DeskCatalog catalog;
     private View legacy;
-    void offerDesktop(android.content.Intent intent,Runnable ready){if(shellActive())web.offer(intent,ready);else ready.run();}
-    boolean shellActive(){return web!=null && web.getVisibility()==View.VISIBLE;}
+
+    void offerDesktop(android.content.Intent intent,Runnable ready){
+        if(web!=null&&shellActive())web.offer(intent,ready);else ready.run();
+    }
+    boolean shellActive(){
+        return home!=null||web!=null&&web.getVisibility()==View.VISIBLE;
+    }
+    private void ensureClassic(){
+        if(legacy!=null||frame==null)return;
+        legacy=createClassic();frame.addView(legacy,0,new FrameLayout.LayoutParams(-1,-1));
+        refresh();
+    }
     void desktop(boolean value){
-        if(web==null)return;
-        web.setVisibility(value?View.VISIBLE:View.GONE);web.backdrop.setDesktopVisible(value);
-        legacy.setVisibility(value?View.GONE:View.VISIBLE);
+        if(frame==null)return;
+        if(value&&web==null&&home==null)return;
+        if(!value)ensureClassic();
+        if(web!=null){
+            web.setVisibility(value?View.VISIBLE:View.GONE);web.backdrop.setDesktopVisible(value);web.bar.visibility();
+        }
+        if(legacy!=null)legacy.setVisibility(value?View.GONE:View.VISIBLE);
         if(value)a().getSupportActionBar().hide();else a().getSupportActionBar().show();
         View decor=a().getWindow().getDecorView();
         decor.setSystemUiVisibility(value? View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION:View.SYSTEM_UI_FLAG_VISIBLE);
@@ -40,12 +57,44 @@ public class DeckFragment extends Fragment {
         drawer.setFitsSystemWindows(!value);
         drawer.setDrawerLockMode(value?androidx.drawerlayout.widget.DrawerLayout.LOCK_MODE_LOCKED_CLOSED:androidx.drawerlayout.widget.DrawerLayout.LOCK_MODE_UNLOCKED);
         drawer.requestApplyInsets();
-        if(value)web.focusHome();else web.hideBrowser();
+        if(web!=null){if(value)web.focusHome();else web.hideBrowser();}
     }
     boolean desktopBack(){
+        if(home!=null){if(!home.back())a().moveTaskToBack(true);return true;}
         if(web==null)return false;
         if(!shellActive())desktop(true);else web.back();
         return true;
+    }
+
+    // Only the first command that needs window services constructs WebView.
+    // Put the new host behind the native desktop until files and frames agree.
+    void windows(DeskHome source){
+        if(frame==null||web!=null||source!=home)return;
+        try{
+            web=new DeskWeb(a(),this,source);
+            frame.addView(web,source==null?frame.getChildCount():frame.indexOfChild(source),
+                    new FrameLayout.LayoutParams(-1,-1));
+            web.backdrop.attachBelow(web);
+            if(catalog!=null)web.catalog(catalog);
+            if(source!=null)android.util.Log.i("DeskHome","Window host requested");
+        }catch(RuntimeException ex){
+            android.util.Log.w("WinDeck","System WebView unavailable",ex);
+            if(web!=null){frame.removeView(web);web.destroy();web=null;}
+            if(source!=null)finishHome(source);
+            desktop(false);
+            Toast.makeText(a(),"Window services are unavailable. Using the classic library.",Toast.LENGTH_LONG).show();
+        }
+    }
+    void prepared(DeskWeb sender){
+        if(home==null||web!=sender||frame==null)return;
+        android.util.Log.i("DeskHome","Window host ready");
+        home.prepared(sender);
+    }
+    void finishHome(DeskHome source){
+        if(source==null||source!=home)return;
+        home=null;source.close();
+        if(frame!=null)frame.removeView(source);
+        if(web!=null)web.requestFocus();
     }
 
     private void selectPage(int selection){
@@ -103,7 +152,7 @@ public class DeckFragment extends Fragment {
         gap(l,6);TextView b=label(l,button,13,AQUA,true);b.setGravity(Gravity.CENTER);
         gap(parent,7);
     }
-    @Override public View onCreateView(LayoutInflater inf,ViewGroup parent,Bundle state){
+    private View createClassic(){
         LinearLayout base=line(null,true);base.setBackgroundColor(BG);base.setGravity(Gravity.TOP);
         ScrollView left=new ScrollView(a()), scroll=new ScrollView(a());
         left.setVerticalScrollBarEnabled(false);scroll.setVerticalScrollBarEnabled(false);
@@ -177,28 +226,41 @@ public class DeckFragment extends Fragment {
         hint.setLineSpacing(d(2),1);gap(feed,12);
         TextView credits=label(feed,"WinDeck 1.2   ·   WinXclipse 0.9.6   ·   Licenses",12,0xff97c9ff,true);
         credits.setMinHeight(d(44));credits.setOnClickListener(v->licenses());
-        FrameLayout frame=new DeskSurface(a());
-        legacy=base;frame.addView(base,-1,-1);
-        try{
-            web=new DeskWeb(a(),this);
-            frame.addView(web,-1,-1);web.backdrop.attachBelow(web);
-            desktop(true);
-        }catch(RuntimeException ex){
-            android.util.Log.w("WinDeck","System WebView unavailable",ex);
-            web=null;base.setVisibility(View.VISIBLE);
+        return base;
+    }
+    @Override public View onCreateView(LayoutInflater inf,ViewGroup parent,Bundle state){
+        frame=new DeskSurface(a());
+        if(DeskHome.enabled(a()))try{
+            home=new DeskHome(this);frame.addView(home,-1,-1);
+        }catch(RuntimeException|OutOfMemoryError ex){
+            android.util.Log.w("DeskHome","Use the full desktop",ex);
+            if(home!=null)finishHome(home);
         }
+        if(home==null)windows(null);
+        desktop(home!=null||web!=null);
         return frame;
     }
-    public void onResume(){
-        super.onResume();a().getSupportActionBar().setTitle("WinDeck");if(shellActive()){if(!web.borrowed()){web.onResume();web.invalidate();}desktop(true);}refresh();
+    @Override public void onResume(){
+        super.onResume();a().getSupportActionBar().setTitle("WinDeck");
+        if(shellActive()){
+            if(web!=null&&!web.borrowed()){web.onResume();web.invalidate();}
+            desktop(true);
+        }
+        refresh();
     }
-    public void onDestroyView(){
+    @Override public void onDestroyView(){
+        if(home!=null)finishHome(home);
         if(web!=null){
             if(web.borrowed())web.abandonHome();
-            else{desktop(false);if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);web.destroy();}
+            else{
+                if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
+                web.destroy();
+            }
             web=null;
         }
-        super.onDestroyView();scan++;feed=null;library=null;message=null;profileLabel=null;}
+        frame=null;catalog=null;legacy=null;pages=null;tabs=null;
+        super.onDestroyView();scan++;feed=null;library=null;message=null;profileLabel=null;
+    }
     private boolean cancelled;
     void beginOpening(String target) {
         cancelled=false;
@@ -215,28 +277,34 @@ public class DeckFragment extends Fragment {
         if(web!=null)web.resetLaunch();
     }
     void status(String text){
-        if(message==null)return;
         if(web!=null && shellActive())web.status(text);
+        if(message==null)return;
         message.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE);message.setText(text);
         if(!text.isEmpty() && feed.getParent() instanceof ScrollView)((ScrollView)feed.getParent()).smoothScrollTo(0,0);
         if(!text.isEmpty())message.post(()->{if(message!=null)message.requestRectangleOnScreen(new Rect(0,0,message.getWidth(),message.getHeight()));});
     }
     void refresh(){
-        if(!isAdded()||library==null)return;
+        if(!isAdded()||frame==null)return;
         int chosen=settings().getInt("profile",0);
-        profileLabel.setText((chosen==0?"Auto · ":"")+DeckEngine.names[DeckEngine.effective(a(),chosen)]+"   ▾");
+        if(profileLabel!=null)profileLabel.setText((chosen==0?"Auto · ":"")+DeckEngine.names[DeckEngine.effective(a(),chosen)]+"   ▾");
         if(web!=null)web.state();
         if(!loading)status(a().deckReady?"":"Preparing runtime…");
         if(!a().deckReady)return;
         int token=++scan;
         MainActivity owner=a();
+        DeskHome landing=home;
         DeckEngine.work.execute(()->{
             DeskApps index=new DeskApps(owner);
+            DeskCatalog programs=new DeskCatalog(index);
+            DeskHomeModel snapshot=landing==null?null:DeskHome.load(owner,programs);
             Map<String,List<File>> installed=index.installed,games=index.games;
             File drive=index.drive,root=index.root;
             owner.runOnUiThread(()->{
-                if(library==null||token!=scan)return;
-                if(web!=null) web.catalog(index);
+                if(frame==null||token!=scan)return;
+                catalog=programs;
+                if(web!=null)web.catalog(programs);
+                if(landing!=null&&landing==home)landing.index(snapshot);
+                if(library==null)return;
                 library.removeAllViews();
                 for(Map.Entry<String,List<File>> e:installed.entrySet()){
                     String n=e.getKey();List<File> paths=e.getValue();

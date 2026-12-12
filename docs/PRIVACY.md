@@ -1,6 +1,6 @@
 # Public export policy
 
-This repository starts from a clean export of the completed WinDeck 1.7.2 release. The initial public export started with a fresh Git history; subsequent commits contain sanitized updates only. Development chat history is excluded.
+This repository starts from a clean export of the captured WinDeck 1.7.3 engineering snapshot. The initial public export started with a fresh Git history; subsequent commits contain sanitized updates only. Development chat history is excluded.
 
 Excluded: device verification captures, recordings, test suites, test harnesses, build outputs, Gradle/IDE caches, logs, local SDK configuration, signing keys and passwords. Built-in product diagnostics and their source code remain so the shipped application can be rebuilt. Guest sample sources and license notices remain because the application uses them.
 
@@ -8,4 +8,4 @@ Device serial examples use DEVICE_ID. Build helpers use environment variables an
 
 The public APK retains the generic public signing identity introduced in 1.7.1-public.1. Its private key is excluded. It cannot update an installation signed with a different key; export your application data before changing installations.
 
-The original private-evaluation desktop artwork and uncertain audio were replaced with original assets. The public runtime uses open fonts in place of identifiable Microsoft font files. See ARTWORK.md and RUNTIME.md.
+The original private-evaluation desktop artwork and uncertain audio were replaced with original assets. The public runtime uses open fonts in place of identifiable Microsoft font files. See ARTWORK.md, ARTWORK-173.md and RUNTIME.md.

@@ -110,12 +110,23 @@ final class DeckEngine {
         c.putExtra("renderer",p==4?"gl":"vulkan");
         c.putExtra("deckProfile",String.valueOf(choice));
     }
+    private static boolean shippedWindowHelper(File file)throws IOException{
+        if(file.length()!=14848L||Files.isSymbolicLink(file.toPath()))return false;
+        try{
+            byte[] d=java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file.toPath()));
+            return new java.math.BigInteger(1,d).toString(16).equals(
+                    "820bcdbdda86f9083f9f45247902e25168a17eed09ca14f211063858888da088");
+        }catch(java.security.NoSuchAlgorithmException e){throw new IOException(e);}
+    }
     static void ensureFiles(Context ctx) throws IOException {
         Files.createDirectories(new File(library(ctx),".launch").toPath());
         for(String path:new String[]{"Bench/Orbit.exe","Bench/D3D11.exe","Bench/WinSwitch.exe","Puzzles/Fifteen.exe","Puzzles/Mines.exe","Puzzles/LICENCE.txt"}) {
             File f=new File(library(ctx),path);
             Files.createDirectories(f.getParentFile().toPath());
-            if(f.isFile() && (!path.startsWith("Bench/") || prefs(ctx).getInt("probeRevision",0)==7))continue;
+            // Update only the bundled window manager. Do not replace old games or user files.
+            if(f.isFile()&&(!path.startsWith("Bench/")||prefs(ctx).getInt("probeRevision",0)==7)){
+                if(!path.equals("Bench/WinSwitch.exe")||!shippedWindowHelper(f))continue;
+            }
             File stage=File.createTempFile("wdlib", ".tmp",ctx.getFilesDir());
             try (InputStream in=ctx.getAssets().open("deck/"+f.getName())) {
                 Files.copy(in,stage.toPath(),StandardCopyOption.REPLACE_EXISTING);

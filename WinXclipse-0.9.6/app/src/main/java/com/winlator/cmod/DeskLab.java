@@ -233,7 +233,7 @@ final class DeskLab {
             long delay=panel.nextDelayMillis();
             long deadline=delay<0?-1:SystemClock.elapsedRealtime()+delay;
             if(drawn==null){post(run,event("wake","").put("delay",delay));return;}
-            Bitmap bmp=Bitmap.createBitmap(drawn.argb,DeckSession.WIDTH,DeckSession.HEIGHT,Bitmap.Config.ARGB_8888);
+            Bitmap bmp=Bitmap.createBitmap(drawn.argb,drawn.width,drawn.height,Bitmap.Config.ARGB_8888);
             try{
                 ByteArrayOutputStream out=new ByteArrayOutputStream();
                 if(!bmp.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException();

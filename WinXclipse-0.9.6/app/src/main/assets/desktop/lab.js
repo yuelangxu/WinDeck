@@ -55,13 +55,26 @@ window.compatibilityLab=(()=>{
   }
   function openBundle(file,mac=false){
     if(!file||!file.path)return;
-    if(!mac&&['Duet.app','Pace.app','Chroma.app','Panel.app'].includes(file.name)){deskIos.open(file);return}
+    if(!mac&&['Basic','Temperature','Pressure','Rating','Track','Meter','PixelDesk','Duet','Pace','Chroma','Panel'].some(name=>file.name===name+'.app')){deskIos.open(file);return}
     launch(['',file.name||file.path.split('/').pop(),'app','External application',''],file.path);
   }
   function home(client){
     const page=node('section','wd-lab wd-catalog');
     const items=node('div','wd-lab-list');
     const category=title=>items.append(node('h3','',title));
+    function sample(name,icon,detail,documentName){
+      const title=documentName?name+' · '+documentName:name;
+      const tile=button('',()=>call('ios',JSON.stringify({action:'sample',name,document:documentName||''})),'wd-lab-item',title);
+      tile.dataset.program=title;
+      tile.append(pic(icon),box('span','',node('b','',title),node('small','',detail)));
+      items.append(tile)
+    }
+    category('iOS applications');
+    sample('Basic','app','Calculator with a number pad');
+    sample('Pressure','monitor','Convert pressure units');
+    sample('Temperature','test','Celsius and Fahrenheit');
+    for(const name of ['Rating','Track','Meter'])sample(name,'settings','Interactive controls');
+    for(const name of ['Beacon','Orbit','Six','One'])sample('PixelDesk','paint','Read a QOI image',name);
     for(const [index,entry] of catalog.entries()){
       const [sample,name,icon,desc]=entry;
       if(index===0)category('Mac applications');

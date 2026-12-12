@@ -1,0 +1,10 @@
+{
+  "repository": "maplelover/TVStarRatingControl",
+  "commit": "045c283b820c0256be4422cc039c6bed2389870b",
+  "license": "MIT",
+  "files": {
+    "LICENSE": "896cba6a63d1e56db9e4a4112ae971440e4c4ac5",
+    "TVStarRatingControl.h": "9084373dd604a766f97133c9d88194cae5c9bceb",
+    "TVStarRatingControl.m": "9fd1988dae4b5b00e7bcf93b3cb50f5ed98f2534"
+  }
+}

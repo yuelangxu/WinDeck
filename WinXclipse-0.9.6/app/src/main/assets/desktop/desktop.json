@@ -29,7 +29,7 @@
   "games",
   "store",
   "android",
-  "linux"
+  "linuxapps"
  ],
  "items": {
   "computer": [
@@ -227,10 +227,30 @@
    "disk",
    "Windows software"
   ],
+  "googleplay": [
+   "Google Play",
+   "store",
+   "Choose a compatible Android space"
+  ],
+  "sharedfiles": [
+   "Shared folders",
+   "folder",
+   "Copy between Android and Windows"
+  ],
+  "androidspace": [
+   "Android Space",
+   "monitor",
+   "Google services and shared folders"
+  ],
   "android": [
    "Android Apps",
    "monitor",
    "Open apps on this device"
+  ],
+  "linuxapps": [
+   "Linux Tools",
+   "run",
+   "QR codes and Markdown · ARM64 Linux"
   ],
   "linux": [
    "Linux Terminal",

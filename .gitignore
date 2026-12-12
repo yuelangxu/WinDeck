@@ -82,3 +82,5 @@
 /WinXclipse-0.9.6/app/src/main/assets/x86_64_input_dlls.tzst
 
 *.partial
+
+/tools/Lab/iosapps/work/

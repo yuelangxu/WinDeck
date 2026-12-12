@@ -56,6 +56,9 @@ public abstract class WineThemeManager {
     }
 
     public static boolean apply(Context context, ThemeInfo themeInfo, ScreenInfo screenInfo) {
+        return apply(context,themeInfo,screenInfo,0);
+    }
+    public static boolean apply(Context context, ThemeInfo themeInfo, ScreenInfo screenInfo,int wineDpi) {
         File rootDir = ImageFs.find(context).getRootDir();
         File userRegFile = new File(rootDir, ImageFs.WINEPREFIX+"/user.reg");
         String background = Color.red(themeInfo.backgroundColor)+" "+Color.green(themeInfo.backgroundColor)+" "+Color.blue(themeInfo.backgroundColor);
@@ -67,6 +70,9 @@ public abstract class WineThemeManager {
         }
 
         try (WineRegistryBatch registryEditor = new WineRegistryBatch(userRegFile)) {
+            if(wineDpi>=96&&wineDpi<=192){
+                registryEditor.setDwordValue("Control Panel\\Desktop","LogPixels",wineDpi);
+            }
             if (themeInfo.backgroundType == BackgroundType.IMAGE && wallpaperReady) {
                 registryEditor.setStringValue("Control Panel\\Desktop", "Wallpaper", ImageFs.CACHE_PATH+"/wallpaper.bmp");
                 // The old icon-style wallpaper was intentionally generated at

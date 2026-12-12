@@ -1,0 +1,11 @@
+{
+  "repository": "mokagio/UIColor-FlatColors",
+  "commit": "a237fdf097922b4677224f130450deb604135f62",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2014 Giovanni Lodi",
+  "files": {
+    "LICENSE": "c82e245778fd76e33faf2deec4646787a6fb41f5",
+    "UIColor+FlatColors/UIColor+FlatColors.h": "d8d58072a7e8008af5f770ad86e9568fee37d882",
+    "UIColor+FlatColors/UIColor+FlatColors.m": "50a105563a3bda0797f01640225360be697bd14f"
+  }
+}

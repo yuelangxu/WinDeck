@@ -265,6 +265,17 @@ final class DeskStorage {
         return directory;
     }
 
+    /** Host-only, resolved at each attach and again before a transfer. Never crosses the JS boundary. */
+    File shareRoot(boolean windows) throws IOException {
+        synchronized(LOCK){
+            resetWorkspace();
+            if(!windows)return writableFolder(LIBRARY);
+            File c=systemRoot();
+            writableFolder("system/users/xuser/Documents");
+            return c;
+        }
+    }
+
     private File systemRoot() throws IOException {
         if (driveC != null) return driveC;
         if (checkedC) throw new Problem("offline", "Open a Windows program first to create the C: drive.");
@@ -416,6 +427,77 @@ final class DeskStorage {
             if (!entryVersion(file,attrs(file)).equals(version)) throw conflict();
             return Files.newInputStream(file.toPath(), NOFOLLOW_LINKS);
         }
+    }
+
+    /** A tool cannot replace a document, write outside Downloads, or choose an extension. */
+    String saveToolResult(String name, String mime, byte[] bytes) throws IOException {
+        if (!("QR.png".equals(name) && "image/png".equals(mime) ||
+                "Markdown-source.txt".equals(name) && "text/plain".equals(mime)) ||
+                bytes == null || bytes.length == 0 || bytes.length > 1048576) throw invalid();
+        synchronized (LOCK) {
+            resetWorkspace();
+            File parent = writableFolder("downloads");
+            String base = name.substring(0, name.lastIndexOf('.')), suffix = name.substring(base.length());
+            for (int n = 0; n < 1000; ++n) {
+                String next = n == 0 ? name : base + " (" + n + ")" + suffix;
+                checkDestination("downloads", next);
+                File dest = new File(parent, newName(next));
+                // CREATE_NEW does the existence test and open together, including with another writer.
+                try (OutputStream out = Files.newOutputStream(dest.toPath(), StandardOpenOption.CREATE_NEW,
+                        StandardOpenOption.WRITE, NOFOLLOW_LINKS)) {
+                    out.write(bytes);
+                    out.flush();
+                    return next;
+                } catch (FileAlreadyExistsException occupied) {
+                    // Try another name without touching the existing file.
+                }
+            }
+            throw new IOException("Downloads is full.");
+        }
+    }
+
+    /** Listing versions can differ from editor revisions. Validate the caller's listing version first. */
+    private JSONObject linuxText(String path, String version) throws IOException, JSONException {
+        File file = mediaFile(path);
+        BasicFileAttributes before = attrs(file);
+        if (!NOTE_TEXT.matcher(file.getName()).matches() || before.size() > 16 * 1024)
+            throw new Problem("large", "Choose a UTF-8 text file up to 16 KiB.");
+        if (!entryVersion(file, before).equals(version)) throw conflict();
+        Document doc = new Document(file);
+        if (!unchanged(before, attrs(resolve(path)))) throw conflict();
+        return result().put("text", doc.text);
+    }
+
+    /** Inspect just the selected revision. Parsers are bounded and never install or execute the input. */
+    private JSONObject linuxInfo(String path, String version) throws IOException, JSONException {
+        File f = mediaFile(path);
+        BasicFileAttributes before = attrs(f);
+        if (!entryVersion(f, before).equals(version)) throw conflict();
+        String ext = f.getName().toLowerCase(java.util.Locale.ROOT);
+        boolean deb = ext.endsWith(".deb");
+        if (!deb && !ext.endsWith(".elf") && !ext.endsWith(".appimage")) throw invalid();
+        long max = deb ? DeskDeb.MAX_PACKAGE : DeskElf.MAX_BYTES;
+        if (before.size() > max)
+            throw new Problem("large", "Inspect a Debian package up to 4 MiB or an ARM64 ELF file up to 2 MiB.");
+        String info;
+        try (InputStream in = Files.newInputStream(f.toPath(), NOFOLLOW_LINKS)) {
+            if (deb) {
+                DeskDeb.Report d = DeskDeb.inspect(in);
+                info = "Debian package\n" + d.name + "   " + d.version + "   " + d.architecture +
+                        "\n" + d.files + " files   " + d.contentBytes + " bytes unpacked\nSHA-256   " + d.sha256;
+            } else {
+                DeskElf.Report e = DeskElf.inspect(in);
+                info = "Linux ARM64   " + e.type + "\n" + e.bytes + " bytes\n" +
+                        (e.interpreter == null ? "No dynamic loader" : "Loader   " + e.interpreter) +
+                        (e.needed.isEmpty() ? "" : "\nLibraries   " + String.join(", ", e.needed));
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            throw new Problem("format", deb ? "This Debian archive is invalid or uses an unsupported format." :
+                    "This is not a supported ARM64 Linux executable.");
+        }
+        if (!unchanged(before, attrs(resolve(path)))) throw conflict();
+        if (info.length() > 720) info = info.substring(0, 719) + "\u2026";
+        return result().put("info", info + "\n\nRead-only inspection. No files were installed or run.");
     }
 
     File mediaFile(String path) throws IOException {
@@ -1180,49 +1262,74 @@ final class DeskStorage {
         }
     }
 
-    /** Materialize a data-only launcher in the selected, already mounted C: drive.
-     * Never fill an existing user folder or overwrite its files. */
-    String ensureAndroidEntry(String name, String pkg) throws IOException, JSONException {
-        synchronized (LOCK) {
-            resetWorkspace();
-            if (!validPackage(pkg)) throw invalidLink();
-            String title = androidTitle(name, pkg);
-            Path index = programIndex();
-            Set<String> occupied = new HashSet<>();
-            Pattern family = Pattern.compile(Pattern.quote(title) + "(?: \\([0-9]{1,4}\\))?");
-            // Look for an existing link before allocating a free suffix. A gap left by
-            // deleting a different app with the same label must not create duplicates.
-            try (DirectoryStream<Path> entries = Files.newDirectoryStream(index)) {
-                for (Path path : entries) {
-                    String group = path.getFileName().toString();
-                    occupied.add(group.toLowerCase(Locale.ROOT));
-                    if (!group.endsWith(ANDROID_GROUP)) continue;
-                    String stem = group.substring(0, group.length() - ANDROID_GROUP.length());
-                    if (!family.matcher(stem).matches()) continue;
-                    String id = PROGRAMS + "/" + group + "/" + stem + ".aexe";
-                    try {
-                        if (pkg.equals(readAndroidEntry(id))) return id;
-                    } catch (IOException unavailable) {
-                        // A malformed, unrelated or linked item still reserves this name.
-                    }
-                }
+    /**
+     * Scan one mounted workspace once per refresh. Reserve all names, including unrelated
+     * and malformed entries. Revalidate any launcher at the point it is read or run.
+     */
+    private final class AndroidIndex {
+        final Path index;
+        final Set<String> occupied=new HashSet<>();
+        final java.util.Map<String,java.util.List<String>> candidates=new java.util.HashMap<>();
+        private final Pattern suffix=Pattern.compile(" \\([0-9]{1,4}\\)$");
+
+        AndroidIndex() throws IOException {
+            index=programIndex();
+            try(DirectoryStream<Path> entries=Files.newDirectoryStream(index)){
+                for(Path entry:entries)remember(entry.getFileName().toString());
             }
-            String json = new JSONObject().put("version", 1).put("kind", "android")
-                    .put("packageName", pkg).toString();
-            for (int i = 1; i <= 1000; i++) {
-                String stem = i == 1 ? title : title + " (" + i + ")";
-                if (occupied.contains((stem + ANDROID_GROUP).toLowerCase(Locale.ROOT))) continue;
-                try {
-                    String group = programGroup(index, stem, "Android", true);
-                    String filename = stem + ".aexe";
-                    String id = group + "/" + filename;
-                    write(id, unused(writableFolder(group), filename), json, null);
+        }
+        private void remember(String group){
+            occupied.add(group.toLowerCase(Locale.ROOT));
+            if(!group.endsWith(ANDROID_GROUP))return;
+            String stem=group.substring(0,group.length()-ANDROID_GROUP.length());
+            candidates.computeIfAbsent(stem,k->new java.util.ArrayList<>()).add(stem);
+            String base=suffix.matcher(stem).replaceFirst("");
+            if(!base.equals(stem))candidates.computeIfAbsent(base,k->new java.util.ArrayList<>()).add(stem);
+        }
+        String ensure(String name,String pkg)throws IOException,JSONException {
+            if(!validPackage(pkg))throw invalidLink();
+            String title=androidTitle(name,pkg);
+            for(String stem:candidates.getOrDefault(title,java.util.Collections.emptyList())){
+                String id=PROGRAMS+"/"+stem+ANDROID_GROUP+"/"+stem+".aexe";
+                try { if(pkg.equals(readAndroidEntry(id)))return id; }
+                catch(IOException unavailable){ /* The name is still reserved. */ }
+            }
+            String json=new JSONObject().put("version",1).put("kind","android").put("packageName",pkg).toString();
+            for(int n=1;n<=1000;n++){
+                String stem=n==1?title:title+" ("+n+")",dir=stem+ANDROID_GROUP;
+                if(occupied.contains(dir.toLowerCase(Locale.ROOT)))continue;
+                try{
+                    String group=programGroup(index,stem,"Android",true);
+                    remember(dir);
+                    String filename=stem+".aexe",id=group+"/"+filename;
+                    write(id,unused(writableFolder(group),filename),json,null);
                     return id;
-                } catch (FileAlreadyExistsException occupiedMeanwhile) {
-                    // Another writer claimed the path. Never replace it.
+                }catch(FileAlreadyExistsException occupiedMeanwhile){
+                    occupied.add(dir.toLowerCase(Locale.ROOT));
                 }
             }
-            throw new Problem("exists", "Choose a different Android app name.");
+            throw new Problem("exists","Choose a different Android app name.");
+        }
+    }
+
+    String ensureAndroidEntry(String name,String pkg)throws IOException,JSONException {
+        synchronized(LOCK){resetWorkspace();if(!validPackage(pkg))throw invalidLink();return new AndroidIndex().ensure(name,pkg);}
+    }
+
+    int indexAndroidApps(JSONArray rows)throws IOException {
+        synchronized(LOCK){
+            resetWorkspace();
+            if(rows.length()==0)return 0;
+            AndroidIndex index=new AndroidIndex();
+            int indexed=0;
+            for(int k=0;k<rows.length();k++){
+                try{
+                    JSONObject row=rows.getJSONObject(k);
+                    row.put("path",index.ensure(row.getString("name"),row.getString("pkg")));
+                    indexed++;
+                }catch(IOException|JSONException ignored){ /* Only this item has no folder action. */ }
+            }
+            return indexed;
         }
     }
 
@@ -1327,6 +1434,8 @@ final class DeskStorage {
             case "trashList": return trashList();
             case "emptyTrash": return emptyTrash();
             case "restore": return restore(request);
+            case "linuxText": return linuxText(path, request.optString("version"));
+            case "linuxInfo": return linuxInfo(path, request.optString("version"));
             case "read": return read(path);
             case "stat": return result().put("entry", entry(path)).put("path", path).put("parent", parent(path));
             case "mkdir":

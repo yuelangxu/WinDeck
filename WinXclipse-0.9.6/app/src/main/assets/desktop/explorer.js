@@ -13,7 +13,7 @@ window.explorer = (() => {
   ]);
   const leaf = p => p.slice(p.lastIndexOf('/') + 1);
   const parent = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
-  const title = p => locations.get(p)?.[0] || leaf(p);
+  const title = p => window.luna?.location(p) || locations.get(p)?.[0] || leaf(p);
   const folderIcon = p => locations.get(p)?.[1] || 'folder';
   // Drive letters are reserved for real Wine mappings. The other locations
   // have shell names, because assigning a drive would mislead Windows apps.
@@ -22,7 +22,7 @@ window.explorer = (() => {
     ['downloads','Downloads'],['documents','WinDeck Documents'],['shared','Android storage']
   ]);
   const aliases=new Map([
-    ['computer',''],['desktop','desktop'],['windeck downloads','downloads'],['documents','documents'],
+    ['my computer',''],['my documents','documents'],['computer',''],['desktop','desktop'],['windeck downloads','downloads'],['documents','documents'],
     ['device downloads','shared/Download'],['device documents','shared/Documents'],
     ['libraries','libraries'],['favorites','favorites'],['recycle bin','recycle']
   ]);
@@ -56,7 +56,7 @@ window.explorer = (() => {
   const ext = item => item.name.toLowerCase().split('.').pop();
   const labCandidate = item => !item.root && !item.locked && !item.token &&
     (item.dir ? /\.app$/i : /\.(?:mach-?o|app\.zip)$/i).test(item.name);
-  const reads = new Set(['roots','list','trashList','stat','read']);
+  const reads = new Set(['roots','list','trashList','stat','read','linuxInfo']);
   const runnable = item => !item.dir && /\.(exe|msi|apk|aexe)$/i.test(item.name);
   const textFile = item => !item.dir && /(?:\.(txt|ini|conf|log|cfg|json|xml|md|csv|bat|cmd|js|html|css|yaml|yml|reg|nfo)|^readme|^license)$/i.test(item.name);
   function graphic(item) {
@@ -81,8 +81,12 @@ window.explorer = (() => {
     if(workspace.isLink(item))return 'Shortcut';
     if(labCandidate(item))return /\.app\.zip$/i.test(item.name)?'Mac app archive':'Mach-O file';
     if(ext(item)==='ipa')return 'iOS app package';
+    if(ext(item)==='qoi')return 'QOI image';
     if(ext(item)==='aexe')return 'Android application';
-    const format={deb:'Linux package',appimage:'Linux application',dmg:'Mac disk image',pkg:'Installer package'};
+    if(ext(item)==='deb')return 'Debian package (inspect)';
+    if(ext(item)==='elf')return 'Linux ELF (inspect)';
+    if(ext(item)==='appimage')return 'AppImage (inspect)';
+    const format={dmg:'Mac disk image',pkg:'Installer package'};
     if(Object.prototype.hasOwnProperty.call(format,ext(item)))return format[ext(item)]+' (file only)';
     if(runnable(item))return ext(item)==='apk'?'Android package':ext(item)==='msi'?'Windows Installer':'Application';
     if(ext(item)==='txt') return 'Text document';
@@ -158,6 +162,13 @@ window.explorer = (() => {
     nav.append(back,forward,up,location,reload,box('div','fx-find',search,pic('search')));
     panel.append(nav,bar,box('div','fx-split',sidebar,shade,area),notice,footer);
     client.replaceChildren(panel);
+    const skin=window.luna?.explorer({
+      panel,nav,bar,sidebar,scroll,rows,search,back,forward,up,reload,location,crumbs,address,editPath,
+      go,refresh,showFolders,editAddress,submitAddress,organize,nameForm,copy,paste,remove,properties,openItem,restore,
+      popup,closePopup,title,folderIcon,kind,size,graphic,modified,addressFor,
+      view:()=>{tiles=!tiles;drawBar();renderRows()},
+      state:()=>({path,selected,tiles,listing,denied,undo,canAdd:canAdd(),canWrite:selectedWrite(),trash:trash(),pending,overlay})
+    });
     function notify(text='') {
       notice.hidden=!text;
       notice.replaceChildren(node('span','',text),button('×',()=>notify(),'','Dismiss'));
@@ -201,7 +212,7 @@ window.explorer = (() => {
       const {done,op}=pending;
       release();
       if(done.isList && result.ok)verifyWrites=false;
-      if(op==='read' && listing)updateFooter();
+      if((op==='read'||op==='linuxInfo') && listing)updateFooter();
       if(!result.ok) {
         if(done.isList)after=null;
         if(result.error==='exists' && done.renameConflict){
@@ -337,6 +348,7 @@ window.explorer = (() => {
           : denied?'File access required':search.value?'Search results':title(path);
       statusText.textContent=text;
       footer.append(pic(selected?graphic(selected):folderIcon(path)),box('div','fx-info',statusText,node('small','',detail)));
+      skin?.update();
       if(undo)footer.append(button('Undo',()=>restore(undo),'fx-btn','Undo move to Recycle Bin'));
       if(workspace.clip && canAdd())footer.append(button('Paste',paste,'fx-btn'));
       if(selected)footer.append(button(trash()?'Restore':runnable(selected)?'Run':'Open',()=>openItem(selected),'fx-btn fx-primary'));
@@ -349,6 +361,7 @@ window.explorer = (() => {
     function rowFor(item) {
       const b=button('',null,'fx-row',item.name);
       const name=box('span','fx-name',pic(graphic(item)),node('span','',item.root?title(item.path):workspace.label(item)));
+      skin?.file(name,item);
       if(workspace.isLink(item))name.classList.add('shortcut');
       const summary=item.locked?'Allow access…':item.root && item.capacity && ['system','library'].includes(item.path)?size(item.free)+' free of '+size(item.capacity):kind(item);
       b.append(name,node('span','fx-date',modified(item.mtime)),node('span','fx-type',summary),
@@ -403,6 +416,7 @@ window.explorer = (() => {
       const q=search.value.toLowerCase().trim();
       visible=listing.items.filter(item=>q.startsWith('*.')?item.name.toLowerCase().endsWith(q.slice(1)):
           item.name.toLowerCase().includes(q)||item.root&&title(item.path).toLowerCase().includes(q));
+      if(!path&&window.macShell?.active())visible.sort((a,b)=>Number(['system','library'].includes(a.path))-Number(['system','library'].includes(b.path)));
       if(path)visible.sort((a,b)=>{
         if(a.dir!==b.dir)return a.dir?-1:1;
         const diff=sortKey==='type'?collator.compare(kind(a),kind(b)):sortKey==='name'?0:(a[sortKey]||0)-(b[sortKey]||0);
@@ -445,6 +459,7 @@ window.explorer = (() => {
       if(item){
         action(trash()?'Restore':'Open',()=>openItem(item),graphic(item));
         if(!trash())workspace.openWith(item,action,()=>openItem(item));
+        window.macShell?.fileOptions(action,item);
         if(!trash()&&labCandidate(item))action('Try in Compatibility Lab',()=>window.compatibilityLab.openBundle(item));
         if(item.dir&&!trash()&&names.has(item.path.split('/')[0])&&!item.locked)
           action('Open command window here',()=>workspace.terminalHere(item.path));
@@ -554,6 +569,9 @@ window.explorer = (() => {
       if(item.dir)return go(item.path);
       if(workspace.isLink(item))return workspace.follow(item);
       if(workspace.openMedia(item))return;
+      if(['deb','elf','appimage'].includes(ext(item)))return send('linuxInfo',{path:item.path,version:item.version},r=>{
+         dialog(item.name,r.info,'Close',null,null,'run')
+      });
       if(runnable(item))return call('runFile',item.path);
       if(ext(item)==='zip')return dialog('Extract all','Extract '+item.name+' into a new folder here?','Extract',()=>{
          send('extract',item,r=>changed(r,path,'Archive extracted.'));
@@ -629,7 +647,7 @@ window.explorer = (() => {
       if(overlay || pending || e.isComposing)return;
       const key=e.key.toLowerCase();
       if((e.ctrlKey&&key==='l')||(e.altKey&&key==='d'))editAddress();
-      else if(e.ctrlKey&&key==='f'){endAddress();search.focus();search.select()}
+      else if(e.ctrlKey&&key==='f'){endAddress();skin?.find();search.focus();search.select()}
       else if(key==='escape'&&panel.classList.contains('fx-show-side'))showFolders(false);
       else if(key==='escape'&&!address.hidden){endAddress();notify();panel.focus({preventScroll:true})}
       else if(key==='enter'&&e.target===address)submitAddress();
@@ -654,6 +672,7 @@ window.explorer = (() => {
     let timer;
     function background(e){
       if(overlay||pending||e.target.closest('button,.fx-head,input'))return;
+      if(e.type==='pointerdown')workspace.guardRelease(e);
       selected=null;lastRow?.classList.remove('fx-selected');updateFooter();
       organize(e.clientX,e.clientY)
     }

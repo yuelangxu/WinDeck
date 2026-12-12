@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 /** Only a fresh, independently verified virtual display may supply this texture. */
 final class DeskAndroidWindow extends TextureView implements TextureView.SurfaceTextureListener {
     final String pkg;
+    private final DeskSpaceLease.Ticket independent;
     private final Consumer<String> error;
     private final java.util.function.IntConsumer changed;
     private int orientation;
@@ -75,7 +76,11 @@ final class DeskAndroidWindow extends TextureView implements TextureView.Surface
     }
 
     DeskAndroidWindow(Context owner,String pkg,Consumer<String> error,java.util.function.IntConsumer changed) {
-        super(owner);this.pkg=pkg;this.error=error;this.changed=changed;
+        this(owner,pkg,error,changed,null);
+    }
+    DeskAndroidWindow(Context owner,String pkg,Consumer<String> error,java.util.function.IntConsumer changed,
+                      DeskSpaceLease.Ticket independent){
+        super(owner);this.pkg=pkg;this.error=error;this.changed=changed;this.independent=independent;
         setSurfaceTextureListener(this);
         setTranslationX(-8192f);
         setOpaque(true);
@@ -105,7 +110,7 @@ final class DeskAndroidWindow extends TextureView implements TextureView.Surface
         texture.setDefaultBufferSize(1280,800);
         target=new Surface(texture);
         String socket=String.format(Locale.ROOT,"scrcpy_%08x",new SecureRandom().nextInt()&0x7fffffff);
-        stream=new DeskStream(getContext(),socket,target,1280,800,pkg,msg->{if(!closed)error.accept(msg);},this::rotate);
+        stream=new DeskStream(getContext(),socket,target,1280,800,independent==null?pkg:DeskPlay.STORE,msg->{if(!closed)error.accept(msg);},this::rotate,independent);
         stream.start();postDelayed(missing,21000);
     }
     boolean goBack(){if(!onTop||stream==null)return false;stream.back();return true;}
@@ -136,6 +141,7 @@ final class DeskAndroidWindow extends TextureView implements TextureView.Surface
         if(closed)return;
         closed=true;removeCallbacks(missing);removeCallbacks(adjust);
         if(stream!=null)stream.close();
+        if(independent!=null)DeskStream.spaces.end(independent);
         if(getParent()!=null)((ViewGroup)getParent()).removeView(this);
         if(target!=null)target.release();
         if(retained!=null){retained.release();retained=null;}

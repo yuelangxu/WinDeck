@@ -1,0 +1,10 @@
+WinDeck Linux QR
+The ARM64 Linux filter uses the C QR Code generator from Project Nayuki
+v1.8.0 (MIT) with WinDeck stdin/stdout glue and Alpine musl 1.2.5-r13.
+Keep Nayuki-LICENSE.txt and musl-COPYRIGHT.txt with the binary.
+Upstream and source references
+https://github.com/nayuki/QR-Code-generator/tree/v1.8.0/c
+https://pkgs.alpinelinux.org/package/v3.22/main/aarch64/musl-dev
+https://dl-cdn.alpinelinux.org/alpine/v3.22/main/aarch64/musl-dev-1.2.5-r13.apk
+wdqr-arm64.bin SHA-256
+72f4651bb3aa412109a6e976897fb2fe0bc4d4e327453270d314389aef02a4e3

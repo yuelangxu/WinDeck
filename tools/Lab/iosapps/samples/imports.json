@@ -1,0 +1,6 @@
+{
+  "/usr/lib/libSystem.B.dylib": ["dyld_stub_binder"],
+  "/usr/lib/libobjc.A.dylib": ["_objc_msgSend"],
+  "/System/Library/Frameworks/UIKit.framework/UIKit": ["_OBJC_CLASS_$_UIScreen", "_UIGraphicsGetCurrentContext", "_UIRectFill", "_OBJC_CLASS_$_UIColor"],
+  "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics": ["_CGContextSetRGBFillColor", "_CGContextFillRect", "_CGContextFillEllipseInRect", "_CGRectContainsPoint", "_CGContextSaveGState", "_CGContextRestoreGState", "_CGContextClipToRect"]
+}

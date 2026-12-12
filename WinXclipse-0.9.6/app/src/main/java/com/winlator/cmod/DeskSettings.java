@@ -61,6 +61,20 @@ final class DeskSettings {
         return Build.VERSION.SDK_INT >= 28 ? audio.getStreamMinVolume(MUSIC) : 0;
     }
 
+    /** The cold taskbar only needs media volume and connectivity. */
+    JSONObject tray() {
+        Map<String,Object> state=new HashMap<>();
+        AudioManager audio=activity.getSystemService(AudioManager.class);
+        state.put("volume",query(()->audio.getStreamVolume(MUSIC),0));
+        state.put("volumeMax",query(()->audio.getStreamMaxVolume(MUSIC),0));
+        ConnectivityManager cm=activity.getSystemService(ConnectivityManager.class);
+        state.put("network",query(()->{
+            Network active=cm.getActiveNetwork();
+            return active==null?"offline":transport(cm.getNetworkCapabilities(active));
+        },UNKNOWN));
+        return new JSONObject(state);
+    }
+
     JSONObject read() {
         Map<String, Object> state = new HashMap<>();
         AudioManager audio = activity.getSystemService(AudioManager.class);

@@ -4,7 +4,7 @@ window.deskMedia=(()=>{
  let seq=0,record,view,timer=0;
  const format=n=>Math.floor(n/60000)+':'+String(Math.floor(n/1000)%60).padStart(2,'0');
  function command(action,extra={}){call('media',JSON.stringify({action,seq,...extra}))}
- function stop(){clearInterval(timer);timer=0;if(record)command('close');view=record=null}
+ function stop(){window.macShell?.cancelPhoto(view);clearInterval(timer);timer=0;if(record)command('close');view=record=null}
  function open(item){
     stop();++seq;
     const audio=/\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(item.name);
@@ -20,6 +20,7 @@ window.deskMedia=(()=>{
     const body=node('section','wd-viewer'),area=node('div','wd-stage'),tools=node('div','wd-media-tools');
     const info=node('span','','Opening…');tools.append(info);
     body.append(area,tools);client.replaceChildren(body);view={area,tools,info};
+    if(!record.audio)window.macShell?.watchPhoto(view,record.item,()=>open(record.item));
     if(record.audio){
        const icon=pic('music'),name=node('b','',record.item.name);
        area.classList.add('wd-audio');area.append(icon,name);
@@ -33,6 +34,7 @@ window.deskMedia=(()=>{
  function update(q){
     if(!view||q.seq!==seq||!view.area.isConnected)return;
     const {info,area,tools,toggle,seek}=view;
+    if(!record.audio&&window.macShell?.photo(view,q))return;
     if(q.state==='error'){clearInterval(timer);timer=0;tools.replaceChildren(node('span','',q.detail));call('cue','error');return}
     if(q.state==='photo'){
        const photo=node('img');photo.alt=record.item.name;photo.src=q.detail;
@@ -57,7 +59,7 @@ window.deskMedia=(()=>{
 
 window.deskIos=(()=>{
  let seq=0,item,body,report;
- function request(action){call('ios',JSON.stringify({seq,action,path:item.path}))}
+ function request(action,more={}){if(item)call('ios',JSON.stringify({seq,action,path:item.path,version:item.version||'',...more}))}
  function mount(client){
    body=page('iPhone application',item.name);body.classList.add('wd-ios');
    report=node('p','','Checking application bundle…');body.append(report);client.replaceChildren(body);
@@ -70,6 +72,23 @@ window.deskIos=(()=>{
  }
  function update(data){
    if(seq!==data.seq||!body?.isConnected)return;
+   if(data.review){
+      report.textContent='This build matches the WinDeck compatibility catalog. Only the selected copy will run.';
+      body.append(node('h3','',data.name+'  ·  '+data.app),node('p','','SHA-256  '+data.digest));
+      const grant=documentName=>{
+        if(seq!==data.seq)return;
+        request('select',{selection:data.selection,document:documentName});
+        for(const b of body.querySelectorAll('button'))b.disabled=true
+      };
+      if(data.profile==='IMAGE_READER_1'&&!data.document){
+        body.append(node('p','','Choose an image for PixelDesk.'));
+        for(const name of ['Beacon','Orbit','Six','One'])body.append(button(name,()=>grant(name),'fx-btn'))
+      }else{
+        if(data.document)body.append(node('p','','QOI  '+data.document));
+        body.append(button('Open in WinDeck',()=>grant(''),'fx-btn fx-primary'))
+      }
+      return
+   }
    if(data.approved||data.mac){
       close('ipa');
       if(data.mac)compatibilityLab.openBundle(item,true);
@@ -87,5 +106,5 @@ window.deskIos=(()=>{
    body.append(node('p','','For a new file choose Copy, then select touchHLE / touchHLE_apps in Android. Existing files are never overwritten.'),
       button('Copy to touchHLE…',()=>request('import'),'fx-btn'),button('Open touchHLE in a window',()=>call('androidLaunch','org.touchhle.android'),'fx-btn'))
  }
- return {open,mount,update}
+ return {open,mount,update,dismiss:()=>request('dismiss'),matches:n=>seq===n&&body?.isConnected}
 })();

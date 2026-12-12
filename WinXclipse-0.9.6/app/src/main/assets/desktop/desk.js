@@ -29,7 +29,9 @@ function idForTarget(t){if(!t)return 'desktop';if(t.endsWith('/notepad.exe'))ret
 function title(){let f=wins.get(active);if(f?.liveTitle)return f.liveTitle;let a=idForTarget(state.target||'');return a?look(a):{icon:'app',name:(state.target||'Windows').split('/').pop()}}
 function hint(text,ms=3300){clearTimeout(timer);$('hint').textContent=text;$('hint').hidden=!text;if(text)timer=setTimeout(()=>$('hint').hidden=true,ms)}
 function mobile(){return innerWidth<590||innerHeight<459}
-function closePop(){workspace.clearFly();menu.hidden=ctx.hidden=true;$('start').classList.remove('on');frame()}
+function closePop(){window.macShell?.dismiss();workspace.clearFly();menu.hidden=ctx.hidden=true;$('start').classList.remove('on');frame()}
+const toolIds=new Set(['linuxapps','sharedfiles']);
+let toolRect='';
 let androidRect='',folder='',category='panel',browserRect='',downloadPanel=false;
 function open(id){
  closePop();
@@ -38,6 +40,8 @@ function open(id){
  if(id.startsWith('file:')){workspace.open(id);return}
  if(id.startsWith('apk:')){call('androidLaunch',id.substring(4));return}
  if(id==='android'){spawn(id);call('androidApps');return}
+ if(id==='androidspace'){spawn(id);call('playCheck');return}
+ if(id==='googleplay'){call('playOpen');return}
  if(['computer','downloads','documents','shared','drive','recycle','system','homefolder','deviceDownloads'].includes(id)){
     folder=({downloads:'downloads',deviceDownloads:'shared/Download',homefolder:'desktop',system:'system',documents:'documents',shared:'shared',drive:'library',recycle:'recycle'})[id]||'';
     const w=wins.get('computer');if(w){bring('computer');explorer.mount(w.client,folder)}else spawn('computer');return
@@ -60,7 +64,11 @@ function open(id){
 }
 function item(id,small=false){let a=look(id),b=button('',()=>open(id),'item',a.name);
  let label=node('span','',a.name);if(!small)label.append(node('small','',a.action==='get'&&apps.some(v=>v.name===a.name)?'Open · In your library':a.detail));
- b.append(pic(a.icon),label);if(workspace.launcher(b,id))return b;
+ const art=pic(a.icon);
+ if(id.startsWith('apk:')&&workspace.hostIcon?.(id)){
+   art.loading='lazy';art.decoding='async';art.src='appicon/'+id.slice(4)
+ }
+ b.append(art,label);if(workspace.launcher(b,id))return b;
  let hold,x,y,consumed=false;
  b.onpointerdown=e=>{if(e.button!==0)return;consumed=false;x=e.clientX;y=e.clientY;clearTimeout(hold);
    hold=setTimeout(()=>{if(b.isConnected){consumed=true;context(e,id)}},520)};
@@ -75,6 +83,7 @@ function content(id,client){
  if(id==='lab'||id.startsWith('lab_')){compatibilityLab.mount(client,id);return}
  if(id==='media'){deskMedia.mount(client);return}
  if(id==='ipa'){deskIos.mount(client);return}
+ if(id.startsWith('ios:')){client.classList.add('browse');client.append(pic('app'),node('span','',look(id).name));return}
  if(id.startsWith('isolated:')){
     client.append(page(look(id).name,'Isolated Android session in WinDeck'));return
  }
@@ -88,19 +97,29 @@ function content(id,client){
  switch(id){
  case 'computer':explorer.mount(client,folder);break;
  case 'browser':client.classList.add('browse');client.append(pic('browser'),node('span','','Internet Explorer'));break;
+ case 'androidspace':workspace.space(client);break;
  case 'android':workspace.android(client);break;
+ case 'sharedfiles':
+ case 'linuxapps':client.classList.add('browse');client.append(pic(look(id).icon),node('span','',look(id).name));break;
  case 'linux':workspace.linux(client);break;
- case 'library':{const strip=ribbon(['store','desktop','android','linux']);strip.append(button('Program folders',workspace.programFolders),button('Add to Programs…',workspace.catalogLink));client.append(strip,items([...names,'notepad','winefile','fifteen','mines','taskmgr','winecfg','lab','tests']));break}
+ case 'library':{const strip=ribbon(['store','desktop','android','linuxapps']);strip.append(button('Program folders',workspace.programFolders),button('Add to Programs…',workspace.catalogLink));client.append(strip,items([...names,'linux','notepad','winefile','fifteen','mines','taskmgr','winecfg','lab','tests']));break}
  case 'games':client.append(ribbon(['store','downloads','profile']),items([...gameIds,'fifteen','mines',...storeIds.slice(3).filter(k=>!apps.some(x=>x.name===look(k).name))]));break;
  case 'store':p=page('Get apps and games','Download from the publisher on GitHub. WinDeck checks the file before adding it to Programs.');
- p.append(items(storeIds),node('hr'),items(['browser','downloads','deviceDownloads']));client.append(p);break;
+ p.append(items(['googleplay','androidspace']),node('hr'),items(storeIds),node('hr'),items(['browser','downloads','deviceDownloads']));client.append(p);break;
  case 'tests':p=page('Graphics and performance', (state.box?'Proton · Box64':'Proton · FEX')+'   /   Android Vulkan '+state.api+'   /   '+state.profile+'   /   '+state.driver+'   /   '+(state.box&&state.sarek?'Sarek 1.14.1':'DXVK 1.10.3'));p.append(items(['orbit','shader','reports','profile',...(state.old?['turnip']:[]),...(state.box?['sarek']:[]),'drivers','configure']),node('p','','Graphics drivers run inside WinDeck. Only install a compatible package from a source you trust. Choose System in Workspace options to revert.'));client.append(p);break;
  case 'panel':control.mount(client,category);break;
+ case 'wallpaper':desktopWall.mount(client);break;
  case 'personal':
  p=page('Change the look of your desktop','Select a theme. Your programs and files will stay in place.');
- let themes=node('div','themes');for(let [key,txt] of [['aero','Aero'],['meadow','XP · Meadow']]){
+ let themes=node('div','themes');if(window.luna)luna.picker(themes);else for(let [key,txt] of [['aero','Aero'],['meadow','XP · Meadow']]){
  let b=button(txt,()=>call('theme',key),state.skin===key?'chosen':'');let img=node('img');img.src=key==='aero'?'aero.jpg':'meadow.svg';img.alt=txt;b.prepend(img);themes.append(b)}
- p.append(themes,node('h3','','Wallpaper'),button('Blue sky',()=>call('wall','aero'),'plain'),button('Meadow',()=>call('wall','meadow'),'plain'),node('hr'),button('Arrange icons automatically',arrange,'plain'));client.append(p);break;
+ if(window.macShell?.personal(p,themes)){client.append(p);break}
+ p.append(themes,node('h3','','Desktop'),button('Wallpaper',()=>open('wallpaper'),'plain'),button('Arrange icons automatically',arrange,'plain'));
+ const barOption=node('input');barOption.type='checkbox';barOption.disabled=state.skin!=='aero';barOption.checked=state.nativeBar===true;
+ barOption.onchange=()=>call('nativeBar',barOption.checked?'1':'0');
+ p.append(node('h3','','Taskbar'),box('label','bar-setting',barOption,node('span','','Use the native Aero desktop and taskbar')),
+    node('p','',state.skin!=='aero'?'This theme uses its own taskbar.':'The taskbar changes now. The desktop changes the next time you open WinDeck.'));
+ client.append(p);break;
  case 'clock':
  {let now=new Date();p=page(now.toLocaleDateString('en-US',{weekday:'long',month:'long',year:'numeric',day:'numeric'}));let table=node('div');table.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:5px';
  let y=now.getFullYear(),m=now.getMonth(),start=new Date(y,m,1).getDay(),end=new Date(y,m+1,0).getDate();
@@ -108,7 +127,7 @@ function content(id,client){
  for(let d=1;d<=end;d++){let n=node('span','',String(d));n.style.padding='6px 2px';if(d===now.getDate())n.style.cssText+=';background:#136acc;color:white;border-radius:3px';table.append(n)}
  p.append(table,node('hr'),node('p','',now.toLocaleTimeString('en-US',{timeStyle:'short'})+'  ·  '+Intl.DateTimeFormat().resolvedOptions().timeZone));client.append(p);break}
  case 'help':
- p=page('WinDeck 1.7.2','This desktop runs Windows programs locally through Wine. Android remains in control of files, Wi-Fi and device settings.');
+ p=page('WinDeck 1.7.3','This desktop runs Windows programs locally through Wine. Android remains in control of files, Wi-Fi and device settings.');
  for(let text of ['Tap to open. Hold an icon to see its menu, then slide to drag it. Drag items out of the Recycle Bin to restore them. Hold the wallpaper to change themes.',
  'Open Downloads, then double-click a trusted EXE or MSI. Hold a ZIP file and choose Extract all. APK files offer an isolated WinDeck trial or the tablet installer. Use Android Apps to launch installed applications.',
  'Drag a title to move a window. Pinch anywhere on a floating window or drag an edge or corner to resize. Tap a taskbar button to hide or restore it. Windows apps share one workspace. Save before ending the session.',
@@ -143,7 +162,21 @@ function publishFrames(pop){
  const out=[q];
  if(!pop&&!list[0]?.el.classList.contains('full'))for(const w of list){
     const r=w.el.getBoundingClientRect();
-    out.push([w.id,Math.round(r.left*q),Math.round(r.top*q),Math.round(r.right*q),Math.round(r.bottom*q),w.max]);
+    const row=[w.id,Math.round(r.left*q),Math.round(r.top*q),Math.round(r.right*q),Math.round(r.bottom*q),w.max];
+    // Android needs only the active local window's caption and padding.
+    // The other rows retain the Wine / Android gesture protocol.
+    if(out.length===1&&!w.max&&!w.aspect&&!isWine(w.id)&&w.id!=='media'&&
+       !w.id.startsWith('native:')&&!w.id.startsWith('isolated:')&&w.cap?.querySelector){
+       const c=w.client.getBoundingClientRect(),controls=w.cap.querySelector('.controls')?.getBoundingClientRect();
+       if(controls&&c.width>0&&c.height>0){
+           const screen=screenEl.getBoundingClientRect(),onLeft=controls.left+controls.right<r.left+r.right;
+           const hitLeft=onLeft?controls.right-r.left+1:c.left-r.left;
+           const hitRight=onLeft?r.right-c.right:r.right-controls.left+1;
+           row.push([screen.bottom,hitLeft,hitRight,c.left-r.left,c.top-r.top,r.right-c.right,r.bottom-c.bottom,
+              screen.top].map(v=>Math.max(0,Math.round(v*q))));
+       }
+    }
+    out.push(row);
  }
  const text=JSON.stringify(out);if(text!==hitMap){hitMap=text;Desk.frames(text)}
 }
@@ -290,6 +323,14 @@ function frame(){
  })();
  if(area.join(',')!==browserRect){browserRect=area.join(',');Desk.browser(...area)}
  const win=wins.get(topId);
+ if(typeof Desk.pane==='function'){
+    let pane=['',0,0,0,0];
+    if(!pop&&win&&!win.el.hidden&&toolIds.has(topId)){
+       let t=win.client.getBoundingClientRect();
+       pane=[topId,...[t.left,t.top,t.width,t.height].map(v=>Math.round(v*devicePixelRatio))]
+    }
+    if(pane.join(',')!==toolRect){toolRect=pane.join(',');Desk.pane(...pane)}
+ }
  if(typeof Desk.guestRect==='function'){
     let gr=['',0,0,0,0];
     if(!pop&&win&&!win.el.hidden&&!win.failed&&topId.startsWith('isolated:')){
@@ -306,7 +347,8 @@ function frame(){
  if(!win?.moving&&androidRect!==ar.join(',')){androidRect=ar.join(',');Desk.androidRect(...ar)}
  if(downloadPanel&&area[2]){downloadPanel=false;call('showBrowserDownloads')}
  let g=wins.get(active),full=!!g?.el.classList.contains('full')&&!g.el.hidden&&topId===active;
- if(full!==inFullScreen){inFullScreen=full;call('fullscreen',full?1:0)}
+ if(full!==inFullScreen){inFullScreen=full;window.desktopWall?.foreground();call('fullscreen',full?1:0)}
+ if(typeof deckBar!=='undefined')deckBar.sync();
  if(!g||(g.moving&&!g.el.hidden&&topId===active&&!pop))return;
  if(g.el.classList.contains('full')&&!pop)g.client.querySelector('img[src^="preview/"]')?.remove();
  let b=g.client.getBoundingClientRect(),q=window.devicePixelRatio||1;
@@ -323,12 +365,15 @@ function next(){
  tasks();frame();
 }
 function hide(id){let w=wins.get(id);if(!w)return;finishMotion(w);w.el.hidden=true;w.el.classList.remove('full');next()}
-function close(id){
+function close(id,confirmed=false){
+ if(id==='ipa')deskIos.dismiss?.();
+ if(toolIds.has(id)&&!confirmed){call('closeTool',id);return}
+ if(confirmed&&id.startsWith('ios:')){toolIds.delete(id);records.delete(id)}
  if(id.startsWith('isolated:')){call('guestClose',id.slice(9));records.delete(id);guestArea=''}
  if(id.startsWith('lab_')){
   if(!compatibilityLab.canClose(id))return;
   compatibilityLab.stop(id);
- }if(id==='media')deskMedia.stop();if(wins.get(id)?.moving)finishMotion(wins.get(id));if(id.startsWith('native:')){call('androidClose',id.slice(7));records.delete(id)}if(id==='browser'){downloadPanel=false;browserRect='';call('closeBrowser')}
+ }if(id==='wallpaper')window.desktopWall?.detach();if(id==='media')deskMedia.stop();if(wins.get(id)?.moving)finishMotion(wins.get(id));if(id.startsWith('native:')){call('androidClose',id.slice(7));records.delete(id)}if(id==='browser'){downloadPanel=false;browserRect='';call('closeBrowser')}
  if(id==='computer'&&wins.get(id)?.client.querySelector('.fx-dialog textarea')&&!confirm('Close without saving?'))return;
  if(isWine(id)){call('end',wins.get(id)?.xid||0);return}wins.get(id)?.el.remove();wins.delete(id);next()}
 function bring(id){
@@ -350,7 +395,7 @@ function drag(w,handle,size){
  handle.addEventListener('pointerdown',e=>{
  if(e.target.closest('button')||w.max||e.button!==0)return;
  const x=e.clientX,y=e.clientY,r=w.rect.slice(),[W,H]=bounds();
- if(w.endDrag||handle.onpointermove||resizeStart?.id===w.id)return;
+ if(w.sheet!=null||w.endDrag||handle.onpointermove||resizeStart?.id===w.id)return;
  handle.setPointerCapture(e.pointerId);
  let raf=0,moved=false,dx=0,dy=0;
  startMotion(w);
@@ -364,7 +409,7 @@ function drag(w,handle,size){
      nativeBounds(w,[l+dx,t+dy,width,height]);return
    }
    w.el.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
-   if(!w.moving&&(w.id==='browser'||w.id.startsWith('native:')||w.id.startsWith('isolated:')||isWine(w.id)))frame();
+   if(!w.moving&&(toolIds.has(w.id)||w.id==='browser'||w.id.startsWith('native:')||w.id.startsWith('isolated:')||isWine(w.id)))frame();
  }
  handle.onpointermove=t=>{
    if(t.pointerId!==e.pointerId)return;
@@ -433,7 +478,7 @@ function opening(w){
 function spawn(id){
  closePop();if(wins.has(id)){bring(id);return}
  const guest=isWine(id),a=look(id),el=node('article',guest?'win glass guest':'win glass'),cap=node('div','title'),controls=node('div','controls'),client=node('div','client');
- const [W,H]=bounds(),small=id==='clock',wide=['computer','browser','panel','lab'].includes(id),width=guest?Math.min(W*.83,(H-60)*1.64):small?370:wide?Math.min(W*.86,862):Math.min(W*.78,647),height=guest?H*.91:small?372:wide?Math.min(H*.87,604):Math.min(H*.84,463);
+ const [W,H]=bounds(),small=id==='clock',wide=toolIds.has(id)||['computer','browser','panel','lab','wallpaper','personal'].includes(id),width=guest?Math.min(W*.83,(H-60)*1.64):small?370:wide?Math.min(W*.86,862):Math.min(W*.78,647),height=guest?H*.91:small?372:wide?Math.min(H*.87,604):Math.min(H*.84,463);
  const offset=wins.size%4*15,rect=[small?W-width-8:(W-width)*.52+offset,small?H-height-6:(H-height)*.43+offset,width,height];
  let w={id,el,cap,client,rect,max:mobile()&&!small,z:0};wins.set(id,w);
  function max(){w.touched=true;w.max=!w.max;place(w);requestSize(w)}
@@ -450,47 +495,7 @@ function spawn(id){
  el.onpointerdown=e=>{if(topId!==id&&!e.target.closest('.x'))bring(id)};redraw(id);bring(id);
 }
 function restore(){closePop();if(wins.has(active))bring(active)}
-function tasks(){
- const bar=$('tasks'),scroll=bar.scrollLeft,groups=new Map();bar.replaceChildren();
- for(const id of [...new Set([...cfg.pinned,...wins.keys()])]){
-    const w=wins.get(id),key=w?.exe?'exe:'+w.exe:id;
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(id);
- }
- let order=[...new Set([...(state.taskOrder||[]),...groups.keys()])].filter(key=>groups.has(key));
- for(const group of order){
-   const ids=groups.get(group);
-   const id=ids.includes(topId)?topId:ids[0],a=look(id),live=wins.has(id),stack=ids.length>1;
-   const b=button('',e=>{
-     closePop();
-     if(!stack){if(topId===id)hide(id);else if(wins.has(id))bring(id);else open(id);return}
-     ctx.replaceChildren(...ids.map(t=>{let bt=button('',()=>{closePop();bring(t)},'taskselect');bt.append(pic(look(t).icon),node('span','',look(t).name));return bt}));
-     ctx.hidden=false;ctx.style.left=clamp(e.currentTarget.getBoundingClientRect().left,4,innerWidth-ctx.offsetWidth-4)+'px';ctx.style.top=Math.max(4,bounds()[1]-ctx.offsetHeight-3)+'px'
-   },(live?'live ':'')+(id===topId?'top ':'')+(stack?'stack':''),a.name);
-   b.append(pic(a.icon));if(live&&!cfg.pinned.includes(id))b.append(node('span','',a.name));bar.append(b);
-   b.onpointerdown=e=>{
-    if(e.button!==0||bar.scrollWidth>bar.clientWidth+1)return;
-    const left=e.clientX;
-    b.setPointerCapture(e.pointerId);
-    let moving=false;
-    b.onpointermove=event=>{
-      let dx=event.clientX-left;
-      if(Math.abs(dx)>12)moving=true;
-      if(moving){b.style.transform='translateX('+dx+'px)';b.style.zIndex='2'}
-    };
-    b.onpointerup=event=>{
-      b.onpointermove=null;if(!moving)return;
-      b.onclick=null;
-      const dest=clamp(Math.floor((event.clientX-bar.getBoundingClientRect().x)/b.offsetWidth),0,order.length-1);
-      order.splice(order.indexOf(group),1);order.splice(dest,0,group);
-      state.taskOrder=order;call('taskOrder',JSON.stringify(order));tasks()
-    };
-    b.onpointercancel=()=>tasks()
-   };
- }
- for(let w of wins.values())w.el.classList.toggle('front',w.id===topId);
- bar.scrollLeft=scroll;const sel=bar.querySelector('.top');if(sel&&sel.offsetLeft+sel.offsetWidth>scroll+bar.offsetWidth)bar.scrollLeft=sel.offsetLeft+sel.offsetWidth-bar.offsetWidth
-}
+function tasks(){deckBar.update();window.macShell?.update()}
 function toggleDesktop(){
  closePop();
  if(topId){places=[...wins.values()].filter(x=>!x.el.hidden).sort((a,b)=>a.z-b.z).map(x=>x.id);for(let w of wins.values())w.el.hidden=true;next()}
@@ -499,11 +504,12 @@ function toggleDesktop(){
 function arrange(){state.positions={};call('positions','{}');desktop()}
 function pin(id){let ids=new Set(state.pins||[]);if(ids.has(id))ids.delete(id);else ids.add(id);state.pins=[...ids];call('pins',JSON.stringify(state.pins));desktop()}
 function context(e,id){
+ if(e?.type==='pointerdown')workspace.guardRelease(e);
  e?.preventDefault();e?.stopPropagation();closePop();
  call('cue','menu');
  ctx.replaceChildren();
  const option=workspace.actions(ctx,closePop);
- if(!id)workspace.blankMenu(option);
+ if(!id){if(!window.macShell?.blank(option))workspace.blankMenu(option)}
  else if(id.startsWith('file:'))workspace.fileMenu(id,option);
  else {
     const rec=look(id);
@@ -521,24 +527,28 @@ function context(e,id){
     if((state.pins||[]).includes(id))option('Unpin from desktop',()=>pin(id));
     if(id==='computer'){option.line();option('Properties',()=>open('panel'),'settings')}
  }
+ if(id)window.macShell?.dockOption(option,id);
  ctx.hidden=false;ctx.style.left=clamp(e?.clientX||8,3,innerWidth-ctx.offsetWidth-4)+'px';ctx.style.top=clamp(e?.clientY||8,4,bounds()[1]-ctx.offsetHeight-3)+'px'
 }
 function desktop(){
  let keys=[...new Set([...cfg.shortcuts,...workspace.fileKeys(),...(state.pins||[]),...apps.map(a=>a.id).slice(0,12),'lab'])].filter(k=>records.has(k));
+ const mac=window.macShell?.active()&&window.macShell;
+ if(mac)keys=mac.keys();
  const cw=metric('--cw'),ch=metric('--ch'),rows=Math.max(1,Math.floor(icons.clientHeight/ch)),cols=Math.max(1,Math.floor(icons.clientWidth/cw));
  let order=Array(Math.max(rows*cols,keys.length)).fill(null);
- for(let k of keys){let pos=state.positions?.[k];if(Number.isInteger(pos)&&pos>=0&&pos<order.length&&!order[pos])order[pos]=k}
+ for(let k of keys){let pos=(mac?mac.positions():state.positions)?.[k];if(Number.isInteger(pos)&&pos>=0&&pos<order.length&&!order[pos])order[pos]=k}
  for(let k of keys)if(!order.includes(k))order[order.indexOf(null)]=k;
  icons.replaceChildren();
  order.forEach((k,i)=>{
  if(!k)return;
  let a=look(k),b=button('',()=>open(k),'icon',a.name),x=Math.floor(i/rows)*cw,y=i%rows*ch;
- b.append(pic(a.icon),node('span','',a.name));b.style.left=x+'px';b.style.top=y+'px';
+ b.append(pic(a.icon),node('span','',a.name));b.style[mac?'right':'left']=x+'px';b.style.top=y+'px';
  workspace.icon(b,k,i,order,{rows,cols,cw,ch});
  icons.append(b)
  })
 }
 function results(all=false){
+ if(window.luna?.results(all))return;
  let search=$('query').value.trim().toLowerCase(),keys=search||all?[...workspace.fileKeys(),...workspace.androidKeys(),...apps.map(a=>a.id),...Object.keys(cfg.items),'lab','drivers','configure']:cfg.start;
  $('results').replaceChildren();let n=0;
  for(let id of keys){const itemData=look(id);if(id==='engine'&&!state.old)continue;
@@ -548,9 +558,11 @@ function results(all=false){
  $('all').textContent=all?'◀　Back':'▶　All Programs';$('all').onclick=()=>{$('query').value='';results(!all)}
 }
 function start(){
+ if(window.macShell?.active())return macShell.launchpad();
  let show=menu.hidden;closePop();if(!show)return;
  call('cue','menu');$('start').classList.add('on');menu.hidden=false;$('query').value='';results();
  let area=$('places');area.replaceChildren();
+ if(window.luna?.places(area))return;
  for(let id of ['documents','downloads','computer','panel','personal','profile','tests','help','native']){
  if(id==='panel'||id==='help')area.append(node('hr'));area.append(button(look(id).name,()=>open(id)))}
 }
@@ -559,9 +571,47 @@ function clock(){
 }
 function refreshGuest(){let w=wins.get(active);if(!w)return;let a=title();register(active,a.name,a.icon,'','guest');w.cap.querySelector('span').textContent=a.name;w.cap.querySelector('img').src='icons/'+a.icon+'.png';tasks()}
 window.shell={
+ fromHome(o){workspace.fromHome(o)},
+ barReady:deckBar.ready,
+ barEvent:deckBar.event,
+ barPreference:deckBar.preference,
  resize:resizeWindow,
+ sheet([id,seq,mode,l,t,width,height]){
+    const w=wins.get(id);
+    const done=()=>{if(typeof Desk.sheetReady==='function')Desk.sheetReady(seq)};
+    if(!w||w.el.hidden||w.el.classList.contains('full')){done();return}
+    if(mode==='maximize'){w.touched=true;w.max=!w.max;place(w);return}
+    if(mode==='hold'||mode==='scale'){
+       if(topId!==id)return;
+       if(w.endDrag)w.endDrag(false);
+       w.sheet=seq;
+       if(mode==='hold'){
+          w.el.style.opacity='0';
+          if(typeof Desk.sheetMasked==='function')Desk.sheetMasked(seq);
+          return
+       }
+       const q=devicePixelRatio||1,[x,y,W,H]=w.rect;
+       w.el.style.transformOrigin='0 0';
+       w.el.style.transform='translate3d('+(l/q-x)+'px,'+(t/q-y-screenEl.getBoundingClientRect().top)+'px,0) scale('+(width/q/W)+','+(height/q/H)+')';
+       return
+    }
+    if(mode!=='commit'&&mode!=='cancel')return;
+    if(w.sheet!=null&&w.sheet!==seq){done();return}
+    delete w.sheet;
+    w.el.style.opacity=w.el.style.transform=w.el.style.transformOrigin='';
+    if(mode==='commit'&&[l,t,width,height].every(Number.isFinite)&&width>0&&height>0){
+       const q=devicePixelRatio||1;
+       w.rect=[l/q,t/q-screenEl.getBoundingClientRect().top,width/q,height/q];
+       w.touched=true;w.max=false;
+    }
+    // The window and the browser change size once per completed gesture.
+    if(id==='browser')browserRect='';
+    if(toolIds.has(id))toolRect='';
+    hitMap='';place(w);
+    requestAnimationFrame(done)
+ },
  parked([id,token]){
-   const w=wins.get(id);if(!w||w.failed||!(id.startsWith('native:')||id.startsWith('isolated:')))return;
+   const w=wins.get(id);if(!w||w.failed||!(toolIds.has(id)||id==='browser'||id.startsWith('native:')||id.startsWith('isolated:')))return;
    const img=new Image();w.parkedToken=token;
    img.className='parked';img.alt='';
    img.onload=()=>{
@@ -614,7 +664,7 @@ window.shell={
   lastRect='';place(w)
  },
  session(starting){
-  hitMap=browserRect=lastRect='';hint('');
+  hitMap=toolRect=browserRect=lastRect='';hint('');
   if(starting&&wins.get(active)?.opening){state.guest=true;refreshGuest();frame();return}
   for(const [id,w] of [...wins])if(isWine(id)){w.el.remove();wins.delete(id);if(id!=='guest')records.delete(id)}
   active='guest';register('guest','Windows','monitor','','guest');state.guest=starting;
@@ -622,6 +672,20 @@ window.shell={
  },
  lab(o){compatibilityLab.update(o)},
  ios(o){deskIos.update(o)},
+ toolError(text){hint(text,4800)},
+ iosWindow([id,name,width,height,seq]){
+   if(seq&&!deskIos.matches(seq)){call('closeTool',id);return}
+   if(seq)close('ipa');
+   if(wins.has(id)){bring(id);return}
+   register(id,name,'app','iOS application');
+   toolIds.add(id);spawn(id);
+   const w=wins.get(id),[W,H]=bounds(),ratio=width/height;
+   const h=Math.min(H*.91-metric('--cap')-8,height*1.66,(W-18)/ratio);
+   const outerW=Math.max(278,h*ratio+11),outerH=h+metric('--cap')+7;
+   const offset=(wins.size%3-1)*18;
+   w.rect=[(W-outerW)/2+offset,(H-outerH)/2,outerW,outerH];
+   w.max=false;toolRect='';place(w);bring(id)
+ },
  media(o){deskMedia.update(o)},
  soundSettings(o){state.soundScheme=o.scheme;state.soundLevel=o.level;state.soundPersonal=o.personal;control.sounds?.()},
  files(o){if(!workspace.reply(o))explorer.reply(o)},
@@ -629,7 +693,14 @@ window.shell={
  openingFile(name){hint(name?'Opening '+name+'…':'',18000)},
  openDownloads(){open('downloads')},
  androidList(rows){workspace.apps(rows)},
- guestLayout(){guestArea='';frame()},
+ androidPaths(rows){workspace.paths(rows)},
+ shareFolder(path){workspace.show(path)},
+ playStatus(data){workspace.playStatus(data)},
+ spaceSetup(){spawn('androidspace');redraw('androidspace')},
+ spaceClosed(pkg){if(wins.has('native:'+pkg))close('native:'+pkg)},
+ guestLayout(){guestArea=toolRect=browserRect='';frame()},
+ openTool(id){if(toolIds.has(id)){toolRect='';open(id)}},
+ closeTool(id){if(toolIds.has(id)){toolRect='';close(id,true)}},
  guestOpen([key,title]){
     const id='isolated:'+key;
     register(id,title,'app',key,'isolated');
@@ -664,9 +735,14 @@ window.shell={
     const id='native:'+pkg,w=wins.get(id);if(!w)return;
     w.failed=true;
     const p=page('Android display unavailable',detail||'The Android window was disconnected.');
+    if(pkg==='local.windeck.space.googleplay'){
+       p.append(button('Android Space',()=>{close(id);open('androidspace')},'fx-btn'));
+       w.client.replaceChildren(p);frame();return
+    }
     p.append(node('p','','This app is installed on the tablet. Its window needs the Android display bridge. Open on device leaves this desktop.'),
       button('Try again',()=>call('androidLaunch',pkg),'fx-btn'),
       button('Open on device',()=>{close(id);call('androidExternal',pkg)},'fx-btn'));
+    if(pkg==='com.android.vending')p.append(button('Android Space',()=>open('androidspace'),'fx-btn'));
     w.client.replaceChildren(p);frame()
  },
  linuxBackend(name){workspace.backend(name)},
@@ -677,10 +753,11 @@ window.shell={
   const vol=Math.min(3,Math.ceil(o.volume*3/Math.max(o.volumeMax,1)));
   $('volume').querySelector('img').src='bevel/tray-speaker-'+(vol||'muted')+'-32.png';
   $('net').querySelector('img').src='bevel/tray-net-wireless'+(o.wifi==='off'?'-off':'-4')+'-32.png';
-  if(wins.has('panel'))control.update(o)
+  if(wins.has('panel'))control.update(o);
+  deckBar.sync(true);window.macShell?.system()
  },
  downloadPanel(){downloadPanel=true;open('browser')},
- resetBrowser(){browserRect=''},
+ resetBrowser(){toolRect=browserRect=''},
 
  repaint(n){
  const w=[...wins.values()].find(w=>w.xid===n);
@@ -728,7 +805,8 @@ window.shell={
  },
  state(o){
  state=o;document.body.classList.toggle('native-wall',!!o.nativeWall);document.body.classList.toggle('wall-fallback',!!o.wallFallback);document.body.classList.toggle('hill',o.wall==='meadow');document.body.classList.toggle('xp',o.skin==='meadow');
- if(!started){started=true;workspace.sync();clock();if(state.guest){spawn('guest');refreshGuest()}}
+ window.luna?.sync(o);
+ if(!started){started=true;workspace.sync();if(state.guest){spawn('guest');refreshGuest()}}
  desktop();tasks();for(let k of ['personal','tests'])redraw(k);
  shell.controls(o.system);if(wins.has('computer'))explorer.refresh();frame();
  },
@@ -737,15 +815,15 @@ window.shell={
  apps=rows;for(let a of apps){
  let n=a.name.toLowerCase(),icon=n.includes('7-zip')?'archive':n.includes('notepad')?'notepad':n.includes('powder')?'powder':n.includes('armagetron')?'arena':n.includes('lix')?'games':n.includes('jpeg')?'wallpaper':'app';
  register(a.id,a.name,icon,a.detail,'run')}
- desktop();refreshGuest();for(let k of ['library','games','store'])redraw(k)
+ desktop();window.macShell?.catalogChanged();refreshGuest();for(let k of ['library','games','store'])redraw(k)
  },
  status(s){hint(s,/added to Library/.test(s)?3500:7000);if(/added to Library/.test(s))open('library')},
  restore,unfull(){let w=wins.get(active);if(w){w.el.classList.remove('full');frame()}},
- back(){if(workspace.clearFly()||workspace.dismiss())return;if(!menu.hidden||!ctx.hidden)closePop();else if(topId)close(topId);else call('leave')}
+ back(){if(window.macShell?.back())return;if(workspace.clearFly()||workspace.dismiss())return;if(!menu.hidden||!ctx.hidden)closePop();else if(topId)close(topId);else call('leave')}
 };
 $('start').onclick=start;$('query').oninput=()=>results();$('query').onkeydown=e=>{if(e.key==='Enter')$('results').querySelector('button')?.click()};
 $('power').onclick=()=>open('power');$('peek').onclick=toggleDesktop;$('more').onclick=()=>open('panel');$('time').onclick=()=>open('clock');$('net').onclick=()=>open('wifi');$('volume').onclick=()=>open('volume');
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#startmenu,#context,#start,.wd-fly,.fx-menu'))closePop()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#startmenu,#context,#start,.wd-fly,.fx-menu,#mac-top,#mac-dock'))closePop()});
 icons.oncontextmenu=e=>{if(e.target===icons)context(e)};
 let hold;icons.addEventListener('pointerdown',e=>{if(e.target===icons&&e.button===0)hold=setTimeout(()=>context(e),650)});
 for(let k of ['pointerup','pointercancel'])icons.addEventListener(k,()=>clearTimeout(hold));
@@ -760,4 +838,4 @@ function releaseGesture(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseGesture()});
 window.addEventListener('blur',releaseGesture);
 window.onresize=()=>{if(!started)return;releaseGesture();desktop();for(let w of wins.values())place(w)};
-setInterval(clock,5000);
+

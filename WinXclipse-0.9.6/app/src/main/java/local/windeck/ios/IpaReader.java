@@ -10,33 +10,37 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 import static local.windeck.ios.MachImage.*;
 
-/** Narrow classic ZIP profile: two regular files in local order, no extraction. */
+/** Narrow classic ZIP profile: two or three regular files in local order, no extraction. */
 final class IpaReader {
     private final byte[] data;
     private final ByteBuffer b;
     private int local,central,dirStart;
     private String root;
-    private byte[] plist,program;
+    private byte[] plist,program,story;
 
-    static DeckBundle parse(byte[] data) {return new IpaReader(data).read();}
+    private boolean inspect;
+    static DeckBundle.Parts parse(byte[] data,boolean inspect) {
+        IpaReader r=new IpaReader(data);r.inspect=inspect;return r.read();
+    }
     private IpaReader(byte[] data) {
         this.data=data;
         b=ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
     }
     private int u16(int off) {return b.getShort(off)&65535;}
     private int i32(int off) {return b.getInt(off);}
-    private DeckBundle read() {
+    private DeckBundle.Parts read() {
         int end=data.length-22;
         require(i32(end)==0x06054b50 && u16(end+20)==0,"ZIP_END");
-        require(i32(end+4)==0 && u16(end+8)==2 && u16(end+10)==2,"ZIP_COUNT");
+        int count=u16(end+8);
+        require(i32(end+4)==0 && (count==2 || (inspect && count==3)) && u16(end+10)==count,"ZIP_COUNT");
         central=dirStart=i32(end+16);
         int size=i32(end+12);
         span(central,size,end);
         require(central+size==end,"ZIP_DIRECTORY");
-        entry(end); entry(end);
+        for(int i=0;i<count;i++)entry(end);
         require(local==dirStart && central==end,"ZIP_LAYOUT");
         require(plist!=null && program!=null,"ZIP_PAIR");
-        return new DeckBundle(root,plist,program);
+        return new DeckBundle.Parts(root,plist,program,story);
     }
     private void entry(int end) {
         int q=central;
@@ -50,13 +54,14 @@ final class IpaReader {
         span(q+46,n,end);
         String path=new String(data,q+46,n,StandardCharsets.US_ASCII);
         String[] parts=path.split("/",-1);
-        require(parts.length==3 && parts[0].equals("Payload") && parts[1].endsWith(".app"),"ZIP_PATH");
+        boolean scene=inspect && parts.length==4 && parts[2].equals("Base.lproj") && parts[3].equals("Main.storyboard");
+        require((parts.length==3 || scene) && parts[0].equals("Payload") && parts[1].endsWith(".app"),"ZIP_PATH");
         String name=parts[1].substring(0,parts[1].length()-4);
-        require(DeckBundle.known(name) && (root==null || root.equals(name)),"ZIP_ROOT");
+        require((inspect?DeckBundle.safeStem(name):DeckBundle.known(name)) && (root==null || root.equals(name)),"ZIP_ROOT");
         root=name;
         boolean metadata=parts[2].equals("Info.plist");
-        require(metadata ? plist==null : parts[2].equals(name) && program==null,"ZIP_ENTRY");
-        int max=metadata?DeckBundle.MAX_PLIST_BYTES:DeckBundle.MAX_EXECUTABLE_BYTES;
+        require(scene ? story==null && !DeckBundle.known(name) : metadata ? plist==null : parts[2].equals(name) && program==null,"ZIP_ENTRY");
+        int max=scene?DeckBundle.MAX_STORYBOARD_BYTES:metadata?DeckBundle.MAX_PLIST_BYTES:DeckBundle.MAX_EXECUTABLE_BYTES;
         require(raw>0 && raw<=max && packed>0 && packed<=DeckBundle.MAX_IPA_BYTES,"ZIP_SIZE");
         int p=local;
         span(p,30+n,dirStart);
@@ -75,7 +80,7 @@ final class IpaReader {
         CRC32 crc=new CRC32();
         crc.update(output,0,output.length);
         require((int)crc.getValue()==i32(q+16),"ZIP_CRC");
-        if(metadata) plist=output; else program=output;
+        if(scene)story=output; else if(metadata) plist=output; else program=output;
         local=start+packed;
         central=q+46+n;
     }

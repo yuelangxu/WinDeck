@@ -13,14 +13,25 @@ final class Display {
     private final int[] colors=new int[64];
     private int colorCount;
     private final int phase;
-    private final double px,py;
+    final double px,py;
     Display() {this(-1,0,0);}
-    Display(int phase,double px,double py) {this.phase=phase;this.px=px;this.py=py;}
+    Display(int phase,double px,double py) {this(phase,px,py,WIDTH,HEIGHT);}
+    Display(int phase,double px,double py,int w,int h) {
+        this.phase=phase;this.px=px;this.py=py;
+        width=w;height=h;pixels=new int[w*h];
+    }
     boolean hasTouch() {return phase>=0;}
     private int color=0xff000000;
     private int left,top,right=WIDTH,bottom=HEIGHT;
     private final java.util.ArrayDeque<int[]> states=new java.util.ArrayDeque<>();
-    final int[] pixels=new int[WIDTH*HEIGHT];
+    int[] imageArgb;
+    int imageWidth,imageHeight;
+    final int width,height;
+    final int[] pixels;
+    final Map<String,String> labels=new LinkedHashMap<>();
+    final Map<String,String> fields=new LinkedHashMap<>();
+    String activeField;
+    boolean inputLimited;
     final Map<String,Integer> counts=new LinkedHashMap<>();
     private int fills;
     void record(String key) {
@@ -33,7 +44,7 @@ final class Display {
         return v;
     }
     private int byteColor(double x) { return (int)Math.round(255*Math.max(0,Math.min(1,x))); }
-    private static int edge(double v,int max) {
+    static int edge(double v,int max) {
         return Math.min(max,Math.max(0,(int)Math.ceil(v-.5)));
     }
     void invoke(String key,MachImage img,long[] x,long[] d) {
@@ -41,6 +52,7 @@ final class Display {
     }
     void invoke(String key,MachImage img,long[] x,long[] d,Core cpu) {
         record(key);
+        if(img.views!=null && img.views.invoke(key,x,d,this)) return;
         if(img.loop!=null && img.loop.dispatch(key,x,d,this)) return;
         switch(key) {
             case "_objc_msgSend": {

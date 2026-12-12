@@ -19,6 +19,29 @@ final class DeskChrome {
     private final DeskHost host;
     private final ConcurrentHashMap<Integer,Entry> entries=new ConcurrentHashMap<>();
     private boolean whole;
+    private Window recovering;
+    private long recoveryEnd;
+    boolean recover(Window win,XServer s) {
+        int x=win.getRootX(),y=win.getRootY(),width=win.getWidth(),height=win.getHeight();
+        if(whole||width>s.screenInfo.width||height>s.screenInfo.height)return false;
+        if(x>=0&&y>=0&&x+width<=s.screenInfo.width&&y+height<=s.screenInfo.height){
+            if(recovering==win)recovering=null;
+            return false;
+        }
+        if(win==recovering)return android.os.SystemClock.uptimeMillis()<recoveryEnd;
+        long handle=hwnd(win);
+        if(handle==0||!host.activity.deckGuestReady())return false;
+        recovering=win;
+        recoveryEnd=android.os.SystemClock.uptimeMillis()+2300;
+        host.post(()->{
+            if(whole||recovering!=win||!host.activity.deckGuestReady())return;
+            if(host.activity.getWinHandler().execFile(WineFrameReply.EXE,"/p "+handle)){
+                Log.i("DeskFrame","Moving clipped Wine dialog into the workspace");
+                host.postDelayed(host::scheduleFrame,2310);
+            }else{recoveryEnd=0;host.scheduleFrame();}
+        });
+        return true;
+    }
     private static final class Entry {
         final Window window;
         final long handle;
@@ -67,7 +90,7 @@ final class DeskChrome {
             else if(!show && !e.bare)entries.remove(e.window.id,e);
         }
     }
-    void clear(){entries.clear();}
+    void clear(){recovering=null;entries.clear();}
 
     private void send(Entry e,boolean restore) {
         XServer s=host.activity.getXServer();

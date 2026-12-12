@@ -250,6 +250,54 @@ static BOOL metrics(HWND h, Metrics *m) {
     return m->cw > 0 && m->ch > 0 && m->w >= m->cw && m->h >= m->ch &&
         m->w <= 32767 && m->h <= 32767 && m->menu >= 0 && m->menu <= m->top;
 }
+// A compact game initially placed at (0,0) centers some wider child dialogs to
+// negative coordinates. Leave room in Wine for the child. DeskHost independently
+// controls the visible Android frame. Do not disturb saved non-origin positions.
+static void giveRoom(HWND h,LONG width,LONG height) {
+    static RECT old;
+    static MONITORINFO info;
+    if(!GetWindowRect(h,&old)||old.left!=0||old.top!=0)return;
+    info.cbSize=sizeof(info);
+    if(!GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&info))return;
+    LONG w=info.rcWork.right-info.rcWork.left, bh=info.rcWork.bottom-info.rcWork.top;
+    if(width<=0||height<=0||width*3>w*2||height*3>bh*2)return;
+    if(h!=GetForegroundWindow()||!IsWindowVisible(h)||!IsWindowEnabled(h))return;
+    SetWindowPos(h,NULL,info.rcWork.left+(w-width)/2,info.rcWork.top+(bh-height)/2,0,0,
+        SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOZORDER|SWP_NOOWNERZORDER);
+}
+
+// Only an already visible, owned, foreground Wine dialog can be recovered.
+// Resolve its actual bounds here; the caller cannot supply coordinates or sizes.
+static DWORD keepDialog(const WCHAR *args) {
+    static const WCHAR *s;
+    static DWORD handle,ownerId,dialogId,again;
+    static RECT bounds,current;
+    static MONITORINFO info;
+    s=args;
+    if(!number(&s,MAXDWORD,&handle)||!handle||*skip(s))return ERROR_INVALID_PARAMETER;
+    HWND h=(HWND)(ULONG_PTR)handle;
+    HWND owner=GetWindow(h,GW_OWNER);
+    if(!owner||owner==h||owner==GetDesktopWindow()||owner==GetShellWindow()||
+       h!=GetForegroundWindow()||h!=GetAncestor(h,GA_ROOT)||!IsWindowEnabled(h)||
+       !IsWindowVisible(h)||IsZoomed(h)||IsIconic(h)||!GetWindowRect(h,&bounds))return ERROR_NOT_FOUND;
+    DWORD style=(DWORD)GetWindowLongW(h,GWL_STYLE);
+    if((style&WS_CHILD)||(style&WS_CAPTION)!=WS_CAPTION||
+       !GetWindowThreadProcessId(h,&dialogId)||!GetWindowThreadProcessId(owner,&ownerId)||
+       !dialogId||dialogId!=ownerId||dialogId==shellPid||dialogId==GetCurrentProcessId())return ERROR_NOT_FOUND;
+    info.cbSize=sizeof(info);
+    if(!GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&info))return ERROR_GEN_FAILURE;
+    LONG width=bounds.right-bounds.left,height=bounds.bottom-bounds.top;
+    if(width<60||height<30||width>info.rcWork.right-info.rcWork.left||
+       height>info.rcWork.bottom-info.rcWork.top)return ERROR_NOT_SUPPORTED;
+    LONG x=max(info.rcWork.left,min(bounds.left,info.rcWork.right-width));
+    LONG y=max(info.rcWork.top,min(bounds.top,info.rcWork.bottom-height));
+    if(x==bounds.left&&y==bounds.top)return ERROR_SUCCESS;
+    if(h!=GetForegroundWindow()||owner!=GetWindow(h,GW_OWNER)||
+        !GetWindowThreadProcessId(h,&again)||again!=dialogId||
+        !GetWindowRect(h,&current)||!EqualRect(&bounds,&current))return ERROR_NOT_FOUND;
+    return SetWindowPos(h,NULL,x,y,0,0,SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOZORDER|
+            SWP_NOOWNERZORDER|SWP_ASYNCWINDOWPOS)?ERROR_SUCCESS:ERROR_GEN_FAILURE;
+}
 static BOOL reflow(HWND h, DWORD bits, LONG w, LONG height) {
     DWORD style = (DWORD)GetWindowLongW(h, GWL_STYLE);
     SetLastError(0);
@@ -303,6 +351,7 @@ static DWORD setFrame(HWND h, BOOL restore) {
             a->menu==m->menu && (a->style & CHROME)==(restore ? bits : 0) &&
             (restore || (!a->left && a->top==a->menu && a->w==a->cw && a->h==a->ch+a->menu))) {
         if (restore) forgetFrame(h);
+        else giveRoom(h,w,height);
         RedrawWindow(h,NULL,NULL,RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN);
         return ERROR_SUCCESS;
     }
@@ -394,11 +443,13 @@ static DWORD run(void) {
     if (lstrlenW(s)==25 && CompareStringOrdinal(s,5,L"/run ",5,TRUE)==CSTR_EQUAL)return launch(s+5);
     BOOL sizing = s[0] == L'/' && (s[1] == L's' || s[1] == L'S') && space(s[2]);
     BOOL frame = s[0] == L'/' && (s[1] == L'b' || s[1] == L'r') && space(s[2]);
-    if (sizing || frame) SetProcessDPIAware();
+    BOOL fit = s[0] == L'/' && s[1] == L'p' && space(s[2]);
+    if (sizing || frame || fit) SetProcessDPIAware();
     HWND shell = GetShellWindow();
     if (shell) GetWindowThreadProcessId(shell, &shellPid);
     if (frame) return frameWindow(s+2,s[1] == L'r');
     if (sizing) return resizeWindow(s+2);
+    if (fit) return keepDialog(s+2);
     front = GetForegroundWindow();
     if (same(s,L"/close")) {
         DWORD id = app(front);

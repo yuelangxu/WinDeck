@@ -1,0 +1,71 @@
+/* Three balanced rows on tablets. Scroll in a narrow phone window. */
+body .page .themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(max(155px,30%),100%),1fr));gap:8px;max-width:890px}
+body .page .themes img{max-height:98px}
+body .page .themes button{width:100%;min-width:0;font-size:13px;max-width:none}
+body .page .themes button:hover{border-color:#5a9cce;background:#eaf6ff;color:black}
+body .page .themes .chosen{border-color:#3397e7;box-shadow:inset 0 0 0 1px #fff}
+body.xp .page .themes .chosen{background:var(--sel);color:white}
+body.classic .page .themes button{border:0;box-shadow:var(--raised);border-radius:0}
+body.classic .page .themes .chosen{box-shadow:var(--inset)}
+@media(max-width:450px){body .page .themes{grid-template-columns:1fr 1fr}}
+body.xp .w7-branch{display:none}
+body.xp .fx-side>button[hidden]{display:flex!important}
+body:not(.xp) .fx-side .w7-branch{position:relative;height:0;z-index:1}
+body:not(.xp) .fx-side .w7-branch .w7-twist{position:absolute;left:0;top:8px;width:23px;height:28px;margin:0;padding:0;display:flex;justify-content:center}
+body:not(.xp) .fx-side .w7-twist:before{content:"";width:0;height:0;border:5px solid transparent;border-left-color:#5b6976;margin-left:5px}
+body:not(.xp) .fx-side .w7-twist[aria-expanded=true]:before{border-left-color:transparent;border-top-color:#434950;margin:6px 0 0}
+body:not(.xp) .fx-side button.fx-group{padding-left:23px;font-weight:500}
+body:not(.xp) .fx-side button:not(.fx-group,.w7-twist){padding-left:37px}
+body:not(.xp) .fx-side button.fx-group:first-of-type::first-letter{font:inherit;color:inherit}
+body:not(.xp) .fx .fx-path button:hover{background:linear-gradient(#e8f5ff,#c6e7ff);border-color:#6cadda}
+body:not(.xp) .fx .fx-section{font-size:14px}
+body:not(.xp) .fx .fx-tiles .volume .capacity{box-shadow:inset 0 1px 2px #57575745}
+body:not(.xp) .fx .fx-tiles .volume .capacity>div{box-shadow:inset 0 0 0 1px #1675a955}
+body:not(.xp) #startmenu{
+ width:min(448px,100vw - 6px);height:min(537px,100vh - var(--bar) - 23px);
+ padding:8px;gap:7px;box-shadow:0 0 0 1px #00182a,0 0 0 2px #627e96aa,inset 0 0 0 1px #effaffad,2px -1px 17px #03162577;
+ background:linear-gradient(124deg,#e5f8ff24 5%,transparent 5.5% 30%,#cce9ff11 30.6%,transparent 42%),linear-gradient(#356489e8,#1c3d59f5 68%,#234969f5);
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:7px 7px 0 0
+}
+body:not(.xp) #startmenu .left{box-shadow:0 0 0 1px #071925,0 0 0 2px #bed9ef61;border-radius:4px;background:#fff;min-height:0}
+body:not(.xp) #startmenu .right{width:39%;padding:0 0 2px;min-height:0}
+body:not(.xp) #startmenu .portrait{margin:-24px 0 1px;width:66px;height:66px;flex:none}
+body:not(.xp) #startmenu .portrait .user{width:47px;height:47px}
+body:not(.xp) #startmenu .portrait .w7-preview{object-fit:contain;background:radial-gradient(ellipse at top,#447096,#1c3448);padding:2px}
+body:not(.xp) #startmenu .right>strong{margin:0 0 2px;padding:5px 11px;align-self:stretch;font-size:13px;color:#fff}
+body:not(.xp) #places{scrollbar-width:thin;min-height:0;padding:0 2px 2px}
+body:not(.xp) #places button{border-radius:3px;height:32px;font-size:13px;padding:4px 9px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+body:not(.xp) #places hr{border-top:1px solid #0c2235;border-bottom:1px solid #bed2e24d;margin:4px 7px}
+body:not(.xp) #places button:is(:hover,:focus-visible,:active),body:not(.xp) .w7-options button:hover{background:linear-gradient(#f6ffff4a,#f8ffff14 48%,#ddf6ff08 51%,#d4f1ff24);box-shadow:inset 0 0 0 1px #001627ad,inset 0 0 0 2px #ffffff4f}
+body:not(.xp) #results{padding:4px;overscroll-behavior:contain;scrollbar-width:thin}
+body:not(.xp) #results .item{font-size:13px;min-height:43px;padding:4px 5px}
+body:not(.xp) #results .item:is(:hover,:active,:focus-visible),body:not(.xp) #all:hover{background:linear-gradient(#f3fbff,#cceaff);box-shadow:inset 0 0 0 1px #ffffff9c;border-color:#7cbce6}
+body:not(.xp) #all{padding:9px 11px;font-size:13px;color:#121212;border-top:1px solid #d0d0d0}
+body:not(.xp) #query{height:28px;margin:10px;font:italic 12px Tahoma,Arial,sans-serif;border-radius:0;box-shadow:0 0 0 11px #e6edf5,inset 1px 1px 1px #0002}
+body:not(.xp) #query:focus{font-style:normal}
+body:not(.xp) .w7-power{display:flex;position:relative;align-self:flex-start;margin:8px 0 0 10px;gap:0;border:1px solid #0b2138;border-radius:3px;box-shadow:inset 0 0 0 1px #c5e8ff61,0 1px #8cadc3a8;background:linear-gradient(#587997,#34516c 46%,#264562 50%,#345572)}
+body:not(.xp) .w7-power #power{background:none;padding:6px 12px;height:29px;font-size:12px;border-radius:0;text-shadow:0 1px 1px #001727}
+body:not(.xp) .w7-power #power img{display:none}
+body:not(.xp) .w7-more{width:26px;border-left:1px solid #122737;box-shadow:inset 1px 0 #cdeaff44}
+body:not(.xp) .w7-more:before{content:"";display:inline-block;border:4px solid transparent;border-left-color:white;margin-left:5px}
+body:not(.xp) .w7-power :is(#power,.w7-more):hover{background:#d8f5ff38}
+body:not(.xp) .w7-options{position:absolute;right:0;bottom:100%;width:167px;background:#1c3d59;box-shadow:0 0 0 1px #09182c,1px 2px 6px #0007;padding:4px;z-index:2}
+body:not(.xp) .w7-options button{display:block;text-align:left;padding:7px 10px;width:100%}
+@container explorer (max-width:525px){
+ body:not(.xp) .fx .fx-side:not(.fx-show-side .fx-side){display:none}
+ body:not(.xp) .fx.fx-show-side .fx-side{width:min(197px,80%)}
+ body:not(.xp) .fx.fx-show-side .fx-side button img{display:inline-block}
+ body:not(.xp) .fx .fx-tiles .fx-row{padding-left:42px}
+ body:not(.xp) .fx .fx-tiles .fx-name>img{display:block;width:32px;height:32px;left:4px;top:10px}
+}
+@media(max-width:600px),(max-height:510px){
+ body:not(.xp) #startmenu{height:min(492px,100vh - var(--bar) - 4px);gap:4px;padding:5px}
+ body:not(.xp) #startmenu .right{width:43%}
+ body:not(.xp) #places button,body:not(.xp) #results .item{font-size:12px}
+ body:not(.xp) #results .item{min-height:36px}
+ body:not(.xp) #results img{width:25px;height:25px}
+ body:not(.xp) .w7-power{margin-left:4px}
+ body:not(.xp) .w7-power #power{padding:5px}
+ body:not(.xp) #startmenu .portrait{display:none}
+}
+@media(prefers-reduced-transparency:reduce){body:not(.xp) #startmenu{background:#24435d;backdrop-filter:none}}

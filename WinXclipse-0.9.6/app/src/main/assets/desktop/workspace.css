@@ -47,7 +47,9 @@ body .drag-preview{
 .moving .dragging{will-change:transform;transition:none!important}
 .fx-name.shortcut{position:relative}
 .shortcut:after{content:'↗';position:absolute;pointer-events:none;color:#0954af;background:linear-gradient(white,#d4e2ee);border:1px solid #8793aa;border-radius:2px;font: bold 12px/12px Arial;text-shadow:none;text-align:center;width:13px;height:13px;left:2px;bottom:3px}
-.icon.shortcut:after{left:calc(50% - 24px);top:38px;bottom:auto}
+/* Anchor the badge to the image. Small icons in Classic must leave the first line clear. */
+.icon.shortcut:after{--badge-icon:var(--user-icon,46px);left:calc(50% - var(--badge-icon)/2 - 1px);top:calc(var(--badge-icon) - 9px);bottom:auto}
+body.xp .icon.shortcut:after{--badge-icon:var(--user-icon,var(--ic))}
 
 #icons .icon img{width:var(--user-icon,46px);height:var(--user-icon,46px)}
 .wd-fly,body #context{background:linear-gradient(to right,#edf0f4 29px,#d3d7da 30px,#fff 31px,#f4f5f6 32px);border:1px solid #8b969f;box-shadow:inset 0 0 0 1px #fff,2px 3px 8px #132b464d;padding:3px;min-width:194px}
@@ -67,3 +69,15 @@ body.moving #windows .win.glass.dragging>.title,body.moving #bar{backdrop-filter
 .win .client img.held{flex:none;max-width:none;max-height:none;align-self:stretch}
 
 .win .client img.parked{display:block;flex:none;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;pointer-events:none;margin:0;align-self:stretch}
+
+.bar-setting{display:inline-flex;gap:9px;align-items:center;min-height:36px;padding-right:10px}
+.bar-setting input{appearance:auto;width:16px;height:16px;accent-color:#1374b8}
+.bar-setting+p{color:#4a6277;font-size:13px;margin:4px 0}
+
+.space-details{margin:8px 0;display:grid;grid-template-columns:minmax(110px,1fr) minmax(86px,1.1fr);max-width:510px}
+.space-details :is(dt,dd){margin:0;padding:6px 4px;border-bottom:1px solid #96aabd66;overflow-wrap:anywhere}
+.space-details dd{font-weight:600}
+.list .item:has(img[src^="appicon/"]){content-visibility:auto;contain-intrinsic-size:auto 58px}
+.space-provider{max-width:720px;margin:9px 0 13px}
+.space-provider>summary{font-weight:600;color:var(--hot,#155498);cursor:pointer;padding:5px 0}
+.space-provider[open]{padding-bottom:6px;border-bottom:1px solid #90a9c775}

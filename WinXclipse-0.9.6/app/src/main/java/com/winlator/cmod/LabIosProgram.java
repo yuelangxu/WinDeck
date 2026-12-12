@@ -42,6 +42,44 @@ final class LabIosProgram {
             for(Path p:new Path[]{code,info,app,base})Files.deleteIfExists(p);
         }
     }
+    /** Copy a small, exact iOS bundle tree into private storage for the selection review. */
+    static local.windeck.ios.DeckPreflight reviewApp(DeskStorage store,File cache,String path,
+            local.windeck.ios.DeckCatalog policy)throws IOException {
+        String name=path.substring(path.lastIndexOf('/')+1);
+        if(!name.matches("[a-zA-Z][a-zA-Z0-9_-]{0,47}[.]app"))throw new IOException("Name");
+        String executable=name.substring(0,name.length()-4);
+        File metadata=store.mediaFile(path+"/Info.plist"),binary=store.mediaFile(path+"/"+executable);
+        File dir=metadata.getParentFile();
+        if(dir==null||!name.equals(dir.getName())||!dir.equals(binary.getParentFile()))throw new IOException("Folder");
+        Path base=dir.toPath().resolve("Base.lproj");
+        boolean story=Files.isDirectory(base,LinkOption.NOFOLLOW_LINKS);
+        Set<String> members=new HashSet<>(Arrays.asList("Info.plist",executable));
+        if(story)members.add("Base.lproj");
+        checkTree(dir.toPath(),members);
+        if(story) checkTree(base,new HashSet<>(Collections.singletonList("Main.storyboard")));
+        Path tmp=Files.createTempDirectory(cache.getCanonicalFile().toPath(),"ios-select-");
+        Path app=tmp.resolve(name),info=app.resolve("Info.plist"),code=app.resolve(executable);
+        Path lproj=app.resolve("Base.lproj"),layout=lproj.resolve("Main.storyboard");
+        try{
+            Files.createDirectory(app);
+            snapshot(metadata,info,DeckBundle.MAX_PLIST_BYTES);
+            snapshot(binary,code,DeckBundle.MAX_EXECUTABLE_BYTES);
+            if(story){
+                Files.createDirectory(lproj);
+                snapshot(store.mediaFile(path+"/Base.lproj/Main.storyboard"),layout,DeckBundle.MAX_STORYBOARD_BYTES);
+            }
+            return local.windeck.ios.DeckPreflight.inspectApp(app,policy);
+        }finally{
+            for(Path p:new Path[]{layout,lproj,code,info,app,tmp})Files.deleteIfExists(p);
+        }
+    }
+    private static void checkTree(Path dir,Set<String> expected)throws IOException{
+        try(DirectoryStream<Path> entries=Files.newDirectoryStream(dir)){
+            for(Path p:entries)if(Files.isSymbolicLink(p)||!expected.remove(p.getFileName().toString()))
+                throw new IOException("Unexpected file");
+        }
+        if(!expected.isEmpty())throw new IOException("Missing file");
+    }
     private static void snapshot(File from,Path to,int limit)throws IOException {
         long size=from.length();
         if(size<=0||size>limit)throw new IOException("Unexpected file size");

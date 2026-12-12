@@ -1,0 +1,17 @@
+{
+  "repo": "codepath/ios_temperature",
+  "commit": "3d1d953a0652b0e4077fdb99b4944f25376f3b20",
+  "date": "2013-10-14T20:20:16Z",
+  "license": "MIT",
+  "retrieved": "2026-12-12",
+  "files": {
+    "LICENSE": "834f0c3468db6baef41f5b40b961689ef6ebc948",
+    "temperature/main.m": "ae5cdb71ded67c86ff0ca32a1388d096436e71da",
+    "temperature/TemperatureVC.m": "dfab48231fb88c21471df9dad11b127df9d36fb9",
+    "temperature/TemperatureVC.h": "894d6ef562d5cdf1835553d4533cfe0feec3d72e",
+    "temperature/AppDelegate.h": "4f82d7e69764c27dfbfc81c293ce60aa2c63e190",
+    "temperature/AppDelegate.m": "609c5a043f7464ce37b7e0f3b2f3264623642308",
+    "temperature/Base.lproj/Main.storyboard": "b702bc04c55ad59688d698b69ef2d532fa92c518",
+    "temperature/temperature-Info.plist": "98622b3d6a821799c9a2824b25adabe8a93230f8"
+  }
+}

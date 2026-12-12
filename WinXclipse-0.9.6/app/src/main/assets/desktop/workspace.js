@@ -16,12 +16,19 @@ window.workspace=(()=>{
     if(!(r?.requestId<0))return false;
     const fn=pending.get(r.requestId);pending.delete(r.requestId);if(fn)fn(r);return true;
  }
+ // Signal the first complete directory and recycle snapshot exactly once.
+ let prime=0;
+ function indexed(bit){
+    if(prime===3)return;
+    prime|=bit;
+    if(prime===3&&typeof Desk!=='undefined'&&typeof Desk.homeReady==='function')Desk.homeReady()
+ }
  function sync(){
     clearTimeout(syncTimer);
     syncTimer=setTimeout(()=>{
       if(activeDrag){sync();return}
       request('list',{path:'desktop'},r=>{
-        if(!r.ok)return;
+        if(!r.ok){indexed(1);return}
         if(activeDrag){sync();return}
         const old=[...files.keys()].join('\n');
         for(const k of files.keys())records.delete(k);
@@ -30,14 +37,16 @@ window.workspace=(()=>{
           const key=desktopKey(item.name);files.set(key,item);
           register(key,label(item),explorer.graphic(item),item.path,'file');
         }
-        if(old!==[...files.keys()].join('\n'))desktop()
+        if(old!==[...files.keys()].join('\n')){desktop();window.macShell?.catalogChanged()}
+        indexed(1)
       });
       request('trashList',{},r=>{
-        if(!r.ok)return;
-        bin=!!(r.items.length||r.remaining);
+        if(!r.ok){indexed(2);return}
+        bin=!!(r.items.length||r.remaining);window.macShell?.update();
         for(const img of document.querySelectorAll('img[src="icons/recycle.png"],img[src="icons/recycleFull.png"]')){
           const src=bin?'icons/recycleFull.png':'icons/recycle.png';if(img.getAttribute('src')!==src)img.src=src;
         }
+        indexed(2)
       })
     },85)
  }
@@ -147,7 +156,7 @@ window.workspace=(()=>{
       option.line()
     }
     option.sub('New',n=>{n('Folder',()=>newItem(true),'folder');n.line();n('Text Document',()=>newItem(false),'notepad')});
-    option.line();option('Screen resolution',()=>open('display'),'monitor');option('Personalize',()=>open('personal'),'settings')
+    option.line();window.desktopWall?.context(option);option('Screen resolution',()=>open('display'),'monitor');option('Personalize',()=>open('personal'),'settings')
  }
  function sendTo(item,option){
     option.sub('Send to',send=>{
@@ -157,9 +166,14 @@ window.workspace=(()=>{
     })
  }
  function openWith(item,option,ordinary){
-   if(!item.dir&&!item.root&&!item.locked&&!item.token&&item.version&&item.size<=8192&&/\.(txt|md|log|csv)$/i.test(item.name)){
+   if(!item.dir&&!item.root&&!item.locked&&!item.token&&item.version&&item.size<=16384&&/\.(txt|md|log|csv)$/i.test(item.name)){
      option.sub('Open with',choose=>{
        choose('Text Editor',ordinary,'notepad');
+       choose('Linux Tools',()=>request('linuxText',{path:item.path,version:item.version},res=>{
+         if(res.ok&&typeof res.text==='string')call('linuxInput',res.text);
+         else hint(res.message||'Choose another document.',4300)
+       }),'run');
+       if(item.size>8192)return;
        choose('Pocket Notes',()=>window.compatibilityLab.openDocument(item,'PocketNotes.app'),'notepad');
        choose('TabKit',()=>window.compatibilityLab.openDocument(item,'TabKit.app'),'notepad');
        choose('Word Count',()=>window.compatibilityLab.openDocument(item,'xv6-wc'),'documents');
@@ -169,7 +183,7 @@ window.workspace=(()=>{
  function menu(id,option){
    const item=files.get(id);if(!item)return;
    option('Open',()=>openFile(id),explorer.graphic(item));
-   openWith(item,option,()=>openFile(id));
+   openWith(item,option,()=>openFile(id));window.macShell?.fileOptions(option,item);
    if(explorer.labCandidate(item))option('Try in Compatibility Lab',()=>window.compatibilityLab.openBundle(item));
    if(item.dir)option('Open command window here',()=>terminalHere(item.path));
    if(!item.dir&&/\.zip$/i.test(item.name))option('Extract All…',()=>operation('extract',item),'folder');
@@ -201,7 +215,7 @@ window.workspace=(()=>{
         kind='file';platform='Android'
       }
       else if(app){kind='file';target=app.installed?'system/'+app.path.slice(3):'library/'+app.path;platform='Windows'}
-      else if(builtIn(id)){kind='app';target=id;platform=id==='linux'?'Linux':a.action==='run'?'Windows':'WinDeck'}
+      else if(builtIn(id)){kind='app';target=id;platform=['android','androidspace','googleplay'].includes(id)?'Android':['linux','linuxapps'].includes(id)?'Linux':a.action==='run'?'Windows':'WinDeck'}
       else return;
     }else{
       if(item.root||item.token||isLink(item)||(!item.dir&&/\.(lnk|url|js|mjs|cjs|jse|vbs|vbe|wsf|wsh|hta|html?|bat|cmd|ps1|sh)$/i.test(item.name)))return;
@@ -219,7 +233,7 @@ window.workspace=(()=>{
  }
  function catalogLink(){
     const w=wins.get('library');if(!w)return;
-    const choices=apps.map(a=>a.id).concat(['notepad','winefile','fifteen','mines','linux']);
+    const choices=apps.map(a=>a.id).concat(['notepad','winefile','fifteen','mines','linux','linuxapps']);
     const list=page('Add to Programs','Choose an application to index in C:\\Programs.');
     const grid=node('div','list');
     for(const id of choices) {
@@ -263,6 +277,38 @@ window.workspace=(()=>{
    if(!w)spawn('computer');else{bring('computer');explorer.mount(w.client,path)}
    if(item)explorer.afterList(item)
  }
+ // Cold native actions use stable catalog keys. Never replay a tap by position.
+ function fromHome(o){
+    if(!o||typeof o!=='object')return;
+    const {kind,id,to}=o;
+    if(kind==='dismiss'){closePop();return}
+    if(!['open','menu','drop','link'].includes(kind)||typeof id!=='string')return;
+    const valid=(key,version)=>{
+       if(typeof key!=='string'||!records.has(key))return false;
+       if(!key.startsWith('file:'))return true;
+       const f=files.get(key);
+       return !!(f&&typeof f.version==='string'&&f.version&&f.version===version)
+    };
+    if((id||kind!=='menu')&&!valid(id,o.version)||to&&!valid(to,o.targetVersion)){
+       hint('The desktop changed. Select the item again.');sync();return
+    }
+    if(kind==='menu'){
+       context({clientX:o.x,clientY:o.y,preventDefault(){},stopPropagation(){}},id);return
+    }
+    closePop();
+    if(kind==='open'){open(id);return}
+    const source=files.get(id),target=files.get(to);
+    let dest=target?.dir?target.path:Object.prototype.hasOwnProperty.call(targets,to)?targets[to]:null;
+    if(kind==='link'){
+       if(to&&!dest||dest==='recycle')return;
+       if(source?canLink(source):linkableApp(id))makeLink(source||id,dest||'desktop',false,!to&&Number.isInteger(o.slot)&&o.slot>=0?o.slot:null);
+       return
+    }
+    if(!dest||id===to)return;
+    if(source)transfer(source,dest,!!o.copy);
+    else if(dest==='recycle')hint('Only files and folders can be recycled.');
+    else if(dest!=='desktop'&&linkableApp(id))makeLink(id,dest);
+ }
  function openFile(id){
    const item=files.get(id);if(!item)return;
    if(item.dir)return show(item.path);
@@ -272,12 +318,14 @@ window.workspace=(()=>{
    show('desktop',item)
  }
  function savePosition(key,position){
+    if(window.macShell?.move(key,position))return;
     state.positions=state.positions||{};
     state.positions[key]=position;call('positions',JSON.stringify(state.positions));
  }
  function position(x,y){
    const rect=icons.getBoundingClientRect(),cw=metric('--cw'),ch=metric('--ch'),rows=Math.max(1,Math.floor(icons.clientHeight/ch));
-   return clamp(Math.floor((x-rect.left+icons.scrollLeft)/cw),0,Math.max(0,Math.floor(icons.clientWidth/cw)-1))*rows+clamp(Math.floor((y-rect.top)/ch),0,rows-1)
+   const localX=window.macShell?.active()?rect.right-x-icons.scrollLeft:x-rect.left+icons.scrollLeft;
+   return clamp(Math.floor(localX/cw),0,Math.max(0,Math.floor(icons.clientWidth/cw)-1))*rows+clamp(Math.floor((y-rect.top)/ch),0,rows-1)
  }
  function endDrag(){
     hover?.classList.remove('drop-target');hover=null;ghost?.remove();ghost=null;activeDrag=null;frame();
@@ -291,6 +339,24 @@ window.workspace=(()=>{
  }
  // A menu consumes the compatibility click, not the rest of the pointer
  // stream. Track the same pointer until release even if the menu takes focus.
+ // A WebView may retarget the compatibility click to the menu under a lifted finger.
+ // Guard that single release, never an independent pointer press or a keyboard command.
+ let heldTap=null;
+ function guardRelease(e){
+    if(!e||!['touch','pen'].includes(e.pointerType))return;
+    heldTap={id:e.pointerId,x:e.clientX,y:e.clientY,until:Infinity}
+ }
+ document.addEventListener('pointerdown',()=>{heldTap=null},true);
+ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+    if(heldTap?.id===e.pointerId){heldTap.until=performance.now()+650;heldTap.x=e.clientX;heldTap.y=e.clientY}
+ },true);
+ document.addEventListener('click',e=>{
+    if(!heldTap||!e.detail)return;
+    const tap=heldTap;heldTap=null;
+    if(performance.now()<=tap.until&&(e.pointerId===tap.id||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<16)){
+       e.preventDefault();e.stopImmediatePropagation()
+    }
+ },true);
  function drag(source,item,art,name,hold,release,resetClick){
     source.draggable=false;
     source.querySelectorAll('img').forEach(i=>i.draggable=false);
@@ -326,7 +392,7 @@ window.workspace=(()=>{
       function reveal(event){
         if(!press||press.held||activeDrag||!source.isConnected)return;
         clearTimeout(timer);
-        press.held=true;consume();
+        press.held=true;guardRelease(event);consume();
         closeMenu=hold(event);
       }
       const timer=setTimeout(()=>reveal(e),535);
@@ -414,22 +480,87 @@ window.workspace=(()=>{
        }
        if((!dest&&document.elementFromPoint(m.clientX,m.clientY)?.closest('.win'))||dest==='recycle')return;
        const n=position(m.clientX,m.clientY);const swap=order[n];
+       if(window.macShell?.move(k,n,swap,index))return;
        if(swap){state.positions=state.positions||{};state.positions[swap]=index}savePosition(k,n);desktop();
     })
  }
+ let play=null,packageKey='';
+ function paths(rows){
+    for(const row of rows){
+       const old=packages.get('apk:'+row.pkg);
+       if(old&&old.name===row.name&&row.path)old.path=row.path
+    }
+ }
+ const hostIcon=id=>packages.has(id)&&!packages.get(id).isolated;
  function updatePackages(rows){
+    const cache=JSON.stringify(rows.map(({pkg,name,isolated})=>[pkg,name,!!isolated]));
+    if(packageKey===cache){paths(rows);return}
+    packageKey=cache;
     for(const k of packages.keys())records.delete(k);
     packages.clear();
     for(const r of rows){const k='apk:'+r.pkg;packages.set(k,r);register(k,r.name,'app',r.isolated?(r.packageName||'Private session'):r.pkg,'android')}
-    if(wins.has('android'))redraw('android');
+    if(wins.has('android'))redraw('android');window.macShell?.catalogChanged();
     desktop()
  }
  function android(client){
     const list=page('Android Apps','Apps marked (WinDeck) run in isolated sessions. Other apps use the tablet display bridge. Long-press to locate the .aexe file.');
-    list.append(items([...packages.keys()]));client.append(list)
+    list.append(ribbon(['googleplay','androidspace','sharedfiles']));
+    if(!packages.size)list.append(node('p','','Reading installed applications…'));
+    else list.append(items([...packages.keys()]));
+    client.append(list)
+ }
+ let checkSpace;
+ function playStatus(status){
+   clearTimeout(checkSpace);
+   const previous=play;play=status;
+   if(!wins.has('androidspace'))return;
+   if(!previous||JSON.stringify(previous)!==JSON.stringify(status))redraw('androidspace');
+   const refresh=()=>{
+      const panel=wins.get('androidspace');if(!panel)return;
+      if(topId==='androidspace'&&!document.hidden&&!panel.moving&&!panel.el.hidden)call('playCheck');
+      else checkSpace=setTimeout(refresh,4200)
+   };
+   checkSpace=setTimeout(refresh,4200)
+ }
+ function space(client){
+   const body=page('Android Space','Choose where Android applications open and browse their files.');
+   const tools=ribbon(['android','googleplay','sharedfiles']);
+   tools.append(button('Refresh',()=>call('playCheck')));
+   body.append(tools,node('h3','','Google Play'));
+   if(!play){body.append(node('p','','Checking installed components…'));client.append(body);return}
+   const labels={ABSENT:'Missing',DISABLED:'Disabled',NOT_LAUNCHABLE:'Unavailable',UNVERIFIED:'Unverified',AVAILABLE:'Available'};
+   const instance=play.linked?'Android Space':'Not connected';
+   const target=play.target==='TABLET'?'This device':play.target==='ANDROID_SPACE'?instance:'No compatible environment';
+   body.append(node('p','',play.reason));
+   const info=node('dl','space-details');
+   for(const [title,value] of [['Open with',target],['Play Store',labels[play.store]],['Play services',labels[play.services]],['Google Services Framework',labels[play.framework]],['USB connection',play.linked?'Connected':'Not connected']]){
+      info.append(node('dt','',title),node('dd','',value||'Unknown'))
+   }
+   body.append(info);
+   if(play.linked){
+      const actions=box('div','space-actions');
+      if(play.local)actions.append(button(play.preferLinked?'Use this device':'Use '+instance,()=>call('playSource',play.preferLinked?'device':'linked'),'fx-btn'));
+      actions.append(button('Disconnect',()=>call('playSource','disconnect'),'fx-btn'));
+      body.append(actions,node('p','','If this device lacks Google services, Google Play uses Android Space. Apps and accounts stay on the connected PC.'))
+   }else{
+      body.append(node('p','','You can connect a separate Android space on a PC using USB.'))
+   }
+   const details=node('details','space-provider');
+   details.append(node('summary','','Connection details'),
+      node('p','',play.linked?'Provider: LDPlayer '+play.instance+' on the connected PC. Only the separate Play window is displayed.':
+        'To connect, open LDPlayer on the PC, run Start-AndroidSpace.ps1 and select Refresh.'),
+      node('p','',play.linked&&play.folders?'File sharing is enabled for Download / WinDeck. Confirm each copy in Shared folders.':'To enable file sharing, start the helper with -Files.'),
+      node('p','','The Play Store manages sign-in and certification. The USB link does not install Google services.'));
+   body.append(details,
+      node('h3','','Files and programs'),
+      node('p','','C:\\Programs holds Android launchers. Apps installed on this device keep their own Android data. WinDeck files are in the D: library.'),
+      button('C:\\Programs',()=>show('system/Programs'),'fx-btn'),
+      button('D:\\',()=>show('library'),'fx-btn'),
+      button('Android storage',()=>show('shared'),'fx-btn'));
+   client.append(body)
  }
  function openMedia(item){
-    if(item&&!item.dir&&/\.ipa$/i.test(item.name)){deskIos.open(item);return true}
+    if(item&&!item.dir&&/\.(ipa|qoi)$/i.test(item.name)){deskIos.open(item);return true}
     if(!item||item.dir||!/\.(jpeg|jpg|png|webp|bmp|gif|heic|heif|avif|mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(item.name))return false;
     deskMedia.open(item);return true
  }
@@ -472,7 +603,7 @@ window.workspace=(()=>{
    const p=packages.get(id)?.path;
    if(p)show(folderOf(p));else hint('C: is unavailable. Start a Windows program first and refresh Android Apps.',5000)
  }
- return {openWith,openMedia,terminalHere,androidFolder,isLink,label,actions,clearFly,makeLink,canLink,sendTo,catalogLink,follow,backend,programFolders,newFolder:()=>newItem(true),sync,reply,overlay:()=>!!(activeDrag||popup),dismiss,full:()=>bin,empty,open:openFile,show,fileMenu:menu,blankMenu,drag,icon,launcher,operation,transfer,fileKeys:()=>[...files.keys()],androidKeys:()=>[...packages.keys()],android,apps:updatePackages,linux,output,
+ return {guardRelease,fromHome,openWith,paths,hostIcon,space,playStatus,openMedia,terminalHere,androidFolder,isLink,label,actions,clearFly,makeLink,canLink,sendTo,catalogLink,follow,backend,programFolders,newFolder:()=>newItem(true),newDocument:()=>newItem(false),sync,reply,overlay:()=>!!(activeDrag||popup),dismiss,full:()=>bin,empty,open:openFile,show,fileMenu:menu,blankMenu,drag,icon,launcher,operation,transfer,fileKeys:()=>[...files.keys()],androidKeys:()=>[...packages.keys()],android,apps:updatePackages,linux,output,
   get clip(){return clipboard},set clip(c){clipboard=c}};
 })();
 

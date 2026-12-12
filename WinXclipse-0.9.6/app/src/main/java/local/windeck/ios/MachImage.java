@@ -38,6 +38,15 @@ final class MachImage {
     final int[] palette=new int[64];
     int paletteSize;
     EventLoop loop;
+    ControlViews views;
+    boolean controlProfile,resourceProfile;
+    ImageReader reader;
+    boolean storyProfile;
+    StoryApp app;
+    final java.util.Set<Long> constantStrings=new java.util.LinkedHashSet<>();
+    int platform,minimum,chains,exports,classic,chainBinds,chainRebases;
+    long selectors;
+    int selectorCount;
     int sym, dysym, textStart, textLength;
     String name(int pos,int end) {
         span(pos,1,end);
@@ -59,7 +68,9 @@ final class MachImage {
         require((pc&3)==0 && off>=textStart && off<=textStart+textLength-4,"NOT_CODE");
         return data.getInt(off);
     }
-    MachImage(byte[] bytes) {
+    MachImage(byte[] bytes) {this(bytes,2);}
+    MachImage(byte[] bytes,int expectedPlatform) {
+        require(expectedPlatform==1 || expectedPlatform==2,"PLATFORM");
         require(bytes!=null && bytes.length>=32 && bytes.length<=LIMIT,"SIZE");
         data=ByteBuffer.wrap(bytes.clone()).order(ByteOrder.LITTLE_ENDIAN);
         require(data.getInt(0)==0xfeedfacf,"MACH64");
@@ -97,6 +108,13 @@ final class MachImage {
                     }
                     for(int j=0;j<count;j++) {
                         int sec=p+72+80*j;
+                        if ("__objc_selrefs".equals(nameOrEmpty(sec))) {
+                            long len=data.getLong(sec+40);
+                            selectors=data.getLong(sec+32);
+                            require(prot==3 && selectorCount==0 && len>=8 && len<=2048 && len%8==0,"SELECTOR_LIST");
+                            selectorCount=(int)len/8;
+                            require(offset(selectors,(int)len,1)==data.getInt(sec+48),"SELECTOR_ADDRESS");
+                        }
                         if ("__objc_catlist".equals(nameOrEmpty(sec))) {
                             long len=data.getLong(sec+40);
                             categoryList=data.getLong(sec+32);
@@ -129,16 +147,31 @@ final class MachImage {
                     require(start>=0 && start<bytes.length,"ENTRY"); break;
                 case 0x2c:
                     require(length==24 && data.getInt(p+16)==0,"ENCRYPTED"); break;
-                case 0x25: require(length==16,"IOS"); ios=true; break;
-                case 0x32: require(length>=24 && data.getInt(p+8)==2,"IOS"); ios=true; break;
+                case 0x25: require(!ios && length==16 && expectedPlatform==2,"IOS");
+                    platform=2; minimum=data.getInt(p+8); ios=true; break;
+                case 0x32:
+                    require(!ios && length>=24 && data.getInt(p+8)==expectedPlatform,"IOS");
+                    require(data.getInt(p+20)==(length-24)/8,"BUILD_TOOLS");
+                    platform=expectedPlatform;minimum=data.getInt(p+12);ios=true;break;
                 case 2: require(length==24 && sym==0,"SYMTAB"); sym=p; break;
                 case 0xb: require(length==80 && dysym==0,"DYSYMTAB"); dysym=p; break;
-                case 0x80000022: case 0xe: case 0x1b: case 0x26: case 0x29: case 0x1d: case 0xc: break;
+                case 0x80000034:case 0x80000033:{
+                    require(length==16,"FIXUP_COMMAND");
+                    int off=data.getInt(p+8),len=data.getInt(p+12);
+                    span(off,len,bytes.length);
+                    require(off>=end && len>0 && len<=16384,"FIXUP_SPAN");
+                    if(type==0x80000034){require(chains==0,"FIXUP_DUP");chains=p;}
+                    else {require(exports==0,"EXPORT_DUP");exports=p;}
+                    break;
+                }
+                case 0x80000022:require(classic==0,"DYLD_DUP");classic=p;break;
+                case 0xe: case 0x1b: case 0x26: case 0x29: case 0x1d: case 0xc: break;
                 default: throw fault("UNSUPPORTED_LC_"+Integer.toHexString(type));
             }
             p+=length;
         }
         require(p==end && ios && base>0 && start>=0,"IOS_ENTRY");
+        require((chains==0)==(exports==0) && (chains==0 || (classic==0 && platform==2 && minimum==(16<<16))),"FIXUP_PROFILE");
         entry=base+start;
         fetch(entry);
     }

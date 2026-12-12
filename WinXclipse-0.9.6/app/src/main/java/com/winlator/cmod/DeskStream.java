@@ -54,6 +54,21 @@ public final class DeskStream implements AutoCloseable {
     private static final ConcurrentHashMap<String,LocalRequest> requests=new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String,LocalRequest> live=new ConcurrentHashMap<>();
     private volatile LocalRequest local;
+    static final DeskSpaceLease spaces=new DeskSpaceLease(SystemClock::elapsedRealtime);
+    private final DeskSpaceLease.Ticket independent;
+    private volatile int linkedDisplay=-1;
+    private final Runnable leaseCheck=new Runnable(){
+        @Override public void run(){
+            if(closed.get()||independent==null)return;
+            if(!spaces.live(independent))finish("The independent Android session ended.",null);
+            else main.postDelayed(this,1200);
+        }
+    };
+    private boolean validDisplay(){
+        return independent==null?screen!=null&&screen.isValid():linkedDisplay>0&&spaces.live(independent);
+    }
+    private int displayNumber(){return independent==null?screen.getDisplayId():linkedDisplay;}
+
 
     // Sent only from the shell's explicit Close action, never on minimize,
     // Activity teardown, decoder errors or a generic stream disconnect.
@@ -69,6 +84,26 @@ public final class DeskStream implements AutoCloseable {
         @Override public Bundle call(String method,String arg,Bundle extras){
             if(Binder.getCallingUid()!=SHELL_UID)throw new SecurityException("ADB shell only");
             Bundle response=new Bundle();
+            if(method!=null&&method.startsWith("space")){
+                boolean accepted=false;
+                switch(method){
+                    case "spaceOffer":accepted=spaces.offer(arg,extras==null?-1:extras.getInt("slot",-1),extras!=null&&extras.getInt("folders",0)==1);break;
+                    case "spacePoll":
+                        accepted=spaces.ping(arg);
+                        if(accepted){
+                            response.putString("request",spaces.pending(arg));
+                            response.putString("folders",spaces.folders(arg));
+                        }
+                        break;
+                    case "spaceDisplay":
+                        if(extras!=null)accepted=spaces.report(arg,extras.getString("ticket"),extras.getInt("display",0));
+                        break;
+                    case "spaceEnd":accepted=spaces.revoke(arg);break;
+                }
+                response.putBoolean("ok",accepted);
+                response.putInt("uid",android.os.Process.myUid());
+                return response;
+            }
             LocalRequest r=arg==null?null:requests.get(arg);
             boolean ok=r!=null && r.answer(method,extras);
             response.putBoolean("ok",ok);
@@ -202,6 +237,11 @@ public final class DeskStream implements AutoCloseable {
 
     DeskStream(Context context, String socketName, Surface surface, int width, int height,
                String pkg, Consumer<String> stopped, java.util.function.IntConsumer onRotation) {
+        this(context,socketName,surface,width,height,pkg,stopped,onRotation,null);
+    }
+    DeskStream(Context context,String socketName,Surface surface,int width,int height,
+               String pkg,Consumer<String> stopped,java.util.function.IntConsumer onRotation,DeskSpaceLease.Ticket ticket) {
+        this.independent=ticket;
         this.onRotation=onRotation;
         this.displays = context.getSystemService(DisplayManager.class);
         this.socketName = socketName;
@@ -217,6 +257,7 @@ public final class DeskStream implements AutoCloseable {
     void start() {
         if (!started.compareAndSet(false, true) || closed.get()) return;
         main.postDelayed(startupTimeout, 20000);
+        if(independent!=null)main.postDelayed(leaseCheck,1200);
         new Thread(this::run, "WinDeck-Video").start();
     }
 
@@ -231,10 +272,25 @@ public final class DeskStream implements AutoCloseable {
             if (closed.get()) return;
             String scid = socketName.substring(socketName.length() - 8);
             LocalSocketAddress address = new LocalSocketAddress("windeck_" + scid, LocalSocketAddress.Namespace.ABSTRACT);
-            LocalRequest request=requestLocal();
+            if(independent!=null&&(!DeskPlay.STORE.equals(pkg)||!spaces.live(independent)))
+                throw new IOException("The independent Android connection is not available.");
+            LocalRequest request=independent==null?requestLocal():null;
             final InputStream frames;
             final OutputStream output;
-            if(request!=null){
+            if(independent!=null){
+                // The foreground guest can only be the preflighted system Play Store.
+                // Both sockets are one-use and must belong to the same local adbd.
+                LocalSocketAddress linked=new LocalSocketAddress("windeck_space_"+independent.id,LocalSocketAddress.Namespace.ABSTRACT);
+                video=connect(linked,null);
+                control=connect(linked,video.getPeerCredentials());
+                frames=video.getInputStream();
+                output=control.getOutputStream();
+                // The helper verifies a newly created secondary display in the selected guest.
+                // Never match this id against the tablet's own DisplayManager.
+                linkedDisplay=spaces.waitForDisplay(independent,6000);
+                if(!validDisplay())throw new IOException("No independent display.");
+                Log.i(TAG,"LDPlayer guest display verified id="+linkedDisplay);
+            }else if(request!=null){
                 screen=awaitScreen(existing,request.displayId);
                 frames=new ParcelFileDescriptor.AutoCloseInputStream(request.video);
                 output=new ParcelFileDescriptor.AutoCloseOutputStream(request.control);
@@ -251,7 +307,7 @@ public final class DeskStream implements AutoCloseable {
                 frames=video.getInputStream();
                 output=control.getOutputStream();
             }
-            main.post(()->{
+            if(independent==null)main.post(()->{
                 if(closed.get())return;
                 displays.registerDisplayListener(rotationListener,main);
                 rotationListener.onDisplayChanged(screen.getDisplayId());
@@ -260,12 +316,13 @@ public final class DeskStream implements AutoCloseable {
             // START_APP uses the virtual display without force-stop or fuzzy name lookup.
             byte[] name = pkg.getBytes(StandardCharsets.US_ASCII);
             output.write(ByteBuffer.allocate(name.length + 2).put((byte) 16).put((byte) name.length).put(name).array());
-            Log.i(TAG, "START_APP sent, display=" + screen.getDisplayId());
+            Log.i(TAG, "START_APP sent, display=" + displayNumber());
             writer = new Thread(() -> writeControls(output), "WinDeck-Control");
             writer.start();
             decode(new DataInputStream(new BufferedInputStream(frames, 65536)));
         } catch (Exception e) {
-            finish("Already open on another display.".equals(e.getMessage())?
+            finish(independent!=null?"The independent Android window ended. Check LDPlayer and the USB link.": 
+                    "Already open on another display.".equals(e.getMessage())?
                     "This app already has a task on another display. Close it there before opening it here.":
                     e.getMessage()!=null&&e.getMessage().contains("tunnel")?
                     "Start Local Android once after restarting the tablet, or connect the PC helper and try again.":
@@ -292,7 +349,7 @@ public final class DeskStream implements AutoCloseable {
                 if (closed.get()) break;
                 socket.connect(address);
                 Credentials c = socket.getPeerCredentials();
-                if (c == null || (c.getUid() != SHELL_UID && c.getUid() != 0) || c.getPid() <= 0
+                if (c == null || (c.getUid() != SHELL_UID && (independent!=null || c.getUid() != 0)) || c.getPid() <= 0
                         || (first != null && (c.getUid() != first.getUid() || c.getPid() != first.getPid())))
                     throw new SecurityException("Unexpected ADB tunnel peer");
                 if (first == null) {
@@ -395,7 +452,7 @@ public final class DeskStream implements AutoCloseable {
                     int w = (int) meta, h = size;
                     if ((flags & ~1) != 0x80000000 || w < 16 || h < 16 || w > 1920 || h > 1920
                             || w * h > 1920 * 1200) throw new IOException("Invalid AVC session dimensions");
-                    if (!screen.isValid()) throw new IOException("Virtual display removed");
+                    if (!validDisplay()) throw new IOException("Virtual display removed");
                     long now = SystemClock.elapsedRealtime();
                     boolean resized = (flags & 1) != 0;
                     Log.i(TAG, "AVC session " + w + "x" + h + " resize=" + resized
@@ -476,10 +533,10 @@ public final class DeskStream implements AutoCloseable {
                 if (!frame || current != this || closed.get()) return;
                 long now = SystemClock.elapsedRealtime();
                 if (measuredAt == 0) {
-                    if (!screen.isValid()) throw new IllegalStateException("Virtual display removed");
+                    if (!validDisplay()) throw new IllegalStateException("Virtual display removed");
                     measuredAt = now;
                     Log.i(TAG, "First decoded frame " + w + "x" + h + " in " + (now - began)
-                            + "ms, display=" + screen.getDisplayId());
+                            + "ms, display=" + displayNumber());
                     main.post(() -> {
                         if (current != this || closed.get()) return;
                         visible = this;
@@ -518,7 +575,7 @@ public final class DeskStream implements AutoCloseable {
             while (!closed.get()) {
                 byte[] message = controls.take();
                 if (closed.get()) break;
-                if (!screen.isValid()) throw new IOException("Virtual display removed");
+                if (!validDisplay()) throw new IOException("Virtual display removed");
                 output.write(message);
             }
         } catch (InterruptedException e) {
@@ -605,6 +662,8 @@ public final class DeskStream implements AutoCloseable {
         if (!closed.compareAndSet(false, true)) return;
         ready = false;
         main.removeCallbacks(startupTimeout);
+        main.removeCallbacks(leaseCheck);
+        if(independent!=null)spaces.end(independent);
         main.removeCallbacks(applySize);
         main.post(()->{if(displays!=null)displays.unregisterDisplayListener(rotationListener);});
         Thread thread = writer;

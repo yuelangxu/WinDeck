@@ -1,0 +1,189 @@
+@import url("xp/classic-icons.css");
+body .classic-tool,body .classic-tree-title{display:none}
+body.classic.xp{
+ --bar:36px;--cap:31px;--ic:32px;--cw:88px;--ch:82px;--p:12px;
+ --desk:#008080;--face:#c0c0c0;--shade:#808080;--dark:#000;--sel:#000080;
+ --title-on:#000080;--title-off:#808080;--banner-color:#808080;--edge:#808080;
+ --raised:inset 1px 1px #fff,inset -1px -1px var(--dark),inset 2px 2px var(--face),inset -2px -2px var(--shade);
+ --inset:inset 1px 1px var(--shade),inset -1px -1px #fff,inset 2px 2px #000,inset -2px -2px var(--face);
+ --line-up:inset 1px 1px white,inset -1px -1px var(--shade);
+ --line-down:inset 1px 1px var(--shade),inset -1px -1px white;
+ font:13px/1.22 "MS Sans Serif",Arial,sans-serif
+}
+body.classic[data-wd-theme="win98"]{
+ --desk:#008080;--title-on:linear-gradient(to right,#000080,#1084d0);
+ --title-off:linear-gradient(to right,#808080,#b5b5b5);--banner-color:#000080
+}
+body.classic[data-wd-theme="win2000"]{
+ --desk:#3a6ea5;--face:#d4d0c8;--shade:#808080;--dark:#404040;--sel:#0a246a;
+ --title-on:linear-gradient(to right,#0a246a,#a6caf0);
+ --title-off:linear-gradient(to right,#808080,#c0c0c0);--banner-color:#000;
+ font-family:Tahoma,Arial,sans-serif
+}
+body.xp.classic.hill{background:var(--desk)}
+body.xp.classic #icons .icon{padding:4px 0;gap:3px;text-shadow:none}
+body.xp.classic #icons .icon span{padding:1px 3px;background:var(--desk)}
+body.xp.classic #icons .icon:is(.active,:active) span{background:var(--sel)}
+body.classic :is(.icon,.classic-item,.title,.fx,.xp-tools,.cp,#tasks) img{image-rendering:pixelated}
+body.classic.xp #bar{background:var(--face);color:#000;box-shadow:inset 0 1px var(--face),inset 0 2px white;padding:4px 3px 2px;gap:3px}
+body.classic.xp #start{color:black;background:var(--face);box-shadow:var(--raised);border-radius:0;width:77px;gap:5px;padding:2px 7px 3px;margin:0}
+body.classic.xp #start:before{background:var(--flag) center/100% no-repeat;image-rendering:pixelated;width:19px;height:20px;position:static}
+body.classic.xp #start i{display:inline;font:bold 14px Arial,sans-serif;text-shadow:none;text-transform:capitalize}
+body.classic.xp #start:is(:active,.on){box-shadow:var(--inset);padding:4px 5px 1px 9px;outline:1px dotted #000;outline-offset:-5px}
+body.classic.xp #tray{background:none;box-shadow:var(--line-down);padding:1px 4px;margin:0}
+body.classic.xp #tray #more{display:none}
+body.classic.xp #tray #time{line-height:28px;font-size:12px;min-width:68px!important;padding:0 4px}
+body.classic.xp #tray img{width:16px;height:16px;image-rendering:pixelated}
+body.classic.xp #tray #net img{content:var(--net)}
+body.classic.xp #tray #net img[src*="-off"]{content:var(--net-off)}
+body.classic.xp #tray #volume img{content:var(--sound)}
+body.classic.xp #tray #volume img[src*="muted"]{content:var(--mute)}
+body.classic.xp #tray #peek{background:var(--show) center/16px no-repeat;image-rendering:pixelated}
+body.classic.xp #tasks{padding:0 3px;border-left:1px solid var(--shade);box-shadow:inset 1px 0 white;gap:2px}
+body.classic.xp #tasks button{background:transparent;border:0;box-shadow:none}
+body.classic.xp #tasks button:not(.live):hover{background:none;box-shadow:var(--line-up)}
+body.classic.xp #tasks button.live{border:0;background:var(--face);box-shadow:var(--raised)}
+body.classic.xp #tasks button:is(.live.top,:active){background:repeating-conic-gradient(white 0 25%,var(--face) 0 50%) 0 0/2px 2px;box-shadow:var(--inset);font-weight:bold}
+body.classic.xp #tasks button img{width:16px;height:16px}
+body.classic.xp #tasks button span{text-shadow:none}
+/* Cascading start menu. The children stay in #startmenu so pointer events keep the host popup alive. */
+body.classic.xp #startmenu{display:block;background:var(--face);border:none;padding:3px;border-radius:0;width:min(231px,100vw - 4px);height:auto;max-height:calc(100vh - var(--bar) - 4px);overflow:visible;box-shadow:var(--raised);left:2px}
+body.classic.xp #startmenu>:not(.classic-menu,.classic-fly){display:none}
+body.classic.xp #startmenu .classic-menu{display:flex;max-height:calc(100vh - var(--bar) - 10px)}
+body.classic .classic-stripe{flex:none;width:24px;background:var(--banner-color) var(--banner) left bottom/100% auto no-repeat;image-rendering:pixelated}
+body.classic .classic-list,body.classic .classic-fly,body.classic .classic-matches{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;flex:1}
+body.classic .classic-fly{position:absolute;z-index:2;width:min(235px,100vw - 8px);box-shadow:var(--raised),2px 2px 1px #0004;background:var(--face);padding:3px;max-height:calc(100vh - var(--bar) - 6px)}
+body.classic.xp #startmenu .classic-item{width:100%;min-height:41px;padding:3px 18px 3px 7px;display:flex;gap:11px;align-items:center;text-align:left;position:relative;border:0;border-radius:0;color:black;font:inherit;touch-action:pan-y}
+body.classic .classic-item img{width:32px;height:32px;flex:none;object-fit:contain}
+body.classic .classic-item span{overflow-wrap:anywhere}
+body.classic.xp #startmenu .classic-item:is(:hover,:active,:focus-visible,[aria-expanded=true]){color:white;background:var(--sel)}
+body.classic .classic-more:after{content:"";border:5px solid transparent;border-left-color:currentColor;position:absolute;right:2px}
+body.classic .classic-back:before{content:"";border:5px solid transparent;border-right-color:currentColor}
+body.classic .classic-fly .classic-item img{width:18px;height:18px}
+body.classic.xp #startmenu .classic-fly .classic-item{min-height:31px;gap:7px}
+body.classic .classic-menu hr,body.classic .classic-fly hr{border:0;border-top:1px solid var(--shade);border-bottom:1px solid #fff;margin:3px 2px}
+body.classic .classic-fly.classic-search{padding:10px}
+body.classic .classic-input{display:flex;gap:6px;margin:7px 0}
+body.classic .classic-input input{min-width:0;flex:1;user-select:text;-webkit-user-select:text;background:white;border:none;box-shadow:var(--inset);padding:7px}
+body.classic .classic-input button{box-shadow:var(--raised);padding:2px 9px}
+body.classic .classic-matches{max-height:42vh;background:white;box-shadow:var(--inset);padding:3px}
+/* Caption geometry keeps the same --cap used by host move and resize. */
+body.classic.xp .win.glass:not(.full){background:var(--face);box-shadow:var(--raised);border-radius:0;padding:0 4px 4px}
+body.classic.xp .win:not(.full)>.title{border-image:none;background:var(--title-off);color:#e6e6e6;margin:4px 0 0;height:calc(var(--cap) - 4px);padding:0 3px;gap:4px;font:bold 13px Arial,sans-serif;text-shadow:none}
+body.classic.xp .win.front:not(.full)>.title{background:var(--title-on);color:white}
+body.classic.xp .win .title img{width:16px;height:16px}
+body.classic.xp .win .title .controls{align-items:center;margin:0}
+body.classic.xp .win .title .controls>button{min-width:24px;height:21px;background:var(--face);border:none;box-shadow:var(--raised);border-radius:0}
+body.classic.xp .win .title .controls>button.x{margin-left:3px}
+body.classic.xp .win .title .controls>button:active{box-shadow:var(--inset)}
+body.classic.xp .win .title .controls>button:before{background:none;box-sizing:border-box;width:11px;height:10px;border:2px solid #000;border-top:3px solid #000}
+body.classic.xp .win .title .controls>button:first-child:before{width:9px;height:3px;border:0;background:black;top:8px}
+body.classic.xp .win .title .controls>button:after{display:none}
+body.classic.xp .win.maximized .title .controls>button:nth-child(2):before{width:9px;height:8px;top:3px;left:-3px;box-shadow:3px -3px 0 -2px var(--face),3px -3px black}
+body.classic.xp .win .title .controls>button.x:before{border:none;width:12px;height:11px;background:linear-gradient(45deg,transparent 40%,black 41% 58%,transparent 59%),linear-gradient(-45deg,transparent 40%,black 41% 58%,transparent 59%)}
+body.classic.xp .win .title .controls>button:active:before{transform:translate(1px,1px)}
+body.classic.xp .win:not(.full)>.client{box-shadow:none}
+body.classic.xp :is(.fx,.cp){font-family:inherit}
+body.classic.xp :is(#context,.wd-fly,.fx-menu,.fx-dialog){background:var(--face);box-shadow:var(--raised);border:0;border-radius:0}
+body.classic.xp .fx-dialog .fx-caption{background:var(--title-on);margin:-8px -8px 0;font-size:13px}
+body.classic.xp .fx-dialog .fx-field{box-shadow:var(--inset);border:0}
+body.classic.xp .win .client :is(.plain,.fx-btn),body.classic.xp .fx .fx-btn{color:#000;background:var(--face);box-shadow:var(--raised);border:none;border-radius:0}
+body.classic.xp .win .client :is(.plain,.fx-btn):active{box-shadow:var(--inset)}
+body.classic.xp .page :is(h2,h3){color:black}
+body.classic.xp .cp .cp-side,body.classic.xp .cp .cp-side button{background:var(--face);color:#000}
+body.classic.xp .cp .cp-side button:hover{box-shadow:var(--line-up)}
+body.classic.xp .cp .cp-orb{background:var(--face);font-size:19px;border-radius:0;box-shadow:var(--raised);color:black;text-shadow:none}
+/* Explorer folders, flat rebar and classic icon view */
+body.classic.xp .fx :is(.xp-tools,.xp-menuline,.fx-nav,.fx-footer){background:var(--face);box-shadow:var(--line-up);border:0}
+body.classic.xp .fx .xp-tools{height:37px;padding:1px 5px}
+body.classic.xp .fx .xp-tools .xp-tool{display:flex;gap:4px;box-shadow:none;margin:0;padding:1px 5px;border-radius:0;border:none}
+body.classic.xp .fx .xp-tools .xp-tool img{width:18px;height:18px;filter:grayscale(1)}
+body.classic.xp .fx .xp-tools button:is(:enabled:hover,[aria-pressed=true]){background:var(--face);box-shadow:var(--line-up)}
+body.classic.xp .fx .xp-tools .xp-tool:enabled:hover img{filter:none}
+body.classic.xp .fx .xp-tools .xp-tool:is(:active,[aria-pressed=true]){box-shadow:var(--line-down)}
+body.classic.xp .fx .xp-menuline>img{background:transparent;padding:0 2px;width:42px}
+body.classic.xp .fx .xp-find img{content:url(xp/98/search.png)}
+body.classic.xp .fx .xp-go img{content:url(xp/2000/forward.png);object-fit:contain;width:16px;height:16px}
+body.classic.xp .fx .fx-location,body.classic.xp .fx .fx-find{border:none;box-shadow:var(--inset);padding:2px}
+body.classic.xp .fx .fx-location .fx-edit-path{background:var(--face);border:0;color:#000;box-shadow:var(--raised);border-radius:0}
+body.classic.xp .fx .fx-split{border:2px solid;border-color:#777 white white #777}
+body.classic.xp .fx .xp-side{display:none}
+body.classic.xp .fx .fx-side{display:none}
+body.classic.xp .fx.classic-tree .fx-side{display:block;width:178px;background:white;border-right:3px solid var(--face);padding:0}
+body.classic.xp .fx .classic-tree-title{display:block;padding:5px 7px;font-weight:bold;background:var(--face)}
+body.classic.xp .fx-side button{height:25px;padding-left:28px;position:relative;color:black}
+body.classic.xp .fx-side button.fx-group{padding-left:9px}
+body.classic.xp .fx-side button:not(.fx-group):before{content:"";position:absolute;left:13px;top:0;width:12px;height:50%;border-left:1px dotted gray;border-bottom:1px dotted gray}
+body.classic.xp .fx-side .fx-current{background:none;border-color:transparent;box-shadow:none}
+body.classic.xp .fx-side .fx-current span{color:white;background:var(--sel)}
+body.classic.xp .fx .fx-head{border:none;box-shadow:var(--raised)}
+body.classic.xp .fx .fx-head button{box-shadow:var(--line-up);border:none}
+body.classic.xp .fx .fx-head button:hover{background:var(--face)}
+body.classic.xp .fx .fx-row:not(.fx-tiles .fx-row){height:27px}
+body.classic.xp .fx .fx-row .fx-name>img{width:16px;height:16px}
+body.classic.xp .fx :is(.fx-section,.fx-tiles .fx-type,.fx-tiles .fx-date,.fx-tiles .fx-size){display:none}
+body.classic.xp .fx .fx-tiles{grid-template-columns:repeat(auto-fill,minmax(94px,1fr));padding:7px;gap:4px}
+body.classic.xp .fx .fx-tiles .fx-row{display:flex;height:88px;align-items:flex-start;justify-content:center;padding:3px;text-align:center}
+body.classic.xp .fx .fx-tiles .fx-name{flex-direction:column;align-self:flex-start;gap:3px;line-height:1.2;font-size:12px;padding:0}
+body.classic.xp .fx .fx-tiles .fx-name span{white-space:normal;overflow-wrap:anywhere}
+body.classic.xp .fx .fx-tiles .fx-name img{display:block;position:static;width:32px;height:32px}
+body.classic.xp .fx .fx-tiles .shortcut:after{top:19px;bottom:auto;left:calc(50% - 16px)}
+body.classic.xp .fx :is(.fx-date,.fx-size,.fx-type){color:black}
+body.classic.xp[data-wd-theme="win95"] .fx .xp-tool{box-shadow:var(--raised);padding:4px}
+body.classic.xp[data-wd-theme="win95"] .fx .xp-tools{gap:2px}
+body.classic.xp[data-wd-theme="win95"] .fx .xp-tool img{filter:none}
+body.classic.xp[data-wd-theme="win95"] .xp-menuline>img,body.classic.xp[data-wd-theme="win95"] .xp-tool span{display:none}
+body.classic.xp[data-wd-theme="win98"] .fx .xp-tools{height:53px}
+body.classic.xp[data-wd-theme="win98"] .fx .xp-tool{flex-direction:column;justify-content:center;gap:2px;font-size:12px}
+body.classic.xp[data-wd-theme="win98"] .fx .xp-tool img{width:21px;height:21px}
+body.classic.xp[data-wd-theme="win98"] .fx .xp-tool span:empty{display:block}
+body.classic.xp[data-wd-theme="win98"] .xp-forward span:after{content:"Forward"}
+body.classic.xp[data-wd-theme="win98"] .xp-up span:after{content:"Up"}
+body.classic.xp[data-wd-theme="win98"] .xp-views span:after{content:"Views"}
+@container explorer (max-width:700px){
+ body.classic.xp .fx .xp-tools .xp-tool span{display:none}
+ body.classic.xp[data-wd-theme="win98"] .fx .xp-tools{height:36px}
+ body.classic.xp .fx.classic-tree .fx-side{width:144px}
+}
+@container explorer (max-width:525px){
+ body.classic.xp .fx.classic-tree .fx-side{display:none}
+ body.classic.xp .fx.fx-show-side .fx-side{display:block;position:absolute;inset:0 auto 0 0;width:min(210px,80%);background:white;z-index:3;padding:0}
+ body.classic.xp .fx .xp-tools .classic-tool{display:none}
+ body.classic.xp .fx .fx-side button{height:33px}
+ body.classic.xp .fx .fx-side button img{display:block}
+ body.classic.xp .fx .xp-tools .xp-tool{padding:0 6px}
+}
+@media(max-width:600px),(max-height:510px){
+ body.classic.xp{--bar:35px;--cw:76px;--ch:75px}
+ body.classic.xp #start{width:69px}
+ body.classic.xp #tray #time{min-width:58px!important;padding:0 2px}
+ body.classic.xp #startmenu .classic-item{min-height:36px}
+ body.classic.xp .classic-item img{width:27px;height:27px}
+}
+@media(max-height:415px){
+ body.classic.xp #startmenu .classic-item{min-height:30px;padding:2px 18px 2px 5px}
+ body.classic.xp .classic-item img{width:22px;height:22px}
+}
+body.xp:not(.classic) .fx .xp-tools .classic-tool{display:none}
+body.xp.classic .fx .xp-tools .xp-find img{width:17px;height:17px}
+body.xp.classic .fx .fx-tiles .fx-row.volume{height:88px}
+body.xp.classic .fx .fx-tiles .fx-row .fx-type{display:none}
+body.xp.classic .fx :is(.fx-row,.fx-head){color:black}
+body.xp.classic .fx .xp-tools .xp-tool:active{transform:translate(1px,1px)}
+body.xp.classic .fx .fx-side .fx-current{color:black}
+body.xp.classic .fx .classic-tree-title{font-size:12px}
+body.xp.classic #startmenu .classic-more[aria-expanded=true]:after{border-left-color:white}
+body.xp.classic #startmenu .classic-list:focus-within .classic-item:focus-visible{outline:1px dotted white}
+@media (max-width:475px){body.classic.xp #tray #volume{display:flex;min-width:23px}}
+@media (max-height:342px){body.xp.classic #startmenu .classic-item{min-height:28px;font-size:12px}}
+body.xp.classic img[src="icons/wifi.png"]{content:var(--net)}
+body.xp.classic img[src="icons/import.png"]{content:var(--show)}
+body.xp.classic .cp .cp-main strong{color:#000;font-weight:normal}
+body.xp.classic .cp .cp-main:hover strong{color:var(--sel);text-decoration:underline}
+body.xp.classic .cp :is(.cp-search,.cp-path){box-shadow:var(--inset);border:0;background:white;border-radius:0}
+body.xp.classic .cp .cp-body h2{font-weight:700;color:var(--sel);font-size:15px}
+body.xp.classic .fx .xp-menuline button:active{background:var(--sel)}
+body.xp.classic .fx .fx-row:is(.fx-selected,:active){box-shadow:none}
+body.xp.classic .fx .fx-row.fx-selected:not(.fx-tiles .fx-row){background:var(--sel);color:white}
+body.xp.classic .fx .fx-row.fx-selected:not(.fx-tiles .fx-row) span{color:white}
+body.xp.classic .fx .fx-row.fx-selected:not(.fx-tiles .fx-row) .fx-name span{outline:none}

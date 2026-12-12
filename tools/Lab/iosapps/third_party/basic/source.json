@@ -1,0 +1,21 @@
+{
+  "repo": "sakirsensoy/iosBasicCalculator",
+  "commit": "e3217e5ec6f1869ce964de6a55d1e3040d0d252b",
+  "tree": "3555612ecbc7fdfb94201a97849aaeea801ccee9",
+  "date": "2020-07-12T21:11:55Z",
+  "retrieved": "2026-12-12",
+  "license": "MIT",
+  "files": {
+    "LICENSE": "5faa31de82b67b9e78b6fb124c8732aca20aea30",
+    "README.md": "40e29f96c5ba294426edbec1541b14ca4e088386",
+    "main.m": "a8a5507dcd1e708c92563a9550b3b14de86b0c1e",
+    "SASAppDelegate.h": "2bd79507833588ad03a59d2edfad2543962e3fb1",
+    "SASAppDelegate.m": "dcba6ed65faa439abaf537da9c77d0df249eff58",
+    "SASViewController.h": "a5e9c245b64182b7a7f04635e3906b4c92363c7f",
+    "SASViewController.m": "af48bdd6f968ee1e44851b2c30af114bb6ca315e",
+    "classes/SASCalculator.h": "a5aed37708ff93f91be0f1da7b6759ce834eb30a",
+    "classes/SASCalculator.m": "69f87fb758639352ed43387a25be2b05f7ff95e6",
+    "Base.lproj/Main.storyboard": "e77e28e99525899fb1ef28c33933b30d925c4195",
+    "Hesap Makinesi-Info.plist": "860aeb17a47031e521d9ec928b1c560a67866022"
+  }
+}

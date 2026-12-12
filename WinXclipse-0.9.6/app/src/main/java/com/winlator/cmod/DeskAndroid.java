@@ -39,7 +39,7 @@ final class DeskAndroid {
     // System images often bundle these user-facing tools. Other system
     // components stay out of the launcher, even when they have setup screens.
     private static final Set<String> TOOLS = new HashSet<>(Arrays.asList(
-            "com.android.calculator2", "com.google.android.calculator", "com.miui.calculator",
+            DeskPlay.STORE, "com.android.calculator2", "com.google.android.calculator", "com.miui.calculator",
             "com.sec.android.app.popupcalculator", "com.android.deskclock",
             "com.google.android.deskclock", "com.sec.android.app.clockpackage",
             "com.android.calendar", "com.google.android.calendar", "com.samsung.android.calendar",

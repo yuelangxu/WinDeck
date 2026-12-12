@@ -79,6 +79,7 @@ window.control = (() => {
       return box('div','cp-fact',node('span','',label),dynamic(fn));
     }
     function art(key){
+      const macIcon=window.macShell?.settingArt(key);if(macIcon)return macIcon;
       if(key==='bluetooth'){
         const i=node('i','cp-bluetooth');i.setAttribute('aria-hidden','true');return i;
       }
@@ -99,8 +100,8 @@ window.control = (() => {
           ['volume','Adjust the volume'],'audio speaker mute hardware'],
         ['display','Display',s=>'Brightness   ·   '+brightness(s),
           ['display','Change brightness settings'],'screen auto permission light monitor'],
-        ['personal','Appearance',()=>state.skin==='meadow'?'XP · Meadow':'Windows 7 · Aero',
-          ['personal','Change desktop background'],'personalize theme wallpaper'],
+        ['personal','Desktop & Appearance',()=>window.winClassic?.options.find(([k])=>k===winClassic.current())?.[1]||(state.skin==='meadow'?'Windows XP · Luna':'Windows 7 · Aero'),
+          ['wallpaper','Wallpaper'],'personalize theme desktop wallpaper background live video colors'],
         ['settings','WinDeck settings',()=>[state.box?'Box64':'FEX',state.profile].filter(Boolean).join(' · '),
           ['tests','Graphics and performance'],'profile graphics engine driver diagnostics library licenses']
       ];
@@ -202,7 +203,15 @@ window.control = (() => {
         reset.hidden=!s.windowOverride;
         grant.hidden=s.canWriteSettings!==false;
       });
-      p.append(slider('brightness','Screen brightness'),reset,
+      const size=node('select');size.setAttribute('aria-label','Windows text and dialog size');
+      for(const [v,label] of [[0,'Automatic'],[96,'100% · 96 DPI'],[120,'125% · 120 DPI'],[144,'150% · 144 DPI'],[168,'175% · 168 DPI'],[192,'200% · 192 DPI']]){
+        const entry=node('option','',label);entry.value=String(v);size.append(entry)
+      }
+      size.value=String(state.wineDpi||0);
+      size.onchange=()=>{state.wineDpi=Number(size.value);call('wineDpi',size.value)};
+      p.append(heading('Windows text and dialogs'),box('label','wd-cues',node('span','','Text size'),size),
+        node('p','cp-note','Takes effect the next time Windows programs start. Some classic games use fixed-size artwork.'));
+      p.append(action('wallpaper','wallpaper','Wallpaper','Choose a picture, video, color or time of day'),slider('brightness','Screen brightness'),reset,
         heading('Brightness settings'),autoRow,
         dynamic(s=>{
           if(!s.brightnessScope)return 'Reading device settings…';
@@ -248,6 +257,7 @@ window.control = (() => {
       if(state.old)p.append(action('engine','app','Change engine',state.box?'Box64':'FEX'));
       p.append(heading('Desktop and programs'),
         action('personal','wallpaper','Personalization','Themes and wallpaper'),
+        action('wallpaper','wallpaper','Wallpaper','Desktop pictures and videos'),
         action('native','start','Classic WinDeck library','Manage your programs'),
         action('license','help','Credits','Software licenses'));
     }
@@ -274,6 +284,11 @@ window.control = (() => {
         else settings(p);
         body.append(box('div','cp-layout',aside,p));
       }
+      root.querySelector('.mac-settings-side')?.remove();
+      const mac=window.macShell?.active();
+      const name=mac?'System Settings':'Control Panel';
+      crumb.querySelector('span').textContent=name;input.placeholder='Search '+name;input.setAttribute('aria-label',input.placeholder);
+      if(mac)macShell.settings(root,go,id);
       sync();
     }
     input.oninput=()=>{query=input.value.trim().toLowerCase();render();};
@@ -282,8 +297,8 @@ window.control = (() => {
       if(e.key==='Escape'){input.value=query='';render();input.blur();}
       e.stopPropagation();
     };
-    current={client,root,sync,go};
+    current={client,root,sync,go,render};
     render();read();
   }
-  return {mount,update:accept,sounds:()=>current?.sync()};
+  return {mount,update:accept,restyle:()=>{if(current?.root.isConnected)current.render()},sounds:()=>current?.sync()};
 })();

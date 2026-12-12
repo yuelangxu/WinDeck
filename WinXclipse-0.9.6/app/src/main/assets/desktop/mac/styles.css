@@ -1,0 +1,76 @@
+/* Generated from the installed icon sets by pack.cjs. */
+body.wd-mac[data-mac-style="golden"] img[src="icons/computer.png"]{content:url("golden/finder.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/settings.png"]{content:url("golden/settings.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/monitor.png"]{content:url("golden/monitor.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/app.png"]{content:url("golden/launchpad.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/browser.png"]{content:url("golden/safari.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/calendar.png"]{content:url("golden/calendar.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/store.png"]{content:url("golden/store.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/notepad.png"]{content:url("golden/text.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/archive.png"]{content:url("golden/archive.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/wallpaper.png"]{content:url("golden/preview.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/games.png"]{content:url("golden/games.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/music.png"]{content:url("golden/music.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/video.png"]{content:url("golden/video.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/run.png"]{content:url("golden/terminal.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/test.png"]{content:url("golden/monitor.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/puzzle.png"]{content:url("golden/games.png")!important}
+body.wd-mac[data-mac-style="golden"] img[src="icons/mines.png"]{content:url("golden/games.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/computer.png"]{content:url("sequoia/finder.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/settings.png"]{content:url("sequoia/settings.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/monitor.png"]{content:url("sequoia/monitor.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/app.png"]{content:url("sequoia/launchpad.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/browser.png"]{content:url("sequoia/safari.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/calendar.png"]{content:url("sequoia/calendar.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/store.png"]{content:url("sequoia/store.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/notepad.png"]{content:url("sequoia/text.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/archive.png"]{content:url("sequoia/archive.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/folder.png"]{content:url("sequoia/folder.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/downloads.png"]{content:url("sequoia/downloads.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/documents.png"]{content:url("sequoia/documents.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/recycle.png"]{content:url("sequoia/trash.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/recycleFull.png"]{content:url("sequoia/trashFull.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/wallpaper.png"]{content:url("sequoia/preview.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/games.png"]{content:url("sequoia/games.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/music.png"]{content:url("sequoia/music.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/pictures.png"]{content:url("sequoia/pictures.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/video.png"]{content:url("sequoia/video.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/run.png"]{content:url("sequoia/terminal.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/disk.png"]{content:url("sequoia/home.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/test.png"]{content:url("sequoia/monitor.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/puzzle.png"]{content:url("sequoia/games.png")!important}
+body.wd-mac[data-mac-style="sequoia"] img[src="icons/mines.png"]{content:url("sequoia/games.png")!important}
+body.wd-mac[data-mac-style="sequoia"] .fx-row[data-drop="desktop"] .fx-name img{content:url("sequoia/desktop.png")!important}
+body.wd-mac[data-mac-style="sequoia"] .fx-row[data-drop="library"] .fx-name img{content:url("sequoia/cloud.png")!important}
+body.wd-mac[data-mac-style="sequoia"] .fx-row[data-drop="shared/Music"] .fx-name img{content:url("sequoia/musicFolder.png")!important}
+body.wd-mac[data-mac-style="sequoia"] .fx-row[data-drop="shared/Movies"] .fx-name img{content:url("sequoia/videoFolder.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/computer.png"]{content:url("leopard/finder.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/settings.png"]{content:url("leopard/settings.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/monitor.png"]{content:url("leopard/monitor.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/app.png"]{content:url("leopard/launchpad.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/browser.png"]{content:url("leopard/safari.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/calendar.png"]{content:url("leopard/calendar.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/store.png"]{content:url("leopard/store.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/notepad.png"]{content:url("leopard/text.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/archive.png"]{content:url("leopard/archive.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/folder.png"]{content:url("leopard/folder.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/downloads.png"]{content:url("leopard/downloads.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/documents.png"]{content:url("leopard/documents.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/recycle.png"]{content:url("leopard/trash.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/recycleFull.png"]{content:url("leopard/trashFull.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/wallpaper.png"]{content:url("leopard/preview.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/games.png"]{content:url("leopard/games.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/library.png"]{content:url("leopard/applications.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/music.png"]{content:url("leopard/music.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/pictures.png"]{content:url("leopard/pictures.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/video.png"]{content:url("leopard/video.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/run.png"]{content:url("leopard/terminal.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/disk.png"]{content:url("leopard/home.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/test.png"]{content:url("leopard/monitor.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/puzzle.png"]{content:url("leopard/games.png")!important}
+body.wd-mac[data-mac-style="leopard"] img[src="icons/mines.png"]{content:url("leopard/games.png")!important}
+body.wd-mac[data-mac-style="leopard"] .fx-row[data-drop="desktop"] .fx-name img{content:url("leopard/desktop.png")!important}
+body.wd-mac[data-mac-style="leopard"] .fx-row[data-drop="library"] .fx-name img{content:url("leopard/cloud.png")!important}
+body.wd-mac[data-mac-style="leopard"] .fx-row[data-drop="system"] .fx-name img{content:url("leopard/drive.png")!important}
+body.wd-mac[data-mac-style="leopard"] .fx-row[data-drop="shared/Music"] .fx-name img{content:url("leopard/musicFolder.png")!important}
+body.wd-mac[data-mac-style="leopard"] .fx-row[data-drop="shared/Movies"] .fx-name img{content:url("leopard/videoFolder.png")!important}

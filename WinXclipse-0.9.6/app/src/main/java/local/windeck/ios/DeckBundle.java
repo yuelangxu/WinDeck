@@ -20,8 +20,31 @@ import static local.windeck.ios.MachImage.*;
  */
 public final class DeckBundle {
     public static final int MAX_IPA_BYTES=256*1024, MAX_EXECUTABLE_BYTES=128*1024, MAX_PLIST_BYTES=4096;
+    public static final int MAX_STORYBOARD_BYTES=48*1024;
     public final String name, bundleId, executableSha256;
+    private final StoryLayout layout;
+    public int width(){return layout==null?DeckSession.WIDTH:layout.width;}
+    public int height(){return layout==null?DeckSession.HEIGHT:layout.height;}
+    public boolean hasStoryboard(){return layout!=null;}
     private final byte[] executable;
+    private final boolean controls,document;
+    static final class Parts {
+        final String stem;
+        final byte[] info,code,story;
+        Parts(String s,byte[] p,byte[] c){this(s,p,c,null);}
+        Parts(String s,byte[] p,byte[] c,byte[] scene){stem=s;info=p;code=c;story=scene;}
+        DeckBundle legacy(){require(story==null,"EXTRA_RESOURCE");return new DeckBundle(stem,info,code);}
+    }
+    static boolean safeStem(String s) {
+        return s.matches("[A-Za-z][A-Za-z0-9_-]{0,39}") &&
+            !s.toUpperCase(java.util.Locale.ROOT).matches("CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]");
+    }
+    DeckBundle(Parts snapshot,String id,boolean document){this(snapshot,id,document,null);}
+    DeckBundle(Parts snapshot,String id,boolean document,StoryLayout scene) {
+        layout=scene;
+        name=snapshot.stem;bundleId=id;executable=snapshot.code;
+        executableSha256=digest(executable);controls=!document && scene==null;this.document=document;
+    }
     // Code review pins. Builds test these exact source-derived pairs; never learn a pin from user input.
     private static final String PANEL_INFO="37ed00fba42e3a89cd092c417e7f177eceb7264b4776fbc755b0139bdbf84cf4";
     private static final String PANEL_CODE="42014afb5da5782f786b61b421da2a4a481ef7ad691a47efd2d91f52b89b01bb";
@@ -67,18 +90,27 @@ public final class DeckBundle {
             && bundleId.equals("local.windeck.lab."+expected.toLowerCase(java.util.Locale.ROOT)),"PLIST_ID");
         executableSha256=digest(program);
         require(executableSha256.equals(app.code),"UNAPPROVED_EXECUTABLE");
-        executable=program;
+        executable=program;controls=false;document=false;layout=null;
     }
-    public DeckSession newSession() { return new DeckSession(executable); }
+    public boolean requiresResource(){return document;}
+    public DeckSession newSession() {
+        require(!document,"RESOURCE_REQUIRED");
+        return new DeckSession(executable,controls,null,layout);
+    }
+    public DeckSession newSession(DeckResource input) {
+        require(document,"UNEXPECTED_RESOURCE");
+        require(input!=null,"RESOURCE_REQUIRED");
+        return new DeckSession(executable,false,input);
+    }
     public static DeckBundle openIpa(byte[] ipa) {
         require(ipa!=null && ipa.length>=22 && ipa.length<=MAX_IPA_BYTES,"IPA_SIZE");
-        return IpaReader.parse(ipa.clone());
+        return IpaReader.parse(ipa.clone(),false).legacy();
     }
     public static DeckBundle readIpa(InputStream in) throws IOException {
         require(in!=null,"IPA_STREAM");
         return openIpa(bounded(in,MAX_IPA_BYTES));
     }
-    private static byte[] bounded(InputStream in,int limit) throws IOException {
+    static byte[] bounded(InputStream in,int limit) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         byte[] buf=new byte[8192];
         while(true) {
@@ -103,29 +135,46 @@ public final class DeckBundle {
         }
     }
     /** Only pass a stable, app-private staging directory. Never pass a path from a WebView. */
-    public static DeckBundle openApp(Path app) throws IOException {
+    public static DeckBundle openApp(Path app) throws IOException {return parts(app,false).legacy();}
+    static Parts parts(Path app,boolean inspect) throws IOException {
         require(app!=null,"APP_PATH");
         Path dir=app.toAbsolutePath();
         require(dir.equals(dir.normalize()) && dir.getFileName()!=null && dir.getNameCount()<=64,"APP_PATH");
         String folder=dir.getFileName().toString();
         require(folder.endsWith(".app") && folder.length()>4,"APP_NAME");
         String expected=folder.substring(0,folder.length()-4);
-        require(known(expected),"APP_NAME");
+        require(inspect?safeStem(expected):known(expected),"APP_NAME");
         for(Path p=dir;p!=null && p.getParent()!=null;p=p.getParent()) {
             BasicFileAttributes attr=stat(p);
             require(attr.isDirectory() && !attr.isSymbolicLink(),"APP_DIRECTORY");
         }
-        boolean info=false,code=false;
+        boolean info=false,code=false,resources=false;
         try(DirectoryStream<Path> entries=Files.newDirectoryStream(dir)) {
             for(Path p:entries) {
                 String n=p.getFileName().toString();
                 if(n.equals("Info.plist") && !info) info=true;
                 else if(n.equals(expected) && !code) code=true;
+                else if(inspect && !known(expected) && !resources && n.equals("Base.lproj"))resources=true;
                 else throw fault("APP_CONTENTS");
             }
         } catch(java.nio.file.DirectoryIteratorException ex) {throw ex.getCause();}
         require(info && code,"APP_CONTENTS");
-        return new DeckBundle(expected,file(dir.resolve("Info.plist"),MAX_PLIST_BYTES),
-            file(dir.resolve(expected),MAX_EXECUTABLE_BYTES));
+        byte[] scene=null;
+        if(resources) {
+            Path base=dir.resolve("Base.lproj");
+            BasicFileAttributes attr=stat(base);
+            require(attr.isDirectory() && !attr.isSymbolicLink(),"APP_RESOURCES");
+            boolean found=false;
+            try(DirectoryStream<Path> entries=Files.newDirectoryStream(base)) {
+                for(Path p:entries) {
+                    require(!found && p.getFileName().toString().equals("Main.storyboard"),"APP_RESOURCES");
+                    found=true;
+                }
+            } catch(java.nio.file.DirectoryIteratorException ex){throw ex.getCause();}
+            require(found,"APP_RESOURCES");
+            scene=file(base.resolve("Main.storyboard"),MAX_STORYBOARD_BYTES);
+        }
+        return new Parts(expected,file(dir.resolve("Info.plist"),MAX_PLIST_BYTES),
+            file(dir.resolve(expected),MAX_EXECUTABLE_BYTES),scene);
     }
 }

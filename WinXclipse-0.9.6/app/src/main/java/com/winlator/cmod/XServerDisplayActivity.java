@@ -241,7 +241,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
     private WineInfo wineInfo;
     private final EnvVars envVars = new EnvVars();
     private boolean firstTimeBoot = false;
-    private static final String CONTAINER_COMMON_ASSET_REVISION = "public-1";
+    private static final String CONTAINER_COMMON_ASSET_REVISION = "public-173";
     private static final String PULSEAUDIO_ASSET_REVISION = "1";
     private SharedPreferences preferences;
     private OnExtractFileListener onExtractFileListener;
@@ -1070,7 +1070,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
                 if (sessionEnding()) return;
                 if(deskHost!=null)deskHost.scheduleFrame();
                 if (deskHost!=null && window.getWidth()>24 && window.getHeight()>12)
-                    Log.i("DeskFrame","map "+window.getClassName()+" id="+window.id+" app="+window.isApplicationWindow()+" at "+window.getRootX()+","+window.getRootY()+" "+window.getWidth()+"x"+window.getHeight()+" parent="+(window.getParent()==null?-1:window.getParent().id)+" nameLen="+window.getName().length());
+                    Log.i("DeskFrame","map "+window.getClassName()+" id="+window.id+" app="+window.isApplicationWindow()+" at "+window.getRootX()+","+window.getRootY()+" "+window.getWidth()+"x"+window.getHeight()+" parent="+(window.getParent()==null?-1:window.getParent().id)+" nameLen="+window.getName().length()+DeskHost.windowHints(window));
                 if (!window.isApplicationWindow()) return;
 
                 String cpuList64 = container.getCPUList(true);
@@ -2307,7 +2307,8 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
         // Reapply the complete palette before every Wine startup. A previous
         // session/runtime can rewrite user.reg during shutdown, and caching the
         // result made only the generated wallpaper look current on next boot.
-        if (WineThemeManager.apply(this, desktopThemeInfo, xServer.screenInfo)) {
+        int wineDpi=deskHost==null?0:DeskDensity.apply(this,xServer.screenInfo.width,xServer.screenInfo.height);
+        if (WineThemeManager.apply(this, desktopThemeInfo, xServer.screenInfo,wineDpi)) {
             if (!themeKey.equals(container.getExtra("desktopTheme"))) {
                 container.putExtra("desktopTheme", themeKey);
                 containerDataChanged = true;
@@ -5661,6 +5662,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
         if (drawerLayout != null && drawerLayout.isDrawerVisible(GravityCompat.START))
             return super.dispatchGenericMotionEvent(event);
         boolean mouse = event.isFromSource(InputDevice.SOURCE_MOUSE) || event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE);
+        if(deskHost!=null&&mouse&&!event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)&&deskHost.popupHover(event))return true;
         if (deskHost != null && mouse && touchpadView != null && !touchpadView.hasPointerCapture()
                 && !event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) {
             // Activity events use window coordinates. TouchpadView expects the

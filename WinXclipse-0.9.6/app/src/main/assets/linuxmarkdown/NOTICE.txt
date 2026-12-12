@@ -1,0 +1,14 @@
+WinDeck Markdown
+This optional offline filter contains three unmodified files from signed Alpine
+v3.22 AArch64 packages. Binary source, package and full notices are linked below.
+
+cmark 0.31.1-r0 and libcmark 0.31.1-r0. BSD-2-Clause plus bundled notices.
+https://github.com/commonmark/cmark/tree/0.31.1
+https://dl-cdn.alpinelinux.org/alpine/v3.22/community/aarch64/cmark-0.31.1-r0.apk
+https://dl-cdn.alpinelinux.org/alpine/v3.22/community/aarch64/libcmark-0.31.1-r0.apk
+See cmark-COPYING.txt for the complete terms.
+
+musl 1.2.5-r13. MIT plus bundled notices.
+https://git.musl-libc.org/cgit/musl/tag/?h=v1.2.5
+https://dl-cdn.alpinelinux.org/alpine/v3.22/main/aarch64/musl-1.2.5-r13.apk
+See musl-COPYRIGHT.txt for the complete terms.

@@ -272,6 +272,15 @@ public abstract class SceneRenderer extends DisplayRenderer {
         return Drawable.fromBitmap(bitmap);
     }
 
+    // The desktop composites bounded X11 flyouts on its transparent overlay, outside
+    // the guest SurfaceView. Compare window identity, since XIDs may be recycled.
+    private volatile java.util.List<Window> desktopPopups=java.util.Collections.emptyList();
+    public final void setDesktopPopups(java.util.List<Window> windows) {
+        if(desktopPopups.equals(windows))return;
+        desktopPopups=new java.util.ArrayList<>(windows);
+        xServerView.queueEvent(this::updateScene);
+        xServerView.requestRender();
+    }
     protected void updateScene() {
         try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.DRAWABLE_MANAGER)) {
             renderableWindows.clear();
@@ -323,7 +332,7 @@ public abstract class SceneRenderer extends DisplayRenderer {
     }
 
     protected void collectRenderableWindows(Window window, int x, int y) {
-        if (!window.attributes.isMapped()) return;
+        if (!window.attributes.isMapped()||desktopPopups.contains(window)) return;
         if (window != xServer.windowManager.rootWindow && window.isInputOutput()) {
             boolean viewable = true;
 

@@ -14,27 +14,61 @@ final class Core {
     private final MachImage image;
     private final Display display;
     private boolean zero;
+    private int comparison;
+    private boolean carry;
+    private void compare32(long a,long b) {
+        comparison=Integer.compare((int)a,(int)b);
+        carry=(a&0xffffffffL)>=(b&0xffffffffL);
+        zero=comparison==0;
+    }
+    long stackArg(int offset,int width) {
+        require(x[31]>=STACK && x[31]<=STACK+stack.capacity()-offset-width && (x[31]&15)==0,"ABI_STACK");
+        return read(x[31]+offset,width);
+    }
+    void clearStack(long addr,long count) {
+        require(count>=0 && count<=512 && addr>=x[31] && addr>=STACK && addr<=STACK+stack.capacity()-count,"STACK_CLEAR");
+        java.util.Arrays.fill(stack.array(),(int)(addr-STACK),(int)(addr-STACK+count),(byte)0);
+    }
     int steps;
+    // Optional test-only coverage bitmap, indexed by instruction offset in __text.
+    java.util.BitSet visited;
     Core(MachImage image,Display display) {
         this.image=image; this.display=display;
         x[31]=STACK+stack.capacity();
         x[30]=EXIT;
         if(display.hasTouch()) x[0]=Display.TOUCH;
     }
+    // Synthetic entry from the host, following the instance-method calling convention.
+    void message(long self,long selector,long arg1,long arg2) {
+        x[0]=self;x[1]=selector;x[2]=arg1;x[3]=arg2;
+    }
+    void extra(long c,long e){x[4]=c;x[5]=e;}
+    long returned(){return x[0];}
+    long suspended;
+    long superField(int offset) {
+        require(x[0]>=x[31] && x[0]>=STACK && x[0]<=STACK+stack.capacity()-16,"SUPER_STACK");
+        return read(x[0]+offset,8);
+    }
     void callback(EventLoop.Method method,long sender) {
         x[0]=method.target; x[1]=method.sel; x[2]=sender;
     }
     private long read(long a,int n) {
+        if(a>=ObjCHeap.BASE && image.app!=null) return image.app.heap.read(a,n);
+        if(a>=ImageReader.BASE && image.reader!=null) return image.reader.read(a,n);
+        if(a>=ControlViews.BASE && image.views!=null) return image.views.read(a,n);
         boolean local=a>=STACK && a<=STACK+stack.capacity()-n;
         ByteBuffer buf=local?stack:image.data;
         int p=local?(int)(a-STACK):image.offset(a,n,1);
-        return n==4 ? buf.getInt(p)&0xffffffffL : buf.getLong(p);
+        return n==1 ? buf.get(p)&255L : n==4 ? buf.getInt(p)&0xffffffffL : buf.getLong(p);
     }
     private void write(long a,long v,int n) {
+        if(a>=ObjCHeap.BASE && image.app!=null) {image.app.heap.write(a,v,n);return;}
+        if(a>=ImageReader.BASE && image.reader!=null) {image.reader.write(a,v,n);return;}
+        if(a>=ControlViews.BASE && image.views!=null) {image.views.write(a,v,n);return;}
         boolean local=a>=STACK && a<=STACK+stack.capacity()-n;
         ByteBuffer buf=local?stack:image.data;
         int p=local?(int)(a-STACK):image.offset(a,n,2);
-        if(n==4) buf.putInt(p,(int)v); else buf.putLong(p,v);
+        if(n==1) buf.put(p,(byte)v); else if(n==4) buf.putInt(p,(int)v); else buf.putLong(p,v);
     }
     void putScalar(long ptr,double value) {
         if(ptr!=0) {
@@ -89,6 +123,7 @@ final class Core {
             steps++;
             long at=pc;
             int op=image.fetch(pc);
+            if(visited!=null)visited.set((int)((pc-0x100000000L-image.textStart)/4));
             pc+=4;
             int rt=op&31, rn=(op>>>5)&31, rm=(op>>>16)&31;
             int imm=(op>>>10)&4095;
@@ -107,6 +142,15 @@ final class Core {
                 String call=image.calls.get(target);
                 if(call==null) pc=target;
                 else {
+                    if(image.views!=null && "_objc_msgSend".equals(call)) {
+                        EventLoop.Method m=image.views.lookup(x[0],x[1]);
+                        if(m!=null) {display.record(call);display.record(m.label);pc=m.pc;continue;}
+                    }
+                    if(image.views!=null && "_objc_msgSendSuper2".equals(call)) {
+                        require(x[0]>=x[31] && x[0]>=STACK && x[0]<=STACK+stack.capacity()-16,"SUPER_STACK");
+                        require(read(x[0]+8,8)==image.views.cls,"SUPER_CLASS");
+                        x[0]=read(x[0],8);
+                    }
                     if(image.loop!=null && "_objc_msgSend".equals(call) && image.loop.handles(x[0],x[1])) {
                         EventLoop.Method method=image.loop.lookup(x[0],x[1]);
                         display.record(call); display.record(method.label);
@@ -120,7 +164,18 @@ final class Core {
                         if(block!=0) {display.record("global block invoke");pc=block;}
                         continue;
                     }
-                    display.invoke(call,image,x,d,this);
+                    if(image.app!=null) {
+                        display.record(call);
+                        long method=image.app.invoke(call,x,d,this,display);
+                        if(method!=0) {pc=method;continue;}
+                        if(call.equals("_UIApplicationMain")) {
+                            require(op<0 && suspended==0,"APP_ENTRY");
+                            suspended=pc;
+                            return 0;
+                        }
+                    }
+                    else if(image.reader!=null) {display.record(call);image.reader.invoke(call,x,this,display);}
+                    else display.invoke(call,image,x,d,this);
                     // A tail call through a validated import stub returns to the caller's LR.
                     if(op>=0) {
                         if(x[30]==EXIT) {
@@ -130,12 +185,91 @@ final class Core {
                         pc=x[30];
                     }
                 }
+            } else if((op&0xffc00000)==0x39400000) {
+                set(rt,read(x[rn]+imm,1));
+            } else if((op&0xffc00000)==0x39000000) {
+                write(x[rn]+imm,reg(rt),1);
+            } else if((op&0xffc003e0)==0x294003e0) {
+                long a=x[31]+sign(op>>>15,7)*4;
+                set(rt,read(a,4));set(op>>>10&31,read(a+4,4));
+            } else if((op&0xfffffc00)==0x93407c00) {
+                set(rt,(int)reg(rn));
+            } else if((op&0xffe00000)==0x8b000000) {
+                set(rt,reg(rn)+(reg(rm)<<(op>>>10&63)));
+            } else if((op&0xffe0fc00)==0x8b20c000 || (op&0xffe0fc00)==0x8b204800) {
+                set(rt,x[rn]+((op&32768)!=0?(int)reg(rm):(reg(rm)&0xffffffffL)*4));
+            } else if((op&0xffe0fc00)==0x0b200000) {
+                set(rt,(x[rn]+(reg(rm)&255))&0xffffffffL);
+            } else if((op&0xffa08000)==0x0b000000) {
+                int shift=op>>>10&31;
+                int value=(op&0x400000)!=0?(int)reg(rm)>>>shift:(int)reg(rm)<<shift;
+                set(rt,(reg(rn)+value)&0xffffffffL);
+            } else if((op&0xffe0fc00)==0x1ac00800) {
+                long div=reg(rm)&0xffffffffL;
+                set(rt,div==0?0:(reg(rn)&0xffffffffL)/div);
+            } else if((op&0xffff8000)==0x12000000 || (op&0xffff8000)==0x92400000) {
+                set(rt,reg(rn)&((1L<<((op>>>10&31)+1))-1));
+            } else if((op&0xfffffc1f)==0x721d781f) {
+                int val=(int)reg(rn)&~4;
+                zero=val==0;carry=false;comparison=Integer.compare(val,0);
+            } else if((op&0xffe0fc1f)==0x7a401804) {
+                if(!zero)compare32(reg(rn),rm);
+                else {zero=true;carry=false;comparison=0;}
+            } else if((op&0xffe0fc1f)==0x7a409000) {
+                if(!carry || zero)compare32(reg(rn),reg(rm));
+                else {zero=false;carry=false;comparison=1;}
+            } else if((op&0xffc00000)==0x71000000) {
+                compare32(x[rn],imm);set(rt,(x[rn]-imm)&0xffffffffL);
+            } else if((op&0xffc0001f)==0x3100001f) {
+                long total=(x[rn]&0xffffffffL)+imm;
+                carry=total>0xffffffffL;zero=(int)total==0;
+                comparison=Integer.compare((int)x[rn],-imm);
+            } else if((op&0xffe0fc1f)==0x6b00001f) {
+                compare32(reg(rn),reg(rm));
+            } else if((op&0xffffffe0)==0x1a9f07e0) {
+                set(rt,zero?0:1);
+            } else if((op&0xff00001e)==0x54000002) {
+                if(carry==((op&1)==0))pc=at+rel;
+            } else if((op&0xff00001f)==0x5400000a) {
+                if(comparison>=0)pc=at+rel;
+            } else if((op&0xffa0fc00)==0xf8206800 || (op&0xffa0fc00)==0xfc206800 || (op&0xffa0fc00)==0x38206800) {
+                long address=x[rn]+reg(rm);
+                boolean fp=(op>>>24)==0xfc;
+                int bytes=(op>>>24)==0x38?1:8;
+                if((op&0x400000)!=0) {
+                    long value=read(address,bytes);
+                    if(fp) d[rt]=value; else set(rt,value);
+                } else write(address,fp?d[rt]:reg(rt),bytes);
+            } else if((op&0xffc00000)==0xfd000000) {
+                write(x[rn]+8*imm,d[rt],8);
+            } else if((op&0xfffffc00)==0x9e620000) {
+                d[rt]=Double.doubleToRawLongBits((double)reg(rn));
+            } else if((op&0xfffffc00)==0x1e270000) {
+                d[rt]=reg(rn)&0xffffffffL;
+            } else if((op&0xfffffc00)==0x1e624000) {
+                d[rt]=Float.floatToRawIntBits((float)Display.arg(d,rn))&0xffffffffL;
+            } else if((op&0xfffffc00)==0x1e22c000) {
+                d[rt]=Double.doubleToRawLongBits(Float.intBitsToFloat((int)d[rn]));
+            } else if((op&0xffe0fc00)==0x1e206800 || (op&0xffe0fc00)==0x1e207800) {
+                float a=Float.intBitsToFloat((int)d[rn]),b=Float.intBitsToFloat((int)d[rm]);
+                require(Float.isFinite(a)&&Float.isFinite(b),"NONFINITE");
+                d[rt]=Float.floatToRawIntBits((op&4096)==0?Math.max(a,b):Math.min(a,b))&0xffffffffL;
+            } else if((op&0xffe0fc1f)==0x1e602000) {
+                double a=Display.arg(d,rn),b=Display.arg(d,rm);
+                zero=a==b;
+                comparison=zero?0:a<b?-1:1;
+            } else if((op&0xffe0fc1f)==0xeb00001f) {
+                comparison=Long.compare(reg(rn),reg(rm));zero=comparison==0;
+            } else if((op&0xff00001f)==0x5400000b || (op&0xff00001f)==0x5400000c || (op&0xff00001f)==0x5400000d) {
+                if((op&15)==11?comparison<0:(op&15)==12?comparison>0:comparison<=0) pc=at+rel;
+            } else if((op&0xff000000)==0xb5000000) {
+                if(reg(rt)!=0) pc=at+rel;
             } else if((op&0xff800000)==0x92800000) {
                 set(rt,~(((op>>>5)&65535L)<<(((op>>>21)&3)*16)));
             } else if((op&0xffc00000)==0xd1000000) {
                 x[rt]=x[rn]-imm;
             } else if((op&0xffc00000)==0xb1000000) {
-                long v=x[rn]+imm;zero=v==0;set(rt,v);
+                long v=x[rn]+imm;comparison=Long.compare(x[rn],-imm);zero=v==0;set(rt,v);
             } else if((op&0x7fe0fc00)==0x1a800000) {
                 long val=zero?reg(rn):reg(rm);
                 set(rt,op<0?val:val&0xffffffffL);
@@ -203,8 +337,14 @@ final class Core {
                 set(rt,((int)reg(rn)|left)&0xffffffffL);
             } else if((op&0xffe08000)==0x53000000) {
                 int shift=(op>>>16)&31;
-                require(((op>>>10)&31)+1==shift,"UNSUPPORTED_UBFM");
-                set(rt,(reg(rn)<<(32-shift))&0xffffffffL);
+                int last=op>>>10&31;
+                if(last>=shift)set(rt,(reg(rn)>>>shift)&((1L<<(last-shift+1))-1));
+                else {
+                    require(last+1==shift,"UNSUPPORTED_UBFM");
+                    set(rt,(reg(rn)<<(32-shift))&0xffffffffL);
+                }
+            } else if((op&0xff000000)==0x98000000) {
+                set(rt,(int)read(at+rel,4));
             } else if((op&0xff000000)==0x18000000) {
                 set(rt,read(at+rel,4));
             } else if((op&0xffc00000)==0xf9400000) {
@@ -225,13 +365,11 @@ final class Core {
             } else if((op&0xff000000)==0xb4000000) {
                 if(reg(rt)==0) pc=at+rel;
             } else if((op&0xffc0001f)==0xf100001f) {
-                zero=(x[rn]==imm);
+                comparison=Long.compare(x[rn],imm);zero=comparison==0;carry=Long.compareUnsigned(x[rn],imm)>=0;
             } else if((op&0xff00001e)==0x54000000) {
                 if(zero==((op&1)==0)) pc=at+rel;
             } else if((op&0xff000000)==0x34000000) {
                 if((int)reg(rt)==0) pc=at+rel;
-            } else if((op&0xffc0001f)==0x7100001f) {
-                zero=((int)x[rn]==imm);
             } else if((op&0xffffffe0)==0x1a9f17e0) {
                 set(rt,zero?1:0);
             } else if((op&0xfffffc00)==0x1e604000) {
@@ -251,6 +389,25 @@ final class Core {
                 set(rt,((int)Double.longBitsToDouble(d[rn]))&0xffffffffL);
             } else if((op&0xffe0fc00)==0x1e601800) {
                 d[rt]=Double.doubleToRawLongBits(Double.longBitsToDouble(d[rn])/Double.longBitsToDouble(d[rm]));
+            } else if((op&0xfffffc00)==0x52000000) {
+                set(rt,(reg(rn)^1)&0xffffffffL);
+            } else if((op&0xffe0fc00)==0x7ee0d400) {
+                d[rt]=Double.doubleToRawLongBits(Math.abs(Display.arg(d,rn)-Display.arg(d,rm)));
+            } else if((op&0xffe0fc00)==0x1e604c00) {
+                d[rt]=comparison<0?d[rn]:d[rm];
+            } else if((op&0xffe0fc00)==0x1e603c00) {
+                d[rt]=!carry?d[rn]:d[rm];
+            } else if((op&0xfff8fc00)==0x0f006400) {
+                long pattern=(((op>>>16)&7)<<5|((op>>>5)&31))<<24;
+                d[rt]=(pattern&0xffffffffL)|(pattern<<32);
+            } else if((op&0xffe0fc00)==0x1e202800) {
+                float v=Float.intBitsToFloat((int)d[rn])+Float.intBitsToFloat((int)d[rm]);
+                d[rt]=Float.floatToRawIntBits(v)&0xffffffffL;
+            } else if((op&0xfffffc00)==0x1e240000) {
+                double v=Float.intBitsToFloat((int)d[rn]);
+                set(rt,(int)Math.copySign(Math.floor(Math.abs(v)+0.5),v)&0xffffffffL);
+            } else if((op&0xffe0fc00)==0x1e603800) {
+                d[rt]=Double.doubleToRawLongBits(Double.longBitsToDouble(d[rn])-Double.longBitsToDouble(d[rm]));
             } else if((op&0xffe0fc00)==0x1e602800) {
                 d[rt]=Double.doubleToRawLongBits(Double.longBitsToDouble(d[rn])+Double.longBitsToDouble(d[rm]));
             } else throw fault("OP_"+Integer.toHexString(op)+"_AT_"+Long.toHexString(at));

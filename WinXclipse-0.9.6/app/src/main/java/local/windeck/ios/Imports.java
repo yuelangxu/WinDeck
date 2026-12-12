@@ -17,15 +17,38 @@ final class Imports {
         KIT="/System/Library/Frameworks/UIKit.framework/UIKit",
         FOUNDATION="/System/Library/Frameworks/Foundation.framework/Foundation",
         QUARTZ="/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
-        CG="/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+        CG="/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
+        AV="/System/Library/Frameworks/AVFoundation.framework/AVFoundation";
+    private boolean storySymbols;
+    // Only the application profile can opt into this extra set of imports.
+    private static String applicationLibrary(String s) {
+        switch(s) {
+            case "_objc_autoreleasePoolPop":case "_objc_autoreleasePoolPush":
+            case "_objc_retain":case "_objc_release":case "_objc_storeStrong":
+            case "_objc_storeWeak":case "_objc_destroyWeak":case "_objc_loadWeakRetained":
+            case "_objc_autoreleaseReturnValue":case "_objc_retainAutoreleasedReturnValue":
+            case "_objc_alloc_init":return OBJC;
+            case "_OBJC_CLASS_$_NSNull":case "_OBJC_CLASS_$_NSCharacterSet":case "_NSLog":
+            case "_OBJC_CLASS_$_NSString":case "_OBJC_CLASS_$_NSNumber":case "_OBJC_CLASS_$_NSObject":
+            case "_OBJC_CLASS_$_NSURL":case "_OBJC_CLASS_$_NSBundle":case "_NSStringFromClass":return FOUNDATION;
+            case "_OBJC_CLASS_$_AVAudioPlayer":return AV;
+            case "_OBJC_CLASS_$_UITapGestureRecognizer":case "_OBJC_CLASS_$_UIBarButtonItem":
+            case "_OBJC_CLASS_$_UIResponder":case "_OBJC_CLASS_$_UIViewController":
+            case "_OBJC_METACLASS_$_UIResponder":case "_OBJC_METACLASS_$_UIViewController":
+            case "_UIApplicationMain":return KIT;
+            default:return null;
+        }
+    }
     private void checkLibrary(int ordinal,String symbol) {
         require(ordinal>0 && ordinal<=libraries.size(),"ORDINAL");
         String lib=libraries.get(ordinal-1);
-        String required=(symbol.equals("dyld_stub_binder") || symbol.equals("__NSConcreteGlobalBlock") ||
-            symbol.equals("_dispatch_once")) ? SYSTEM :
-            symbol.equals("_OBJC_CLASS_$_NSTimer") ? FOUNDATION :
+        String extra=applicationLibrary(symbol);
+        if(extra!=null)storySymbols=true;
+        String required=extra!=null?extra:(ImageReader.system(symbol) || symbol.equals("dyld_stub_binder") || symbol.equals("__NSConcreteGlobalBlock") ||
+            symbol.equals("_dispatch_once") || symbol.equals("__NSConcreteStackBlock") || symbol.equals("__Block_object_assign") || symbol.equals("__Block_object_dispose")) ? SYSTEM :
+            (symbol.equals("_OBJC_CLASS_$_NSTimer") || symbol.equals("_OBJC_METACLASS_$_NSObject") || symbol.equals("___CFConstantStringClassReference")) ? FOUNDATION :
             symbol.equals("_CACurrentMediaTime") ? QUARTZ :
-            (symbol.equals("_objc_msgSend") || symbol.equals("_objc_alloc") || symbol.equals("__objc_empty_cache")) ? OBJC : symbol.startsWith("_CG") ? CG : KIT;
+            (symbol.equals("_objc_msgSend") || symbol.equals("_objc_msgSendSuper2") || symbol.equals("_objc_setProperty_nonatomic") || symbol.equals("_objc_alloc") || symbol.equals("__objc_empty_cache")) ? OBJC : symbol.startsWith("_CG") ? CG : KIT;
         require(lib.equals(required),"IMPORT_LIBRARY");
     }
     private String symbol(int index) {
@@ -86,6 +109,17 @@ final class Imports {
                     else if ("_OBJC_CLASS_$_NSTimer".equals(name)) b.putLong(pos,EventLoop.TIMER);
                     else if ("_OBJC_CLASS_$_UIButton".equals(name)) b.putLong(pos,EventLoop.BUTTON);
                     else if ("_OBJC_CLASS_$_UIWindow".equals(name)) b.putLong(pos,EventLoop.WINDOW);
+                    else if ("_OBJC_CLASS_$_UIControl".equals(name)) {img.controlProfile=true;b.putLong(pos,ControlViews.CONTROL);}
+                    else if ("_OBJC_CLASS_$_UIView".equals(name)) b.putLong(pos,ControlViews.VIEW);
+                    else if ("_OBJC_CLASS_$_UIImageView".equals(name)) b.putLong(pos,ControlViews.IMAGE_VIEW);
+                    else if ("_OBJC_CLASS_$_UIImage".equals(name)) b.putLong(pos,ControlViews.IMAGE);
+                    else if ("_OBJC_METACLASS_$_UIControl".equals(name)) b.putLong(pos,ControlViews.META);
+                    else if ("___CFConstantStringClassReference".equals(name)) {
+                        if(img.storyProfile) require(img.constantStrings.size()<64 && img.constantStrings.add(seg.vm+offset),"CONSTANT_BIND");
+                        b.putLong(pos,0);
+                    }
+                    else if ("_OBJC_METACLASS_$_NSObject".equals(name) || "__NSConcreteStackBlock".equals(name)) b.putLong(pos,0);
+                    else if (img.storyProfile && applicationLibrary(name)!=null) b.putLong(pos,ObjCTypes.binding(name));
                     else if ("__NSConcreteGlobalBlock".equals(name)) {
                         require(img.globalBlocks.size()<64 && img.globalBlocks.add(seg.vm+offset),"BLOCK_BIND");
                         b.putLong(pos,0x601);
@@ -113,9 +147,12 @@ final class Imports {
             int size=b.getInt(q+4);
             require(size>=24 && b.getInt(q+8)==24,"DYLIB_NAME");
             String lib=img.name(q+24,q+size);
-            require(lib.equals(SYSTEM)||lib.equals(OBJC)||lib.equals(KIT)||lib.equals(CG)||lib.equals(FOUNDATION)||lib.equals(QUARTZ),"DYLIB");
+            require(lib.equals(SYSTEM)||lib.equals(OBJC)||lib.equals(KIT)||lib.equals(CG)||lib.equals(FOUNDATION)||lib.equals(QUARTZ)||lib.equals(AV),"DYLIB");
+            if(lib.equals(AV))storySymbols=true;
             libraries.add(lib);
         }
+        java.util.Map<String,Integer> declared=new java.util.HashMap<>();
+        java.util.Map<Long,String> got=new java.util.HashMap<>();
         for(int i=0;i<count;i++) {
             String name=symbol(i);
             int flags=b.get(table+i*16+4)&255;
@@ -126,6 +163,17 @@ final class Imports {
             }
             if (flags==1) {
                 switch(name) {
+                    case "_fopen": case "_fseek": case "_ftell": case "_fread": case "_fclose":
+                    case "_malloc": case "_free": case "_memset": case "_CGDataProviderCreateWithData":
+                    case "_CGColorSpaceCreateDeviceRGB": case "_CGImageCreate": case "_CGImageRelease":
+                    case "_CGColorSpaceRelease": case "_CGDataProviderRelease":
+                        img.resourceProfile=true;break;
+                    case "_objc_msgSendSuper2": case "_objc_setProperty_nonatomic":
+                    case "_OBJC_CLASS_$_UIControl": case "_OBJC_CLASS_$_UIView": case "_OBJC_CLASS_$_UIImage":
+                    case "_OBJC_CLASS_$_UIImageView": case "_OBJC_METACLASS_$_UIControl": case "_OBJC_METACLASS_$_NSObject":
+                    case "___CFConstantStringClassReference": case "__NSConcreteStackBlock":
+                    case "__Block_object_assign": case "__Block_object_dispose":
+                    case "_UIGraphicsBeginImageContext": case "_UIGraphicsGetImageFromCurrentImageContext": case "_UIGraphicsEndImageContext":
                     case "_dispatch_once": case "__NSConcreteGlobalBlock":
                     case "_OBJC_CLASS_$_NSTimer": case "_OBJC_CLASS_$_UIButton": case "_OBJC_CLASS_$_UIWindow":
                     case "_objc_alloc": case "__objc_empty_cache": case "_CACurrentMediaTime":
@@ -135,11 +183,16 @@ final class Imports {
                     case "_CGContextClipToRect": case "_CGContextSaveGState": case "_CGContextRestoreGState":
                     case "_CGRectContainsPoint": case "_OBJC_CLASS_$_UIScreen":
                     case "dyld_stub_binder": break;
-                    default: throw fault("UNKNOWN_IMPORT");
+                    case "_UIApplicationMain":img.storyProfile=true; break;
+                    default: require(applicationLibrary(name)!=null,"UNKNOWN_IMPORT");
                 }
-                checkLibrary(b.get(table+i*16+7)&255,name);
+                int lib=b.get(table+i*16+7)&255;
+                checkLibrary(lib,name);
+                if(img.chains!=0)require(declared.put(name,lib)==null,"DUPLICATE_IMPORT");
             }
         }
+        require(img.storyProfile || (!storySymbols && img.chains==0),"APP_REQUIRED");
+        require(!img.storyProfile || (!img.controlProfile && !img.resourceProfile),"MIXED_PROFILES");
         int idx=b.getInt(img.dysym+56), indexes=b.getInt(img.dysym+60);
         span(idx,4L*indexes,b.capacity());
         int p=32;
@@ -152,6 +205,17 @@ final class Imports {
             int sections=b.getInt(p+64);
             for(int j=0;j<sections;j++) {
                 int s=p+72+j*80;
+                if(img.chains!=0 && (b.getInt(s+64)&255)==6) {
+                    long addr=b.getLong(s+32),bytes=b.getLong(s+40);
+                    int first=b.getInt(s+68);
+                    require(bytes>0 && bytes<=1024 && (bytes&7)==0 && img.offset(addr,(int)bytes,3)==b.getInt(s+48),"GOT_RANGE");
+                    span(first,bytes/8,indexes);
+                    for(int k=0;k<bytes/8;k++) {
+                        int which=b.getInt(idx+4*(first+k));
+                        String key=symbol(which);
+                        require(declared.containsKey(key) && got.put(addr+k*8,key)==null,"GOT_SYMBOL");
+                    }
+                }
                 if ((b.getInt(s+64)&255)!=8) continue;
                 long vm=b.getLong(s+32), bytes=b.getLong(s+40);
                 int first=b.getInt(s+68), step=b.getInt(s+72);
@@ -167,5 +231,6 @@ final class Imports {
                 }
             }
         }
+        if(img.chains!=0)new ChainedFixups(img,declared,got);
     }
 }

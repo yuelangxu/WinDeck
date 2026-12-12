@@ -44,6 +44,16 @@ final class DeskBackdrop extends View {
         setVisibility(INVISIBLE);
     }
 
+    // Two separate views can briefly coexist while the window host prepares.
+    // Both draw the same immutable wallpaper. Neither view recycles shared pixels.
+    void inherit(DeskBackdrop existing) {
+        if (existing == null || existing.image == null || disposed) return;
+        image = existing.image;
+        wanted = true;
+        fit();
+        setDesktopVisible(desktopVisible);
+    }
+
     /** Call immediately after inserting the WebView, before adding any overlays. */
     void attachBelow(View desktop) {
         if (disposed || !(desktop.getParent() instanceof ViewGroup)) return;
