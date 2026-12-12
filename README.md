@@ -2,13 +2,21 @@
 
 WinDeck is an experimental ARM64 Android desktop for selected Windows applications and games, with a file manager, resizable windows and an embedded compatibility lab for a limited set of macOS and iOS programs.
 
-This public edition is based on the completed **1.7.1** source snapshot. Version **1.7.1-public.1** replaces private-evaluation artwork, audio and fonts, removes workstation details and excludes development tests and recordings. Work in progress from later versions is not included.
+This public edition is based on the completed **1.7.2** source snapshot. Version **1.7.2-public.1** replaces private-evaluation artwork, audio and fonts, removes workstation details and excludes development tests and recordings. Work in progress from later versions is not included.
 
 ## Download
 
-[Download the public APK and source assets](https://github.com/yuelangxu/WinDeck/releases/tag/v1.7.1-public.1). Install the ARM64 APK on Android 8.0 or later. The APK already includes its runtime data; the separate runtime ZIP is only needed when building from source.
+[Download the public APK and source assets](https://github.com/yuelangxu/WinDeck/releases/tag/v1.7.2-public.1). Install the ARM64 APK on Android 8.0 or later. The APK already includes its runtime data. Source builds reuse the unchanged, verified runtime ZIP from 1.7.1-public.1 through `runtime-assets.json` and `Initialize-Runtime.ps1`.
 
-The public APK has a new generic signing key. Back up your data before replacing an installation signed with a different key. Never publish the `private` folder.
+The public APK uses the same generic signing key as 1.7.1-public.1, so it can update that public edition. It cannot update private builds signed with a different key. Back up your data before switching signing identities. Never publish the `private` folder.
+
+## Changes in 1.7.2
+
+- Android Canvas wallpaper rendering, native window chrome and frozen-frame dragging/resizing.
+- Background Android windows retain their last frame and resume live display on activation.
+- Initial support for a limited subset of standalone single-Activity APKs in isolated processes, with `.aexe` launch files. Complex commercial APKs are not generally supported.
+- Updated Wine window integration, file dragging and recycle-bin restoration.
+- An on-device Android-window helper can be started over authorized ADB on Android 12+ using `tools/Start-LocalAndroid.ps1`; it lasts until stopped or the device reboots. The PC helper remains available.
 
 ## Compatibility
 

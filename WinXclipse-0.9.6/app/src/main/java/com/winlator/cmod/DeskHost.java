@@ -233,6 +233,8 @@ final class DeskHost extends DeskSurface {
     private volatile int motion;
     private volatile byte[] still;
     private boolean detachedForMotion;
+    private int nativeSequence;
+    void onNativePreview(int seq){if(motion==seq)nativeSequence=seq;}
     byte[] motionFrame(int seq){return seq==motion?still:null;}
     void beginMotion(int seq,boolean reuse){
         if(!active()||minimized||waiting||seq<=0)return;
@@ -256,7 +258,7 @@ final class DeskHost extends DeskSurface {
             android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
             android.view.PixelCopy.request(v,src,b,status->{
                 if(status!=android.view.PixelCopy.SUCCESS||seq!=motion){b.recycle();return;}
-                DeckEngine.work.execute(()->{
+                web.preview.offer(seq,b,()->DeckEngine.work.execute(()->{
                     try{
                         java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
                         if(!b.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,bytes))return;
@@ -266,7 +268,7 @@ final class DeskHost extends DeskSurface {
                             still=data;web.motionReady(seq);
                         });
                     }finally{b.recycle();}
-                });
+                }));
             },new android.os.Handler(Looper.getMainLooper()));
         }catch(RuntimeException|OutOfMemoryError failure){android.util.Log.w("DeskFrame","Frame capture unavailable");}
     }
@@ -285,7 +287,9 @@ final class DeskHost extends DeskSurface {
     }
     void finishMotion(int seq){
         if(seq==0||motion!=seq)return;
-        boolean captured=still!=null;
+        web.preview.finish(seq);
+        boolean captured=still!=null||nativeSequence==seq;
+        nativeSequence=0;
         motion=0;still=null;detachedForMotion=false;
         if(active()&&!minimized)placeGuest();
         com.winlator.cmod.widget.XServerView v=activity.getXServerView();
@@ -450,6 +454,7 @@ final class DeskHost extends DeskSurface {
     // changes only. No screenshots, polling thread or extra guest process.
     private android.graphics.Rect client;
     private boolean whole,waiting;
+    private final DeskChrome chrome=new DeskChrome(this);
     private String identity="";
     private final java.util.concurrent.atomic.AtomicBoolean queued=new java.util.concurrent.atomic.AtomicBoolean();
     private int attempts;
@@ -459,7 +464,7 @@ final class DeskHost extends DeskSurface {
         postDelayed(()->{queued.set(false);reframe();},58);
     }
     void whole(boolean show) {
-        whole=show; identity="";
+        whole=show; identity="";chrome.whole(show);
         if(show){client=null;waiting=false;web.desktopReady();if(!minimized){placeGuest();activity.resumeDeckInput();}}
         else reframe();
     }
@@ -500,7 +505,8 @@ final class DeskHost extends DeskSurface {
         return null;
     }
     // Active surfaces and covered-window previews must use the same origin.
-    private static WineFrame frameFor(Window w,String exe,XServer server){
+    private WineFrame frameFor(Window w,String exe,XServer server){
+        if(chrome.bare(w))return WineFrame.NONE;
         int width=w.getWidth(),height=w.getHeight();
         if(height<75||width<120)return WineFrame.NONE;
         if(width>=server.screenInfo.width && height>=server.screenInfo.height
@@ -560,6 +566,7 @@ final class DeskHost extends DeskSurface {
             caption=windowTitle(w);
             int l=w.getRootX(),t=w.getRootY(),rw=w.getWidth(),rh=w.getHeight();
             frame=frameFor(w,exe,s);
+            chrome.consider(w,frame,s);
             r=new android.graphics.Rect(l+frame.side,t+frame.top,l+rw-frame.side,t+rh-frame.side);
             // Popups, file pickers and dropdowns can extend beyond the client.
             // Keep them reachable without zooming into a floating tooltip.
@@ -620,7 +627,7 @@ final class DeskHost extends DeskSurface {
 
 
     void dispose() {
-        closed = true; finishMotion(motion); cached.clear();taskIds=java.util.Collections.emptySet();
+        closed = true; chrome.clear(); finishMotion(motion); cached.clear();taskIds=java.util.Collections.emptySet();
         if(!web.returnHome(this)){removeView(web);web.destroy();}
     }
 }

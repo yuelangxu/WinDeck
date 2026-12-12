@@ -920,6 +920,10 @@ final class DeskStorage {
     }
 
     private static void inspectOrPurge(Path bin, boolean purge) throws IOException {
+        inspectOrPurge(bin, purge, null);
+    }
+
+    private static void inspectOrPurge(Path bin, boolean purge, Path published) throws IOException {
         Files.walkFileTree(bin, new SimpleFileVisitor<Path>() {
             private void check(Path child, BasicFileAttributes seen) throws IOException {
                 if (!child.startsWith(bin) || seen.isSymbolicLink() || seen.isOther() ||
@@ -938,6 +942,16 @@ final class DeskStorage {
             @Override public FileVisitResult visitFile(Path file, BasicFileAttributes a) throws IOException {
                 check(file, a);
                 if (!a.isRegularFile() || !Files.isReadable(file)) throw invalid();
+                if (purge && published != null) {
+                    // The guest or another Android app may have edited either tree since publication.
+                    // Never delete a changed file, or one newly added to a recycled directory.
+                    Path restored = published.resolve(bin.relativize(file));
+                    BasicFileAttributes dest = attrs(restored.toFile());
+                    if (!restored.toFile().equals(restored.toFile().getCanonicalFile()) ||
+                            !dest.isRegularFile() || a.size() != dest.size() ||
+                            !MessageDigest.isEqual(digest(restored, dest, null), digest(file, a, null)) ||
+                            !unchanged(dest, attrs(restored.toFile()))) throw conflict();
+                }
                 if (purge) Files.delete(file);
                 return FileVisitResult.CONTINUE;
             }
@@ -947,6 +961,11 @@ final class DeskStorage {
                 if (purge) {
                     if (!Files.isDirectory(dir, NOFOLLOW_LINKS) ||
                             !dir.toFile().equals(dir.toFile().getCanonicalFile())) throw invalid();
+                    if (published != null) {
+                        Path restored = published.resolve(bin.relativize(dir));
+                        if (!Files.isDirectory(restored, NOFOLLOW_LINKS) ||
+                                !restored.toFile().equals(restored.toFile().getCanonicalFile())) throw conflict();
+                    }
                     Files.delete(dir);
                 }
                 return FileVisitResult.CONTINUE;
@@ -954,24 +973,56 @@ final class DeskStorage {
         });
     }
 
-    private String restore(String token) throws IOException {
+    /** A plain Restore uses the recorded location. A drag names only the destination
+     * folder and optionally a replacement leaf. Never treat the old path as the source. */
+    private JSONObject restore(JSONObject request) throws IOException, JSONException {
+        String token = request.getString("token");
+        if (!TOKEN.matcher(token).matches()) throw invalid();
         String path = recycle.getString(token, "");
         if (path.isEmpty()) throw new Problem("missing", "This item is no longer in the Recycle Bin.");
+        if (SHARED.equals(rootId(path)) && !sharedWrite())
+            throw new Problem("permission", "Allow storage access to restore this item.");
         File hidden = trashFile(path, token);
-        attrs(hidden);
-        // Restoring an existing Android name must also work when it is not a valid *new* Windows name.
-        if (!visible(leaf(path))) throw invalid();
-        checkDestination(parent(path), leaf(path));
-        File dest = new File(writableFolder(parent(path)), leaf(path));
-        if ("library/Downloads".equals(path) && storageRoot(path)) {
-            String unique = duplicateName(dest.getParentFile(), dest);
-            dest = new File(dest.getParentFile(), unique);
-            path = LIBRARY + "/" + unique;
+        BasicFileAttributes before = attrs(hidden);
+        String expected = recycle.getString("@" + token, null);
+        if (!hidden.equals(hidden.getCanonicalFile()) ||
+                (expected != null && !expected.equals(identity(before)))) throw conflict();
+
+        boolean drop = request.has("dest");
+        if (request.has("name") && !drop) throw invalid();
+        String folder = drop ? request.getString("dest") : parent(path);
+        String name = request.has("name") ? newName(request.getString("name")) : leaf(path);
+        // Some pre-existing Android names cannot be newly created through Explorer.
+        if (!visible(name)) throw invalid();
+        if (!folder.equals(parent(path))) newName(name);
+        checkDestination(folder, name);
+        File dir = writableFolder(folder);
+        File dest = new File(dir, name);
+        if (!drop && "library/Downloads".equals(path) && storageRoot(path)) {
+            name = duplicateName(dir, dest);
+            dest = new File(dir, name);
         }
-        if (Files.exists(dest.toPath(), NOFOLLOW_LINKS)) throw new FileAlreadyExistsException(leaf(path));
-        Files.move(hidden.toPath(), dest.toPath());
+        String id = folder + "/" + name;
+        if (id.length() > 4096 || id.split("/", -1).length > 96) throw invalid();
+        if (Files.exists(dest.toPath(), NOFOLLOW_LINKS)) throw new FileAlreadyExistsException(name);
+        if (rootId(path).equals(rootId(id)) || (!external(path) && !external(id))) {
+            Files.move(hidden.toPath(), dest.toPath());
+        } else {
+            // Documents and shared Android storage may be separate mounts. Publish
+            // a complete, verified copy before retiring any part of the bin item.
+            inspectOrPurge(hidden.toPath(), false);
+            copy(hidden, dest);
+            try {
+                if (!unchanged(before, attrs(hidden)) || !path.equals(recycle.getString(token, null)))
+                    throw conflict();
+                inspectOrPurge(hidden.toPath(), true, dest.toPath());
+            } catch (IOException | SecurityException | DirectoryIteratorException unavailable) {
+                return changed(id, "Restored a copy. Check the remaining Recycle Bin item.")
+                        .put("restoredPath", id).put("copiedOnly", true);
+            }
+        }
         recycle.edit().remove(token).remove("@" + token).remove("!" + token).apply();
-        return path;
+        return changed(id, "Restored.").put("restoredPath", id);
     }
 
     private static String duplicateName(File dir, File source) throws IOException {
@@ -1006,14 +1057,17 @@ final class DeskStorage {
         try {
             Files.walkFileTree(src, new SimpleFileVisitor<Path>() {
                 @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes a) throws IOException {
-                    if (!visible(dir.getFileName().toString()) || src.relativize(dir).getNameCount() > 96)
+                    // The validated root may be the hidden UUID of a Recycle Bin item.
+                    if ((!src.equals(dir) && !visible(dir.getFileName().toString())) ||
+                            src.relativize(dir).getNameCount() > 96)
                         throw invalid();
                     Files.createDirectory(target.resolve(src.relativize(dir)));
                     return FileVisitResult.CONTINUE;
                 }
 
                 @Override public FileVisitResult visitFile(Path file, BasicFileAttributes a) throws IOException {
-                    if (!visible(file.getFileName().toString()) || !a.isRegularFile()) throw invalid();
+                    if ((!src.equals(file) && !visible(file.getFileName().toString())) || !a.isRegularFile())
+                        throw invalid();
                     copyFile(file, target.resolve(src.relativize(file)), a);
                     return FileVisitResult.CONTINUE;
                 }
@@ -1272,7 +1326,7 @@ final class DeskStorage {
             case "shortcut": return shortcut(request, path, name);
             case "trashList": return trashList();
             case "emptyTrash": return emptyTrash();
-            case "restore": return changed(restore(request.getString("token")), "Restored.");
+            case "restore": return restore(request);
             case "read": return read(path);
             case "stat": return result().put("entry", entry(path)).put("path", path).put("parent", parent(path));
             case "mkdir":

@@ -48,7 +48,8 @@ static BOOL listed(const WCHAR *s, const WCHAR *const *items, DWORD count) {
 
 // Fail closed when the window's owner or class cannot be identified. A regular
 // editor such as Notepad is an application even if it lives in System32.
-static DWORD identify(HWND h, BOOL sizing) {
+enum { SWITCH_APP = 0, SIZE_APP = 1, FRAME_APP = 2 };
+static DWORD identify(HWND h, int mode) {
     if (!h || h == GetDesktopWindow() || h == GetShellWindow() || !IsWindowVisible(h) ||
         !IsWindowEnabled(h) || h != GetAncestor(h, GA_ROOT) || GetWindow(h, GW_OWNER) ||
         !GetWindowThreadProcessId(h, &pid) || !pid || pid == GetCurrentProcessId() ||
@@ -66,7 +67,9 @@ static DWORD identify(HWND h, BOOL sizing) {
     if (!ok || length < 5 || !same(image + length - 4, L".exe")) return 0;
     DWORD i = length;
     while (i && image[i-1] != '\\' && image[i-1] != '/') --i;
-    if (sizing) {
+    if (mode == FRAME_APP && (same(image+i,L"clock.exe") ||
+        same(image+i,L"winefile.exe") || same(image+i,L"taskmgr.exe"))) return pid;
+    if (mode == SIZE_APP) {
         if (listed(image+i, fixedApps, LEN(fixedApps))) return 0;
         // Allow these ordinary Wine tools to resize without adding them to
         // the global switch/close list.
@@ -79,7 +82,7 @@ static DWORD identify(HWND h, BOOL sizing) {
     return pid;
 }
 
-static DWORD app(HWND h) { return identify(h, FALSE); }
+static DWORD app(HWND h) { return identify(h, SWITCH_APP); }
 
 static BOOL CALLBACK visit(HWND h, LPARAM unused) {
     (void)unused;
@@ -124,13 +127,22 @@ static BOOL number(const WCHAR **cursor, DWORD limit, DWORD *out) {
     return TRUE;
 }
 
+// Remember only the removed bits. Preserve the system menu command path
+// (WM_CLOSE), visible state, active menu and application-owned child windows.
+#define CHROME (WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
+#define STYLE_KEY L"WinDeck.Frame.Original.1"
+#define DELTA_KEY L"WinDeck.Frame.Margins.1"
+static DWORD original(HWND h) {
+    return (DWORD)(ULONG_PTR)GetPropW(h, STYLE_KEY) & CHROME;
+}
 static DWORD resizable(HWND h) {
     if (h != GetForegroundWindow() || IsIconic(h) || IsZoomed(h)) return 0;
     DWORD style = (DWORD)GetWindowLongW(h, GWL_STYLE);
-    if ((style & (WS_THICKFRAME | WS_CAPTION)) != (WS_THICKFRAME | WS_CAPTION) ||
+    DWORD historic = style & WS_CAPTION ? style : original(h);
+    if ((historic & (WS_THICKFRAME | WS_CAPTION)) != (WS_THICKFRAME | WS_CAPTION) ||
         (style & (WS_POPUP | WS_CHILD | WS_DISABLED)) ||
         (GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_DLGMODALFRAME)) return 0;
-    return identify(h, TRUE);
+    return identify(h, SIZE_APP);
 }
 
 static BOOL nearSize(LONG x, LONG y) {
@@ -202,6 +214,130 @@ static DWORD resizeWindow(const WCHAR *args) {
     return SetWindowPos(h, NULL, x, y, width, height, flags) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
 }
 
+// Temporary changes to ordinary top-level windows in the Wine desktop.
+// The app remains the owner of its menu, client area and input processing.
+typedef struct {
+    LONG w, h, cw, ch, left, top, menu;
+    DWORD style;
+} Metrics;
+typedef struct {
+    DWORD version, hwnd, restore, error;
+    Metrics before, after;
+} FrameReply;
+static FrameReply reply;
+static RECT bounds, body, barItem;
+static POINT origin;
+static MENUBARINFO bar;
+static BOOL metrics(HWND h, Metrics *m) {
+    if (!GetWindowRect(h, &bounds) || !GetClientRect(h, &body)) return FALSE;
+    origin.x = body.left; origin.y = body.top;
+    if (!ClientToScreen(h, &origin)) return FALSE;
+    m->w = bounds.right - bounds.left; m->h = bounds.bottom - bounds.top;
+    m->cw = body.right - body.left; m->ch = body.bottom - body.top;
+    m->left = origin.x - bounds.left; m->top = origin.y - bounds.top;
+    m->style = (DWORD)GetWindowLongW(h, GWL_STYLE);
+    m->menu = 0;
+    if (GetMenu(h)) {
+        bar.cbSize = sizeof(bar);
+        if (GetMenuBarInfo(h, OBJID_MENU, 0, &bar) && bar.rcBar.top >= bounds.top &&
+            bar.rcBar.top < origin.y && bar.rcBar.bottom > bar.rcBar.top)
+            m->menu = origin.y - bar.rcBar.top;
+        else if (GetMenuItemRect(h, GetMenu(h), 0, &barItem) &&
+                 barItem.top >= bounds.top && barItem.top < origin.y)
+            m->menu = origin.y - barItem.top;
+        else m->menu = GetSystemMetrics(SM_CYMENU);
+    }
+    return m->cw > 0 && m->ch > 0 && m->w >= m->cw && m->h >= m->ch &&
+        m->w <= 32767 && m->h <= 32767 && m->menu >= 0 && m->menu <= m->top;
+}
+static BOOL reflow(HWND h, DWORD bits, LONG w, LONG height) {
+    DWORD style = (DWORD)GetWindowLongW(h, GWL_STYLE);
+    SetLastError(0);
+    if (!SetWindowLongW(h,GWL_STYLE,(LONG)((style & ~CHROME) | (bits & CHROME))) && GetLastError())
+        return FALSE;
+    return SetWindowPos(h,NULL,0,0,w,height,SWP_FRAMECHANGED | SWP_NOMOVE |
+        SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+}
+static void forgetFrame(HWND h) {
+    RemovePropW(h,STYLE_KEY);
+    RemovePropW(h,DELTA_KEY);
+}
+static DWORD setFrame(HWND h, BOOL restore) {
+    Metrics *m = &reply.before, *a = &reply.after;
+    DWORD id = identify(h,FRAME_APP);
+    DWORD ex = (DWORD)GetWindowLongW(h,GWL_EXSTYLE);
+    if (!id || IsIconic(h) || IsZoomed(h) || (ex & (WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE |
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_STATICEDGE)) ||
+            (!restore && h != GetForegroundWindow())) return ERROR_NOT_FOUND;
+    static DWORD_PTR pong;
+    if (!SendMessageTimeoutW(h, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT,
+            350, &pong)) return ERROR_TIMEOUT;
+    if (!metrics(h,m) || (m->style & (WS_POPUP | WS_CHILD | WS_DISABLED))) return ERROR_INVALID_DATA;
+    DWORD bits = original(h);
+    DWORD margin = (DWORD)(ULONG_PTR)GetPropW(h,DELTA_KEY);
+    LONG w, height;
+    HMENU menu = GetMenu(h);
+    if (restore) {
+        if (!bits || !margin || (m->style & WS_CAPTION)) return ERROR_NOT_FOUND;
+        w = m->w + LOWORD(margin);
+        height = m->h + HIWORD(margin);
+    } else {
+        if (bits || margin || (m->style & WS_CAPTION) != WS_CAPTION ||
+                m->left <= 0 || m->top - m->menu < 12 || m->cw < 80 || m->ch < 20)
+            return ERROR_NOT_SUPPORTED;
+        w = m->cw; height = m->ch + m->menu;
+        if (w >= m->w || height >= m->h) return ERROR_INVALID_DATA;
+    }
+    if (id != identify(h,FRAME_APP) || m->style != (DWORD)GetWindowLongW(h,GWL_STYLE) ||
+        (!restore && h != GetForegroundWindow())) return ERROR_NOT_FOUND;
+    if (!restore) {
+        if (!SetPropW(h,STYLE_KEY,(HANDLE)(ULONG_PTR)(m->style & CHROME))) return ERROR_ACCESS_DENIED;
+        if (!SetPropW(h,DELTA_KEY,(HANDLE)(ULONG_PTR)MAKELONG(m->w-w,m->h-height))) {
+            forgetFrame(h); return ERROR_ACCESS_DENIED;
+        }
+    }
+    // The actual client dimensions, not a particular font/theme, are the invariant.
+    BOOL changed = reflow(h,restore ? bits : 0,w,height);
+    BOOL measured = metrics(h,a);
+    if (changed && measured && GetMenu(h)==menu && a->cw==m->cw && a->ch==m->ch &&
+            a->menu==m->menu && (a->style & CHROME)==(restore ? bits : 0) &&
+            (restore || (!a->left && a->top==a->menu && a->w==a->cw && a->h==a->ch+a->menu))) {
+        if (restore) forgetFrame(h);
+        RedrawWindow(h,NULL,NULL,RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN);
+        return ERROR_SUCCESS;
+    }
+    static DWORD owner;
+    if (GetWindowThreadProcessId(h,&owner) && owner==id) {
+        reflow(h,m->style,m->w,m->h);
+        if (!restore) forgetFrame(h);
+    }
+    return ERROR_INVALID_DATA;
+}
+
+// One bounded, nonce-scoped binary reply, published after the geometry settles.
+static DWORD frameWindow(const WCHAR *args, BOOL restore) {
+    static WCHAR temp[64], dest[64];
+    static DWORD written;
+    if (!GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"wine_get_version")) return ERROR_NOT_SUPPORTED;
+    static const WCHAR *s;
+    s=args;
+    if (!number(&s,MAXDWORD,&reply.hwnd) || !space(*s)) return ERROR_INVALID_PARAMETER;
+    s=skip(s);
+    if (lstrlenW(s)!=14) return ERROR_INVALID_PARAMETER;
+    for (int i=0;i<14;i++) if (!((s[i]>=L'0' && s[i]<=L'9') || (s[i]>=L'a' && s[i]<=L'f')))
+        return ERROR_INVALID_PARAMETER;
+    lstrcpyW(dest,L"D:\\.launch\\"); lstrcatW(dest,s);
+    lstrcpyW(temp,dest); lstrcatW(dest,L".frame"); lstrcatW(temp,L".pending");
+    HANDLE f=CreateFileW(temp,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (f==INVALID_HANDLE_VALUE) return GetLastError();
+    reply.version=1; reply.restore=(DWORD)restore;
+    reply.error=setFrame((HWND)(ULONG_PTR)reply.hwnd,restore);
+    BOOL complete=WriteFile(f,&reply,sizeof(reply),&written,NULL) && written==sizeof(reply);
+    CloseHandle(f);
+    if (!complete || !MoveFileW(temp,dest)) { DeleteFileW(temp); return ERROR_WRITE_FAULT; }
+    return reply.error;
+}
+
 /* One-use path transport for the 51-byte WinHandler protocol. The original
    directory and UTF-16 filename survive even with a long, non-ASCII name. */
 static WCHAR path[4097],work[4097],line[4600],request[80],msiexec[MAX_PATH];
@@ -257,9 +393,11 @@ static DWORD run(void) {
     s = skip(s);
     if (lstrlenW(s)==25 && CompareStringOrdinal(s,5,L"/run ",5,TRUE)==CSTR_EQUAL)return launch(s+5);
     BOOL sizing = s[0] == L'/' && (s[1] == L's' || s[1] == L'S') && space(s[2]);
-    if (sizing) SetProcessDPIAware();
+    BOOL frame = s[0] == L'/' && (s[1] == L'b' || s[1] == L'r') && space(s[2]);
+    if (sizing || frame) SetProcessDPIAware();
     HWND shell = GetShellWindow();
     if (shell) GetWindowThreadProcessId(shell, &shellPid);
+    if (frame) return frameWindow(s+2,s[1] == L'r');
     if (sizing) return resizeWindow(s+2);
     front = GetForegroundWindow();
     if (same(s,L"/close")) {

@@ -1,6 +1,13 @@
 package com.winlator.cmod;
 
 import android.content.Context;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Binder;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.hardware.display.DisplayManager;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
@@ -23,6 +30,10 @@ import android.view.Surface;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -36,10 +47,112 @@ import java.util.function.Consumer;
 
 /**
  * Local client for the official scrcpy 4.0 server running as the authorized ADB shell.
- * ADB reverse + forward tunnel, H.264 with stream and frame metadata, no audio or clipboard.
+ * A UID-bound on-device Binder delivery or an ADB tunnel. H.264, no audio or clipboard.
  * See Genymobile/scrcpy v4.0: DesktopConnection, Streamer and ControlMessageReader.
  */
-final class DeskStream implements AutoCloseable {
+public final class DeskStream implements AutoCloseable {
+    private static final ConcurrentHashMap<String,LocalRequest> requests=new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String,LocalRequest> live=new ConcurrentHashMap<>();
+    private volatile LocalRequest local;
+
+    // Sent only from the shell's explicit Close action, never on minimize,
+    // Activity teardown, decoder errors or a generic stream disconnect.
+    static void markExplicitClose(String packageName) {
+        if(packageName==null)return;
+        LocalRequest r=live.remove(packageName);
+        if(r!=null)Log.i(TAG,"CLOSE "+r.nonce);
+    }
+
+    /** A shell may answer a one-use request, never initiate a launch or select a package. */
+    public static final class LocalBridge extends ContentProvider {
+        @Override public boolean onCreate(){return true;}
+        @Override public Bundle call(String method,String arg,Bundle extras){
+            if(Binder.getCallingUid()!=SHELL_UID)throw new SecurityException("ADB shell only");
+            Bundle response=new Bundle();
+            LocalRequest r=arg==null?null:requests.get(arg);
+            boolean ok=r!=null && r.answer(method,extras);
+            response.putBoolean("ok",ok);
+            if(ok && "claim".equals(method))response.putString("pkg",r.pkg);
+            response.putInt("uid",android.os.Process.myUid());
+            return response;
+        }
+        @Override public String getType(Uri uri){return null;}
+        @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String order){return null;}
+        @Override public Uri insert(Uri uri,ContentValues values){return null;}
+        @Override public int update(Uri uri,ContentValues values,String selection,String[] args){return 0;}
+        @Override public int delete(Uri uri,String selection,String[] args){return 0;}
+    }
+    private static final class LocalRequest {
+        final CountDownLatch claimed=new CountDownLatch(1),delivered=new CountDownLatch(1);
+        final String nonce=UUID.randomUUID().toString().replace("-","");
+        final String pkg;
+        LocalRequest(String pkg){this.pkg=pkg;}
+        private boolean cancelled;
+        private int peer;
+        int displayId;
+        ParcelFileDescriptor video,control;
+        synchronized boolean answer(String method, Bundle extras) {
+            if(cancelled)return false;
+            if("claim".equals(method) && peer==0 && Binder.getCallingPid()>0){
+                peer=Binder.getCallingPid();
+                claimed.countDown();
+                return true;
+            }
+            if(peer<=0||peer!=Binder.getCallingPid()||displayId!=0)return false;
+            if("busy".equals(method)||"refused".equals(method)){
+                displayId="busy".equals(method)?-1:-2;
+                delivered.countDown();
+                return true;
+            }
+            if(!"display".equals(method)||extras==null||
+                    video!=null||extras.getInt("screen")<=0)return false;
+            ParcelFileDescriptor frames=extras.getParcelable("frames");
+            ParcelFileDescriptor events=extras.getParcelable("events");
+            if(frames==null||events==null){release(frames);release(events);return false;}
+            displayId=extras.getInt("screen");
+            video=frames;control=events;
+            live.put(pkg,this);
+            delivered.countDown();
+            return true;
+        }
+        synchronized void cancel(){
+            if(cancelled)return;
+            cancelled=true;
+            live.remove(pkg,this);
+            claimed.countDown(); delivered.countDown();
+            release(video);release(control);
+        }
+        private static void release(ParcelFileDescriptor fd){
+            if(fd==null)return;
+            try{Os.shutdown(fd.getFileDescriptor(),OsConstants.SHUT_RDWR);}catch(Exception ignored){}
+            try{fd.close();}catch(IOException ignored){}
+        }
+    }
+    private LocalRequest requestLocal() throws Exception {
+        if(android.os.Build.VERSION.SDK_INT<31)return null;
+        LocalRequest request=new LocalRequest(pkg);
+        local=request;
+        requests.put(request.nonce,request);
+        boolean success=false;
+        try{
+            if(closed.get())throw new IOException("Window closed");
+            Log.i(TAG,"LOCAL "+request.nonce);
+            if(!request.claimed.await(1200,TimeUnit.MILLISECONDS))return null;
+            if(closed.get())throw new IOException("Window closed");
+            Log.i(TAG,"Local bridge claimed request");
+            if(!request.delivered.await(10500,TimeUnit.MILLISECONDS)||closed.get())
+                throw new IOException("Local helper timed out.");
+            if(request.displayId==-1)
+                throw new IOException("Already open on another display.");
+            if(request.displayId<=0)
+                throw new IOException("The on-device helper could not start an independent display");
+            success=true;
+            return request;
+        }finally{
+            requests.remove(request.nonce,request);
+            if(!success){request.cancel();local=null;}
+        }
+    }
     private static final String TAG = "WinDeckScreen";
     private static final int SHELL_UID = 2000;
     private static final int MAX_PACKET = 4 * 1024 * 1024;
@@ -118,13 +231,26 @@ final class DeskStream implements AutoCloseable {
             if (closed.get()) return;
             String scid = socketName.substring(socketName.length() - 8);
             LocalSocketAddress address = new LocalSocketAddress("windeck_" + scid, LocalSocketAddress.Namespace.ABSTRACT);
-            Log.i(TAG, "REQUEST " + scid);
-            video = connect(address, null);
-            Credentials peer = video.getPeerCredentials();
-            // scrcpy accepts the control socket only after sending the video dummy byte.
-            control = connect(address, peer);
-            Log.i(TAG, "Video and control connected, adbd uid=" + peer.getUid() + " pid=" + peer.getPid());
-            screen = awaitScreen(existing);
+            LocalRequest request=requestLocal();
+            final InputStream frames;
+            final OutputStream output;
+            if(request!=null){
+                screen=awaitScreen(existing,request.displayId);
+                frames=new ParcelFileDescriptor.AutoCloseInputStream(request.video);
+                output=new ParcelFileDescriptor.AutoCloseOutputStream(request.control);
+                Log.i(TAG,"Local bridge display verified id="+screen.getDisplayId());
+            }else{
+                if(closed.get())return;
+                Log.i(TAG, "REQUEST " + scid);
+                video = connect(address, null);
+                Credentials peer = video.getPeerCredentials();
+                // scrcpy accepts the control socket only after sending the video dummy byte.
+                control = connect(address, peer);
+                Log.i(TAG, "Video and control connected, adbd uid=" + peer.getUid() + " pid=" + peer.getPid());
+                screen = awaitScreen(existing,0);
+                frames=video.getInputStream();
+                output=control.getOutputStream();
+            }
             main.post(()->{
                 if(closed.get())return;
                 displays.registerDisplayListener(rotationListener,main);
@@ -133,15 +259,16 @@ final class DeskStream implements AutoCloseable {
             if (closed.get()) return;
             // START_APP uses the virtual display without force-stop or fuzzy name lookup.
             byte[] name = pkg.getBytes(StandardCharsets.US_ASCII);
-            OutputStream output = control.getOutputStream();
             output.write(ByteBuffer.allocate(name.length + 2).put((byte) 16).put((byte) name.length).put(name).array());
             Log.i(TAG, "START_APP sent, display=" + screen.getDisplayId());
             writer = new Thread(() -> writeControls(output), "WinDeck-Control");
             writer.start();
-            decode(new DataInputStream(new BufferedInputStream(video.getInputStream(), 65536)));
+            decode(new DataInputStream(new BufferedInputStream(frames, 65536)));
         } catch (Exception e) {
-            finish(e.getMessage()!=null&&e.getMessage().contains("tunnel")?
-                    "The computer helper is not connected. Check ADB and start Android Windows, then select Try again.":
+            finish("Already open on another display.".equals(e.getMessage())?
+                    "This app already has a task on another display. Close it there before opening it here.":
+                    e.getMessage()!=null&&e.getMessage().contains("tunnel")?
+                    "Start Local Android once after restarting the tablet, or connect the PC helper and try again.":
                     "The Android display connection ended. Check the helper or try opening this app on the device.", e);
         } finally {
             finish(null, null);
@@ -195,14 +322,14 @@ final class DeskStream implements AutoCloseable {
         throw new IOException("ADB window tunnel unavailable", last);
     }
 
-    private Display awaitScreen(Set<Integer> existing) throws Exception {
+    private Display awaitScreen(Set<Integer> existing,int expectedId) throws Exception {
         long deadline = SystemClock.elapsedRealtime() + 6000;
         Set<String> logged = new HashSet<>();
         while (!closed.get() && SystemClock.elapsedRealtime() < deadline) {
             Display found = null;
             for (Display candidate : displays.getDisplays()) {
                 int id = candidate.getDisplayId();
-                if (id <= Display.DEFAULT_DISPLAY || existing.contains(id) || !candidate.isValid()) continue;
+                if ((expectedId>0 && id!=expectedId) || id <= Display.DEFAULT_DISPLAY || existing.contains(id) || !candidate.isValid()) continue;
                 Display.Mode mode = candidate.getMode();
                 int w = mode.getPhysicalWidth(), h = mode.getPhysicalHeight();
                 int flags = candidate.getFlags();
@@ -483,6 +610,8 @@ final class DeskStream implements AutoCloseable {
         Thread thread = writer;
         if (thread != null) thread.interrupt();
         controls.clear();
+        LocalRequest request=local;
+        if(request!=null)request.cancel();
         disconnect(connecting);
         disconnect(control);
         disconnect(video);
@@ -491,6 +620,11 @@ final class DeskStream implements AutoCloseable {
             main.post(() -> stopped.accept(message));
         } else {
             Log.i(TAG, "Window stream closed");
+            final Display closing=screen;
+            if(closing!=null)main.postDelayed(()->{
+                if(!closing.isValid())Log.i(TAG,"Dedicated display removed id="+closing.getDisplayId());
+                else Log.w(TAG,"Waiting for Android to release display id="+closing.getDisplayId());
+            },1800);
         }
     }
 

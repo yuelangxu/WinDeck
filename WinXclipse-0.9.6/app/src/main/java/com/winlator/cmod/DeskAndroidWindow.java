@@ -67,6 +67,7 @@ final class DeskAndroidWindow extends TextureView implements TextureView.Surface
         if(on){removeCallbacks(adjust);setTranslationX(-8192f);}
         else place(onTop,left,top,layoutWidth,layoutHeight);
     }
+    boolean canPark(){return !closed&&onTop&&hasPixels&&!held;}
     android.graphics.Bitmap snapshot(){
         if(!hasPixels||!isAvailable()||getWidth()<1)return null;
         int w=Math.min(896,getWidth()),h=Math.max(1,w*getHeight()/getWidth());

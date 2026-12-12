@@ -76,7 +76,12 @@ window.workspace=(()=>{
      if(item.token||!item.writable)return;
      operation('trash',{path:item.path,version:item.version});return
    }
-   if(item.token){if(dest===folderOf(item.path))operation('restore',{token:item.token});else hint('Restore this item before moving it.');return}
+   if(item.token){
+     explorer.restoreDrop(item,dest,name=>{
+       if(dest==='desktop'&&pos!=null)savePosition(desktopKey(name),pos);
+     });
+     return;
+   }
    const normalized=p=>p.replace(/^desktop(?=\/|$)/,'library/Desktop');
    const source=normalized(item.path),target=normalized(dest);
    if(source===target||target.startsWith(source+'/')){hint('Choose a folder outside this item.');return}
@@ -186,7 +191,7 @@ window.workspace=(()=>{
  function canLink(item){
    return !item.root&&!item.token&&!isLink(item)&&(item.dir||!/\.(lnk|url|js|mjs|cjs|jse|vbs|vbe|wsf|wsh|hta|html?|bat|cmd|ps1|sh)$/i.test(item.name))
  }
- function makeLink(subject,dest,here=false){
+ function makeLink(subject,dest,here=false,pos=null){
     let item=subject,kind,target,platform,icon,name;
     if(typeof subject==='string'){
       const id=subject,a=look(id),app=apps.find(v=>v.id===id);name=a.name;icon=a.icon;
@@ -207,7 +212,10 @@ window.workspace=(()=>{
     name=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim().replace(/[. ]+$/,'')||'Shortcut';
     if(!dest)return prompt('Shortcut','A shortcut cannot be placed in this folder. Create it on the desktop instead?','Yes',()=>makeLink(subject,'desktop'),undefined,'app');
     operation('shortcut',{name:name+(here?' - Shortcut':'')+'.wdl',path:dest,link:{kind,target,platform,icon}},
-      r=>{if(dest==='programs')show('system/Programs')});
+      r=>{
+        if(dest==='programs')show('system/Programs');
+        if(dest==='desktop'&&pos!=null&&r.entry?.name)savePosition(desktopKey(r.entry.name),pos);
+      });
  }
  function catalogLink(){
     const w=wins.get('library');if(!w)return;
@@ -278,28 +286,67 @@ window.workspace=(()=>{
     const hit=document.elementFromPoint(e.clientX,e.clientY);
     const el=hit?.closest('[data-drop]');
     let dest=el?.dataset.drop;
-    if(!el&&hit&&(hit===icons||hit===screenEl))dest='desktop';
+    if(!el&&hit&&(hit===icons||hit===screenEl||hit===windowsEl))dest='desktop';
     return {dest,el}
  }
- function drag(source,item,art,name,hold,release){
+ // A menu consumes the compatibility click, not the rest of the pointer
+ // stream. Track the same pointer until release even if the menu takes focus.
+ function drag(source,item,art,name,hold,release,resetClick){
     source.draggable=false;
     source.querySelectorAll('img').forEach(i=>i.draggable=false);
-    let suppress=false;
-    source.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();suppress=false}},true);
-    source.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();if(activeDrag)return;if(!suppress)hold(e);suppress=true};
+    let suppress=false,press;
+    source.addEventListener('click',e=>{
+      if(suppress){e.preventDefault();e.stopImmediatePropagation()}
+    },true);
+    source.addEventListener('keydown',()=>{suppress=false});
+    source.oncontextmenu=e=>{
+      e.preventDefault();e.stopPropagation();
+      if(activeDrag)return;
+      if(press){if(!press.holdOnly)press.reveal(e)}
+      else if(!suppress){suppress=true;hold(e)}
+    };
+    // Touch-action permits a quick vertical swipe in a list. Block native
+    // scrolling after a hold so Chromium doesn't cancel the drag midstream.
+    source.addEventListener('touchmove',e=>{
+      if((press?.held||activeDrag===source)&&e.cancelable)e.preventDefault();
+    },{passive:false});
     source.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0)return;
-      const startX=e.clientX,startY=e.clientY;
+      if(!e.isPrimary||activeDrag||press)return;
       suppress=false;
-      let timer=setTimeout(()=>{if(!activeDrag&&source.isConnected&&!suppress){suppress=true;hold(e)}},535);
-      const stop=()=>{clearTimeout(timer);source.onpointerup=source.onpointermove=source.onpointercancel=source.onlostpointercapture=null};
-      source.setPointerCapture(e.pointerId);
-      source.onpointermove=m=>{
-        if(m.pointerId!==e.pointerId)return;
-        const dx=m.clientX-startX,dy=m.clientY-startY;
+      if(e.button!==0||source.closest('.fx-busy'))return;
+      const id=e.pointerId;
+      // Lists always belong to native scrolling until the user holds still.
+      // Neither selection, scroll direction nor reaching the end arms a drag.
+      const holdOnly=(e.pointerType==='touch'||e.pointerType==='pen')&&!source.classList.contains('icon');
+      const x=e.clientX,y=e.clientY;
+      let closeMenu;
+      function consume(){
+        suppress=true;lastClick=null;resetClick?.();
+      }
+      function reveal(event){
+        if(!press||press.held||activeDrag||!source.isConnected)return;
+        clearTimeout(timer);
+        press.held=true;consume();
+        closeMenu=hold(event);
+      }
+      const timer=setTimeout(()=>reveal(e),535);
+      press={held:false,holdOnly,reveal};
+      function stop(){
+        clearTimeout(timer);press=null;
+        document.removeEventListener('pointermove',move,true);
+        document.removeEventListener('pointerup',up,true);
+        document.removeEventListener('pointercancel',cancel,true);
+        source.removeEventListener('lostpointercapture',cancel);
+        window.removeEventListener('blur',cancel);
+      }
+      function move(m){
+        if(m.pointerId!==id)return;
+        if(!source.isConnected){cancel(m);return}
         if(!activeDrag){
-          if(Math.abs(dx)+Math.abs(dy)<10||suppress)return;
-          clearTimeout(timer);suppress=true;activeDrag=source;
+          if(Math.hypot(m.clientX-x,m.clientY-y)<8)return;
+          if(holdOnly&&!press.held){consume();stop();return}
+          clearTimeout(timer);consume();activeDrag=source;
+          closeMenu?.();closeMenu=null;closePop();
           ghost=box('div','drag-preview',pic(art),node('span','',name));
           document.body.append(ghost);frame()
         }
@@ -307,17 +354,44 @@ window.workspace=(()=>{
         ghost.style.transform='translate3d('+m.clientX+'px,'+m.clientY+'px,0)';
         const hit=dropAt(m);
         if(hit.el!==hover){hover?.classList.remove('drop-target');hover=hit.el;hover?.classList.add('drop-target')}
-      };
-      source.onpointercancel=source.onlostpointercapture=()=>{stop();if(activeDrag===source)endDrag()};
-      source.onpointerup=m=>{
-        if(e.pointerId!==m.pointerId)return;
-        stop();if(activeDrag!==source)return;
-        const {dest}=dropAt(m);
-        endDrag();
-        if(item&&dest&&!(dest==='desktop'&&item.path.startsWith('desktop/')))transfer(item,dest,m.ctrlKey,position(m.clientX,m.clientY));
-        else if(release)release(m,dest);
       }
+      function cancel(m){
+        if(m.pointerId!=null&&m.pointerId!==id)return;
+        consume();stop();closeMenu?.();
+        if(activeDrag===source)endDrag();
+      }
+      function up(m){
+        if(id!==m.pointerId)return;
+        if(!activeDrag&&Math.hypot(m.clientX-x,m.clientY-y)>=8)consume();
+        stop();if(activeDrag!==source)return;
+        const {dest,el}=dropAt(m);
+        endDrag();
+        if(!source.isConnected)return;
+        const pos=dest==='desktop'&&!el?position(m.clientX,m.clientY):null;
+        if(item&&dest&&!(release&&dest==='desktop'&&!item.token&&folderOf(item.path)==='desktop'))
+          transfer(item,dest,m.ctrlKey,pos);
+        else if(release)release(m,dest,pos);
+      }
+      document.addEventListener('pointermove',move,true);
+      document.addEventListener('pointerup',up,true);
+      document.addEventListener('pointercancel',cancel,true);
+      source.addEventListener('lostpointercapture',cancel);
+      window.addEventListener('blur',cancel);
+      source.setPointerCapture?.(id);
     }
+ }
+ function linkableApp(id){
+    return builtIn(id)||packages.has(id)||apps.some(app=>app.id===id);
+ }
+ function launcher(b,id){
+    const rec=look(id),file=files.get(id);
+    if(file?!canLink(file):!linkableApp(id))return false;
+    // Catalog entries are references. Dragging one creates a shortcut and
+    // must never relocate its executable or move a program into the bin.
+    drag(b,null,rec.icon,rec.name,e=>{context(e,id);return closePop},(m,dest,pos)=>{
+      if(dest&&dest!=='recycle')makeLink(file||id,dest,false,pos);
+    });
+    return true;
  }
  function icon(b,k,index,order,grid){
     const f=files.get(k),a=look(k);
@@ -328,26 +402,30 @@ window.workspace=(()=>{
        const now=performance.now();if(lastClick?.key===k&&now-lastClick.time<650){lastClick=null;open(k);return}
        lastClick={key:k,time:now};icons.querySelector('.active')?.classList.remove('active');b.classList.add('active')
     };
-    drag(b,f,a.icon,a.name,e=>context(e,k),(m,dest)=>{
+    drag(b,f,a.icon,a.name,e=>{context(e,k);return closePop},(m,dest)=>{
        if(dest==='recycle'&&!f){
           if(k.startsWith('run_')){const app=apps.find(v=>v.id===k);if(app&&!app.installed)show('library');else hint('This is an installed program shortcut.');}
           else hint('Only files and folders can be recycled.');return;
        }
        if(m.target&&!m.target.isConnected)return;
+       if(!f&&dest&&dest!=='desktop'){
+          if(linkableApp(k)&&dropAt(m).el!==b)makeLink(k,dest);
+          return;
+       }
        if((!dest&&document.elementFromPoint(m.clientX,m.clientY)?.closest('.win'))||dest==='recycle')return;
        const n=position(m.clientX,m.clientY);const swap=order[n];
-       if(swap)state.positions[swap]=index;savePosition(k,n);desktop();
+       if(swap){state.positions=state.positions||{};state.positions[swap]=index}savePosition(k,n);desktop();
     })
  }
  function updatePackages(rows){
     for(const k of packages.keys())records.delete(k);
     packages.clear();
-    for(const r of rows){const k='apk:'+r.pkg;packages.set(k,r);register(k,r.name,'app',r.pkg,'android')}
+    for(const r of rows){const k='apk:'+r.pkg;packages.set(k,r);register(k,r.name,'app',r.isolated?(r.packageName||'Private session'):r.pkg,'android')}
     if(wins.has('android'))redraw('android');
     desktop()
  }
  function android(client){
-    const list=page('Android Apps','Each installed app has an .aexe entry in C:\\Programs. Long-press to locate it.');
+    const list=page('Android Apps','Apps marked (WinDeck) run in isolated sessions. Other apps use the tablet display bridge. Long-press to locate the .aexe file.');
     list.append(items([...packages.keys()]));client.append(list)
  }
  function openMedia(item){
@@ -394,7 +472,7 @@ window.workspace=(()=>{
    const p=packages.get(id)?.path;
    if(p)show(folderOf(p));else hint('C: is unavailable. Start a Windows program first and refresh Android Apps.',5000)
  }
- return {openWith,openMedia,terminalHere,androidFolder,isLink,label,actions,clearFly,makeLink,canLink,sendTo,catalogLink,follow,backend,programFolders,newFolder:()=>newItem(true),sync,reply,overlay:()=>!!(activeDrag||popup),dismiss,full:()=>bin,empty,open:openFile,show,fileMenu:menu,blankMenu,drag,icon,operation,transfer,fileKeys:()=>[...files.keys()],androidKeys:()=>[...packages.keys()],android,apps:updatePackages,linux,output,
+ return {openWith,openMedia,terminalHere,androidFolder,isLink,label,actions,clearFly,makeLink,canLink,sendTo,catalogLink,follow,backend,programFolders,newFolder:()=>newItem(true),sync,reply,overlay:()=>!!(activeDrag||popup),dismiss,full:()=>bin,empty,open:openFile,show,fileMenu:menu,blankMenu,drag,icon,launcher,operation,transfer,fileKeys:()=>[...files.keys()],androidKeys:()=>[...packages.keys()],android,apps:updatePackages,linux,output,
   get clip(){return clipboard},set clip(c){clipboard=c}};
 })();
 

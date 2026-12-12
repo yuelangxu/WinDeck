@@ -111,17 +111,18 @@ final class DeckEngine {
         c.putExtra("deckProfile",String.valueOf(choice));
     }
     static void ensureFiles(Context ctx) throws IOException {
+        Files.createDirectories(new File(library(ctx),".launch").toPath());
         for(String path:new String[]{"Bench/Orbit.exe","Bench/D3D11.exe","Bench/WinSwitch.exe","Puzzles/Fifteen.exe","Puzzles/Mines.exe","Puzzles/LICENCE.txt"}) {
             File f=new File(library(ctx),path);
             Files.createDirectories(f.getParentFile().toPath());
-            if(f.isFile() && (!path.startsWith("Bench/") || prefs(ctx).getInt("probeRevision",0)==6))continue;
+            if(f.isFile() && (!path.startsWith("Bench/") || prefs(ctx).getInt("probeRevision",0)==7))continue;
             File stage=File.createTempFile("wdlib", ".tmp",ctx.getFilesDir());
             try (InputStream in=ctx.getAssets().open("deck/"+f.getName())) {
                 Files.copy(in,stage.toPath(),StandardCopyOption.REPLACE_EXISTING);
                 Files.move(stage.toPath(),f.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             } finally {stage.delete();}
         }
-        prefs(ctx).edit().putInt("probeRevision",6).apply();
+        prefs(ctx).edit().putInt("probeRevision",7).apply();
     }
     // Prefix architecture is immutable. The app's D: library is portable,
     // but users' registries, installed programs and saves on C: stay separate.

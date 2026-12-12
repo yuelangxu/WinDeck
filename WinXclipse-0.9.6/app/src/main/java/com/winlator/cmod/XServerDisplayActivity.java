@@ -1025,7 +1025,9 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
                 }
                 if (!winStarted[0] && window.isApplicationWindow()
                         && (bionicLauncher == null || !bionicLauncher.isPreparingPrefix())) {
-                    xServerView.getRenderer().setCursorVisible(true);
+                    // Android already renders the physical pointer. A second X11 cursor
+                    // would stay in preview frames when the user leaves the window.
+                    xServerView.getRenderer().setCursorVisible(deskHost == null);
                     if (deskHost == null) preloaderDialog.closeOnUiThread();
                     winStarted[0] = true;
                     if (deskHost != null && shortcut == null && "explorer.exe".equalsIgnoreCase(window.getClassName())) {
@@ -1093,6 +1095,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
             @Override
             public void onModifyWindowProperty(Window window, Property property) {
                 if(deskHost!=null&&window.attributes.isMapped()&&(property.name==com.winlator.cmod.xserver.Atom.getId("WM_NAME")
+                        ||property.name==com.winlator.cmod.xserver.Atom.getId("_NET_WM_HWND")
                         ||property.name==com.winlator.cmod.xserver.Atom.getId("_NET_WM_NAME")))deskHost.scheduleFrame();
                 changeFrameRatingVisibility(window, property);
             }

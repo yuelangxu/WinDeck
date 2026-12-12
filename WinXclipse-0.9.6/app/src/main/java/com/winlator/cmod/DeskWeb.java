@@ -17,6 +17,8 @@ import org.json.*;
 @SuppressWarnings("SetJavaScriptEnabled")
 final class DeskWeb extends WebView {
     private static final String ORIGIN="https://desktop.windeck.invalid/";
+    final DeskBackdrop backdrop;
+    final DeskMotion preview;
     private DeckFragment page;
     private volatile DeskHost host;
     private Activity activity;
@@ -41,16 +43,72 @@ final class DeskWeb extends WebView {
         storage=new DeskStorage(owner);
         if(browser!=null)browser.useActivity(owner);
     }
+    private final Map<String,GuestPane> guests=new HashMap<>();
+    // Keep a still for the desktop only when a native view loses focus.
+    // The page supplies z-order and clipping. A moving window uses DeskMotion,
+    // never this background image. No persistent files or periodic redraws.
+    private final Map<String,String> pendingFrames=new HashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String,byte[]> parkedFrames=new java.util.concurrent.ConcurrentHashMap<>();
+    private void forgetFrame(String id){
+        String old=pendingFrames.remove(id);
+        if(old!=null)parkedFrames.remove(old);
+    }
+    private void park(String id, android.graphics.Bitmap still, boolean ownsCopy){
+        if(still==null||disposed)return;
+        forgetFrame(id);
+        String token=UUID.randomUUID().toString();
+        pendingFrames.put(id,token);
+        DeckEngine.work.execute(()->{
+            try{
+                ByteArrayOutputStream buf=new ByteArrayOutputStream();
+                if(!still.compress(android.graphics.Bitmap.CompressFormat.PNG,100,buf))return;
+                byte[] data=buf.toByteArray();
+                post(()->{
+                    if(disposed||!token.equals(pendingFrames.get(id)))return;
+                    parkedFrames.put(token,data);
+                    send("parked",new JSONArray().put(id).put(token));
+                });
+            }catch(RuntimeException|OutOfMemoryError error){
+                android.util.Log.w("DeskWeb","Background frame unavailable");
+            }finally{if(ownsCopy)still.recycle();}
+        });
+    }
+    private void stopGuest(String id){
+        forgetFrame("isolated:"+id);
+        GuestPane p=guests.remove(id);
+        if(p!=null)p.close();
+    }
+    private void openGuest(GuestApps entry){
+        if(disposed||activity.isFinishing()||activity.isDestroyed())return;
+        if(!guests.containsKey(entry.key)){
+            if(guests.size()>=3){message("Close a WinDeck APK window first.");return;}
+            GuestPane pane=new GuestPane(getContext(),entry,reason->{
+                forgetFrame("isolated:"+entry.key);
+                guests.remove(entry.key);
+                send("guestError",new JSONArray().put(entry.key).put(reason));
+            });
+            guests.put(entry.key,pane);
+            send("guestOpen",new JSONArray().put(entry.key).put(entry.name));
+            pane.start();
+        }else send("guestOpen",new JSONArray().put(entry.key).put(entry.name));
+    }
     private volatile byte[] androidStill;
     private volatile int androidSequence;
     private final Map<String,DeskAndroidWindow> androidWindows=new HashMap<>();
     private void closeAndroid(String pkg){
+        forgetFrame("native:"+pkg);
         DeskAndroidWindow window=androidWindows.remove(pkg);
         if(window!=null)window.release();
     }
     private void launchAndroid(String pkg){
         if(disposed||pkg==null||getParent()==null||!isShown()||!(ORIGIN+"index.html").equals(getUrl()))return;
         Activity owner=activity;
+        if(pkg.startsWith(GuestApps.PREFIX)){
+            DeckEngine.work.execute(()->{
+                try{GuestApps g=GuestApps.get(owner,pkg);post(()->openGuest(g));}
+                catch(Exception e){post(()->message("This WinDeck APK is not available."));}
+            });return;
+        }
         DeckEngine.work.execute(()->{
             JSONArray apps=DeskAndroid.apps(owner);
             for(int i=0;i<apps.length();i++){
@@ -76,8 +134,14 @@ final class DeskWeb extends WebView {
         });
     }
     private void attach(android.view.ViewGroup frame){
+        preview.reset();
         if(getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)getParent()).removeView(this);
-        frame.addView(this,-1,-1);
+        frame.addView(this,-1,-1);backdrop.attachBelow(this);
+        for(GuestPane pane:guests.values()){
+            if(pane.getParent()!=null)((android.view.ViewGroup)pane.getParent()).removeView(pane);
+            pane.setVisibility(INVISIBLE);
+        }
+        post(()->send("guestLayout",0));
         for(DeskAndroidWindow win:androidWindows.values())win.attach(frame);
         if(browser!=null){
             if(browser.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browser.getParent()).removeView(browser);
@@ -89,7 +153,7 @@ final class DeskWeb extends WebView {
         DeskWeb w=pendingWeb==null?null:pendingWeb.get();
         String token=target.activity.getIntent().getStringExtra("deckHandoff");
         if(w==null||token==null||!token.equals(w.handoff)||w.disposed||w.page==null||!(w.getParent() instanceof android.view.ViewGroup)){
-            DeskWeb fresh=new DeskWeb(target.activity,target);target.addView(fresh,-1,-1);return fresh;
+            DeskWeb fresh=new DeskWeb(target.activity,target);target.addView(fresh,-1,-1);fresh.backdrop.attachBelow(fresh);return fresh;
         }
         pendingWeb=null;w.handoff=null;
         w.homePage=w.page;w.page=null;w.homeFrame=(android.view.ViewGroup)w.getParent();
@@ -127,7 +191,9 @@ final class DeskWeb extends WebView {
         super(new MutableContextWrapper(c));this.page=owner;this.host=host;activity=(Activity)c;
         sounds=new DeskSounds(activity);
         settings=new DeskSettings(activity);storage=new DeskStorage(activity);
-        setBackgroundColor(Color.rgb(18,103,169));
+        preview=new DeskMotion(this);
+        backdrop=new DeskBackdrop(getContext(),this::wallReady);
+        setBackgroundColor(DeskBackdrop.BASE);
         setVerticalScrollBarEnabled(false);setHorizontalScrollBarEnabled(false);
         WebSettings s=getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(false);
         s.setAllowContentAccess(false);s.setAllowFileAccess(false);s.setBlockNetworkLoads(true);
@@ -145,6 +211,12 @@ final class DeskWeb extends WebView {
                 String url=r.getUrl().toString();
                 if(url.startsWith(ORIGIN)){
                     String f=url.substring(ORIGIN.length());
+                    if(f.startsWith("parked/")){
+                        byte[] bytes=parkedFrames.remove(f.substring(7));
+                        return new WebResourceResponse("image/png",null,200,"OK",
+                            Collections.singletonMap("Cache-Control","no-store"),
+                            new ByteArrayInputStream(bytes==null?new byte[0]:bytes));
+                    }
                     if(f.startsWith("labframe/")){
                         DeskLab current=lab;
                         byte[] bytes=current==null?null:current.frame(f);
@@ -205,6 +277,14 @@ final class DeskWeb extends WebView {
         if(loaded&&!disposed)evaluateJavascript("window.shell&&shell."+function+"("+
             (arg instanceof String?JSONObject.quote((String)arg):String.valueOf(arg))+")",null);
     }
+    private void wallReady(){
+        if(disposed||!loaded)return;
+        String wall=DeckEngine.prefs(activity).getString("wall","aero");
+        boolean nativeWall=backdrop.select(wall);
+        setBackgroundColor(nativeWall?Color.TRANSPARENT:DeskBackdrop.BASE);
+        send("wallReady",new JSONArray().put(nativeWall).put(backdrop.failed()));
+    }
+    void nativeReady(int seq){if(host!=null)host.onNativePreview(seq);send("nativeReady",seq);}
     void motionReady(int seq){send("motionReady",seq);}
     void repaint(int id){send("repaint",id);}
     void viewport(int id,String exe,String caption,int w,int h,java.util.Set<Integer> open, boolean dialog){
@@ -226,7 +306,11 @@ final class DeskWeb extends WebView {
             o.put("driver",p.getString(DeckEngine.useBox(activity)?"driverBox":"driverArm","System"));
             o.put("api",api==0?"Unknown":(api>>22)+"."+((api>>12)&1023));
             o.put("box",DeckEngine.useBox(activity)).put("old",DeckEngine.needsBox());
-            o.put("skin",p.getString("skin","aero")).put("wall",p.getString("wall","aero"));
+            String wall=p.getString("wall","aero");
+            boolean nativeWall=backdrop.select(wall);
+            setBackgroundColor(nativeWall?Color.TRANSPARENT:DeskBackdrop.BASE);
+            o.put("nativeWall",nativeWall).put("wallFallback",backdrop.failed());
+            o.put("skin",p.getString("skin","aero")).put("wall",wall);
             o.put("profile",(profile==0?"Auto · ":"")+DeckEngine.names[DeckEngine.effective(activity,profile)]);
             o.put("battery",activity.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
             o.put("space",activity.getFilesDir().getUsableSpace()/(1024*1024));
@@ -405,7 +489,14 @@ final class DeskWeb extends WebView {
                     preparing=false;if(disposed)return;
                     send("openingFile","");
                     if(selected!=storage){message("The workspace changed. Open the file again.");return;}
-                    if(apk){DeskAndroid.install(activity,packageFile);return;}
+                    if(apk){
+                        GuestApps.choose(activity,packageFile,saved->{
+                            if(disposed)return;
+                            action("androidApps","");
+                            openGuest(saved);
+                        });
+                        return;
+                    }
                     if(page!=null)page.run(path);
                     else if(host!=null)host.launchExtra((path.startsWith("C:/")?path:"D:/"+path).replace('/','\\'));
                 });
@@ -528,7 +619,10 @@ final class DeskWeb extends WebView {
                 Activity owner=activity;DeskStorage selected=storage;
                 DeckEngine.work.execute(()->{
                     try{
-                        JSONArray rows=DeskAndroid.apps(owner);
+                        JSONArray rows=new JSONArray();
+                        GuestApps.append(owner,rows);
+                        JSONArray hostApps=DeskAndroid.apps(owner);
+                        for(int r=0;r<hostApps.length();r++)rows.put(hostApps.get(r));
                         for(int i=0;i<rows.length();i++){
                             JSONObject row=rows.getJSONObject(i);
                             try{row.put("path",selected.ensureAndroidEntry(row.getString("name"),row.getString("pkg")));}
@@ -539,7 +633,8 @@ final class DeskWeb extends WebView {
                 });return;
             }
             case "androidLaunch":launchAndroid(value);return;
-            case "androidClose":closeAndroid(value);return;
+            case "androidClose":DeskStream.markExplicitClose(value);closeAndroid(value);return;
+            case "guestClose":stopGuest(value);return;
             case "androidExternal":DeskAndroid.launch(activity,value);return;
             case "linux":terminal(value);return;
             case "browserDownloads":send("downloadPanel",0);return;
@@ -636,14 +731,37 @@ final class DeskWeb extends WebView {
                     ((DeskSurface)getParent()).layoutForInput(DeskWeb.this,data);
             });
         }
+        @JavascriptInterface public void guestRect(String id,int x,int y,int w,int h){
+            post(()->{
+                if(disposed||!(getParent() instanceof android.view.ViewGroup))return;
+                android.view.ViewGroup parent=(android.view.ViewGroup)getParent();
+                for(Map.Entry<String,GuestPane> entry:guests.entrySet()){
+                    GuestPane pane=entry.getValue();
+                    boolean front=entry.getKey().equals(id)&&w>0&&h>0;
+                    if(!front&&pane.getVisibility()==VISIBLE&&pane.getDrawable() instanceof android.graphics.drawable.BitmapDrawable){
+                        park("isolated:"+entry.getKey(),((android.graphics.drawable.BitmapDrawable)pane.getDrawable()).getBitmap(),false);
+                    }
+                    pane.showAt(parent,x,y,front?w:0,h);
+                }
+            });
+        }
         @JavascriptInterface public void androidRect(String pkg,int x,int y,int w,int h){
             post(()->{
                 if(disposed)return;
-                for(DeskAndroidWindow win:androidWindows.values())
-                    win.place(win.pkg.equals(pkg)&&x>=0&&y>=0&&w<=getWidth()+1&&h<=getHeight()+1,x,y,w,h);
+                for(DeskAndroidWindow win:androidWindows.values()){
+                    boolean front=win.pkg.equals(pkg)&&w>0&&h>0&&x>=0&&y>=0&&w<=getWidth()+1&&h<=getHeight()+1;
+                    if(!front&&win.canPark())park("native:"+win.pkg,win.snapshot(),true);
+                    win.place(front,x,y,w,h);
+                }
             });
         }
         @JavascriptInterface public void browser(int x,int y,int w,int h){post(()->moveBrowser(x,y,w,h));}
+        @JavascriptInterface public void armMotion(int seq,int x,int y,int w,int h,int side,int cap,int foot){
+            post(()->{if(!disposed)preview.arm(activity,seq,x,y,w,h,side,cap,foot);});
+        }
+        @JavascriptInterface public void moveMotion(int seq,int x,int y,int w,int h){
+            post(()->{if(!disposed)preview.move(seq,x,y,w,h);});
+        }
         @JavascriptInterface public void appMotion(String pkg,int seq,int phase){
             post(()->{
                 DeskAndroidWindow win=androidWindows.get(pkg);
@@ -653,14 +771,14 @@ final class DeskWeb extends WebView {
                     if(phase==3){win.hold(true);return;}
                     android.graphics.Bitmap b=win.snapshot();
                     if(b==null)return;
-                    DeckEngine.work.execute(()->{
+                    preview.offer(seq,b,()->DeckEngine.work.execute(()->{
                         try{
                             java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
                             if(!b.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,bytes))return;
                             byte[] data=bytes.toByteArray();
                             post(()->{if(!disposed&&androidSequence==seq){androidStill=data;motionReady(seq);}});
                         }finally{b.recycle();}
-                    });
+                    }));
                 }else if(androidSequence==seq){
                     win.hold(phase==1);
                     if(phase==2){androidSequence=0;androidStill=null;}
@@ -675,6 +793,7 @@ final class DeskWeb extends WebView {
         @JavascriptInterface public void commitFrame(String pkg,int seq,int x,int y,int w,int h){
             post(()->{
                 if(disposed||seq<=0)return;
+                preview.finish(seq);
                 boolean visible=w>1&&h>1&&x>=0&&y>=0&&x+w<=getWidth()+3&&y+h<=getHeight()+3;
                 if(pkg.isEmpty()){
                     if(host!=null)host.commitMotion(seq,x,y,visible?w:0,visible?h:0);return;
@@ -705,5 +824,9 @@ final class DeskWeb extends WebView {
         if(lab!=null)lab.dispose();
         if(media!=null)media.dispose();
         new Handler(Looper.getMainLooper()).postDelayed(sounds::release,1300);
+        preview.reset();
+        pendingFrames.clear();parkedFrames.clear();
+        backdrop.dispose();
+        for(GuestPane p:guests.values())p.close();guests.clear();
         for(DeskAndroidWindow w:androidWindows.values())w.release();androidWindows.clear();releaseBrowser();disposed=true;if(probe!=null)probe.close();if(switching)DeckEngine.busy.set(false);removeJavascriptInterface("Desk");super.destroy();}
 }

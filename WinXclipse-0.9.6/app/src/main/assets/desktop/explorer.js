@@ -204,6 +204,9 @@ window.explorer = (() => {
       if(op==='read' && listing)updateFooter();
       if(!result.ok) {
         if(done.isList)after=null;
+        if(result.error==='exists' && done.renameConflict){
+          updateFooter();return done.renameConflict();
+        }
         if(result.error==='permission' && done.needAccess)return done.needAccess();
         if(result.error==='permission' && done.isList) {
           showList({path:done.target,items:[],writable:false},done.index,true);
@@ -259,7 +262,7 @@ window.explorer = (() => {
       if(!target && !res.granted && !res.items.some(i=>i.path==='shared')){
         res.items.push({path:'shared',name:'Android storage',dir:true,root:true,locked:true});
       }
-      const last=preserve ? selected?.path:null,top=preserve ? scroll.scrollTop:0;
+      const last=preserve ? selected:null,top=preserve ? scroll.scrollTop:0;
       if(path!==target&&!permission)call('cue','navigate');
       path=target;listing=res;denied=permission;
       if(canAdd())scroll.dataset.drop=path;else delete scroll.dataset.drop;
@@ -268,7 +271,7 @@ window.explorer = (() => {
          const t=title(path);win.cap.querySelector('span').textContent=t;
          win.cap.querySelector('img').src=pic(folderIcon(path)).src;
       }
-      selected=last ? res.items.find(i=>i.path===last):null;
+      selected=last ? res.items.find(i=>last.token ? i.token===last.token : i.path===last.path):null;
       if(!preserve)search.value='';
       search.placeholder='Search '+title(path);search.disabled=permission;
       notify(); closePopup();
@@ -280,6 +283,7 @@ window.explorer = (() => {
         if(p)crumbs.append(node('span','fx-sep','›'));
         const b=button(p?title(p):'',()=>p===path?editAddress():go(p),'',addressFor(p));
         if(!p)b.append(pic('computer'));
+        if(p&&!['recycle','favorites','libraries'].includes(p))b.dataset.drop=p;
         if(p===path)b.setAttribute('aria-current','page');
         crumbs.append(b);
       }
@@ -356,12 +360,15 @@ window.explorer = (() => {
         const meter=node('div','capacity');const fill=node('div');fill.style.width=clamp((1-item.free/item.capacity)*100,0,100)+'%';
         meter.append(fill);b.append(meter);b.classList.add('volume')
       }
-      const hold=e=>{if(!overlay&&!pending){select(b,item);organize(e.clientX,e.clientY)}};
-      if(!item.root)workspace.drag(b,item,graphic(item),item.name,hold);
+      let previous=-Infinity;
+      const hold=e=>{if(!overlay&&!pending){
+        previous=-Infinity;select(b,item);organize(e.clientX,e.clientY);
+        return closePopup;
+      }};
+      if(!item.root)workspace.drag(b,item,graphic(item),item.name,hold,null,()=>{previous=-Infinity});
       else b.oncontextmenu=e=>{e.preventDefault();hold(e)};
-      let previous=0;
       b.onclick=e=>{if(pending||overlay)return;const now=performance.now();
-         if(item.root||!e.detail||(selected===item&&now-previous<720)){previous=0;openItem(item)}
+         if(item.root||!e.detail||(selected===item&&now-previous<720)){previous=-Infinity;openItem(item)}
          else{previous=now;select(b,item)}
       };
       return b;
@@ -585,6 +592,31 @@ window.explorer = (() => {
         send('trash',{path:item.path,version:item.version},res=>{undo=res.token;changed(res,path,'Moved to the Recycle Bin.');});
       },null,'recycle');
     }
+    // Keep the bin open during a drop. Use its normal write guard and
+    // acknowledgement handling. A move must never be replayed after a timeout.
+    function restoreDrop(item,dest,placed){
+      if(!trash()||!item.token||!dest||dest==='recycle'||pending||overlay||!alive())return;
+      const {token}=item;
+      const done=res=>{
+        closePopup();
+        if(!res.copiedOnly&&token===undo)undo=null;
+        const target=res.restoredPath||res.entry?.path;
+        if(target)placed(leaf(target));
+        hint(res.message||'Restored.',res.copiedOnly?6000:3300);
+        workspace.sync();refresh();
+      };
+      done.renameConflict=()=>{
+        if(overlay)return invalid('That name is already taken. Choose another name.');
+        const input=node('input','fx-field');input.value=item.name;input.maxLength=255;
+        input.autocomplete='off';input.setAttribute('aria-label','New name');
+        dialog('Name already in use','“'+item.name+'” already exists in '+addressFor(dest)+'. Enter another name to keep both items.','Restore',()=>{
+          const name=input.value;
+          if(!name.trim() || name==='.' || name==='..' || /[\\\/\u0000-\u001f]/.test(name))return invalid('Enter a valid file name.');
+          send('restore',{token,dest,name},done);
+        },input,graphic(item));
+      };
+      send('restore',{token,dest},done);
+    }
     function restore(token){
       if(!token)return;
       send('restore',{token},res=>{
@@ -632,8 +664,8 @@ window.explorer = (() => {
        scroll.onpointermove=m=>{if(Math.hypot(m.clientX-x,m.clientY-y)>9)clearTimeout(timer)};
     });
     for(const ev of ['pointerup','pointercancel','pointerleave'])scroll.addEventListener(ev,()=>clearTimeout(timer));
-    current={client,alive,go,reply,refresh};
+    current={client,alive,go,reply,refresh,restoreDrop};
     go(initial);
   }
-  return {mount,graphic,labCandidate,clearUndo:()=>undo=null,afterList:item=>after=item,reply:res=>current?.reply(res),refresh:()=>current?.refresh()};
+  return {mount,graphic,labCandidate,restoreDrop:(...args)=>current?.restoreDrop(...args),clearUndo:()=>undo=null,afterList:item=>after=item,reply:res=>current?.reply(res),refresh:()=>current?.refresh()};
 })();

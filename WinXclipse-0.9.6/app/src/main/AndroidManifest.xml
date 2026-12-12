@@ -158,7 +158,18 @@
             android:process=":driver_probe"
             android:exported="false" />
 
+        <uses-library android:name="android.test.mock" android:required="false" />
+        <service android:name=".GuestApkService"
+            android:process=":apkguest" android:isolatedProcess="true"
+            android:exported="false" />
+
         <!-- FileProvider for sharing files -->
+        <provider
+            android:name="com.winlator.cmod.DeskStream$LocalBridge"
+            android:authorities="${applicationId}.display"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

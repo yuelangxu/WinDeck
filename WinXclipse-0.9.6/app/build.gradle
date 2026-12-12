@@ -10,6 +10,7 @@ plugins {
 tasks.register("prepareKotlinBuildScriptModel"){}
 
 android {
+    useLibrary 'android.test.mock', false
     namespace 'com.winlator.cmod'
 
     // The unfinished console interface is preserved in src/consoleUi.
@@ -65,8 +66,8 @@ android {
         // causing "error=13, Permission denied" at container startup.
         targetSdkVersion 28
 
-        versionCode 171
-        versionName "1.7.1-public.1"
+        versionCode 172
+        versionName "1.7.2-public.1"
 
         ndk {
             abiFilters 'arm64-v8a'
@@ -108,6 +109,7 @@ android {
 
     sourceSets.main.jniLibs.srcDirs = ['src/stockLibs']
     packagingOptions {
+        resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
         jniLibs {
             useLegacyPackaging = true
         }
@@ -135,6 +137,8 @@ dependencies {
     implementation 'androidx.activity:activity-ktx:1.9.0'
     implementation 'androidx.fragment:fragment-ktx:1.8.0'
     implementation files('libs/MidiSynth/MidiSynth.jar')
+    implementation files('libs/dexlib2/dexlib2.jar')
+    implementation 'com.google.guava:guava:33.6.0-jre'
     implementation 'androidx.recyclerview:recyclerview:1.3.2'
     implementation 'com.squareup.retrofit2:retrofit:2.9.0'
     implementation 'com.squareup.retrofit2:converter-gson:2.9.0'

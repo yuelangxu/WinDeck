@@ -31,7 +31,7 @@ public class DeckFragment extends Fragment {
     boolean shellActive(){return web!=null && web.getVisibility()==View.VISIBLE;}
     void desktop(boolean value){
         if(web==null)return;
-        web.setVisibility(value?View.VISIBLE:View.GONE);
+        web.setVisibility(value?View.VISIBLE:View.GONE);web.backdrop.setDesktopVisible(value);
         legacy.setVisibility(value?View.GONE:View.VISIBLE);
         if(value)a().getSupportActionBar().hide();else a().getSupportActionBar().show();
         View decor=a().getWindow().getDecorView();
@@ -181,7 +181,7 @@ public class DeckFragment extends Fragment {
         legacy=base;frame.addView(base,-1,-1);
         try{
             web=new DeskWeb(a(),this);
-            frame.addView(web,-1,-1);
+            frame.addView(web,-1,-1);web.backdrop.attachBelow(web);
             desktop(true);
         }catch(RuntimeException ex){
             android.util.Log.w("WinDeck","System WebView unavailable",ex);

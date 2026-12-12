@@ -13,8 +13,8 @@
 .fx .fx-tiles .volume .fx-type{grid-row:3}
 .fx .fx-tiles .volume .capacity{grid-row:2;height:12px;align-self:center;background:linear-gradient(#eee,#fff,#eee);margin:0 7px;border:1px solid #aaa;display:block}
 .fx .capacity>div{height:100%;background:linear-gradient(#c2f0ff,#66c5f6 40%,#1b90d3 55%,#45bbf1)}
-.fx-name,.fx-tiles .fx-row:not(.volume){touch-action:none}
-.fx-row,.icon,.fx-side button{-webkit-touch-callout:none}
+.fx .fx-row,.item{touch-action:pan-y}
+.fx-row,.icon,.fx-side button,.item{-webkit-touch-callout:none}
 .fx .fx-scroll{padding-bottom:18px}
 .fx .fx-busy::after{pointer-events:none}
 .fx.fx-busy::after{pointer-events:none}
@@ -65,3 +65,5 @@ body.moving #windows .win.glass.dragging{contain:layout paint;box-shadow:0 1px 5
 body.moving #windows .win.glass.dragging>.client{contain:strict;overflow:hidden;min-height:0;min-width:0}
 body.moving #windows .win.glass.dragging>.title,body.moving #bar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .win .client img.held{flex:none;max-width:none;max-height:none;align-self:stretch}
+
+.win .client img.parked{display:block;flex:none;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;pointer-events:none;margin:0;align-self:stretch}

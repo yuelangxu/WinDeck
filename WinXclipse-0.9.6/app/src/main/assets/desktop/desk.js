@@ -60,7 +60,8 @@ function open(id){
 }
 function item(id,small=false){let a=look(id),b=button('',()=>open(id),'item',a.name);
  let label=node('span','',a.name);if(!small)label.append(node('small','',a.action==='get'&&apps.some(v=>v.name===a.name)?'Open · In your library':a.detail));
- b.append(pic(a.icon),label);let hold,x,y,consumed=false;
+ b.append(pic(a.icon),label);if(workspace.launcher(b,id))return b;
+ let hold,x,y,consumed=false;
  b.onpointerdown=e=>{if(e.button!==0)return;consumed=false;x=e.clientX;y=e.clientY;clearTimeout(hold);
    hold=setTimeout(()=>{if(b.isConnected){consumed=true;context(e,id)}},520)};
  b.onpointermove=e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>9)clearTimeout(hold)};
@@ -74,9 +75,12 @@ function content(id,client){
  if(id==='lab'||id.startsWith('lab_')){compatibilityLab.mount(client,id);return}
  if(id==='media'){deskMedia.mount(client);return}
  if(id==='ipa'){deskIos.mount(client);return}
+ if(id.startsWith('isolated:')){
+    client.append(page(look(id).name,'Isolated Android session in WinDeck'));return
+ }
  if(id.startsWith('native:')){
    const p=page(look(id).name,'Connecting to an independent Android display…');
-   p.append(node('p','','Start Android Windows on the connected computer. You may minimize this window while it connects.'));
+   p.append(node('p','','Waiting for the Android display. You can minimize this window while it connects.'));
    client.append(p);return
  }
  let names=apps.map(a=>a.id),gameIds=apps.filter(a=>['arena','games','powder'].includes(look(a.id).icon)).map(a=>a.id);
@@ -104,9 +108,9 @@ function content(id,client){
  for(let d=1;d<=end;d++){let n=node('span','',String(d));n.style.padding='6px 2px';if(d===now.getDate())n.style.cssText+=';background:#136acc;color:white;border-radius:3px';table.append(n)}
  p.append(table,node('hr'),node('p','',now.toLocaleTimeString('en-US',{timeStyle:'short'})+'  ·  '+Intl.DateTimeFormat().resolvedOptions().timeZone));client.append(p);break}
  case 'help':
- p=page('WinDeck 1.7.1','This desktop runs Windows programs locally through Wine. Android remains in control of files, Wi-Fi and device settings.');
- for(let text of ['Tap to open. Drag an icon to move it. Hold for a shortcut menu. Press and hold the wallpaper to change themes.',
- 'Open Downloads, then double-click a trusted EXE or MSI. Hold a ZIP file and choose Extract all. APK files open the Android installer. Use Android Apps to launch installed applications.',
+ p=page('WinDeck 1.7.2','This desktop runs Windows programs locally through Wine. Android remains in control of files, Wi-Fi and device settings.');
+ for(let text of ['Tap to open. Hold an icon to see its menu, then slide to drag it. Drag items out of the Recycle Bin to restore them. Hold the wallpaper to change themes.',
+ 'Open Downloads, then double-click a trusted EXE or MSI. Hold a ZIP file and choose Extract all. APK files offer an isolated WinDeck trial or the tablet installer. Use Android Apps to launch installed applications.',
  'Drag a title to move a window. Pinch anywhere on a floating window or drag an edge or corner to resize. Tap a taskbar button to hide or restore it. Windows apps share one workspace. Save before ending the session.',
  'Minimize a starting program to keep using the desktop. Close cancels its launch. Once the program opens, Close asks just that window to quit. Tap the top-left app icon for full screen and Android Back to return.',
  'Compatibility Lab opens four independent test windows. Hold a trusted .app folder or .macho file in Explorer to inspect it before running. The iOS examples use a limited set of APIs.',
@@ -153,11 +157,22 @@ function signalMotion(w,seq,phase){
 function startMotion(w){
  if(!(isWine(w.id)&&w.id===active||w.id.startsWith('native:')&&!w.failed)||w.opening||w.moving)return;
  const m=w.moving={seq:++movingSeq,ready:false};
- if(w.lastMotion&&performance.now()-w.lastMotion<750&&w.client.querySelector('img.held')){
+ if(w.lastMotion&&!w.lastNative&&performance.now()-w.lastMotion<750&&w.client.querySelector('img.held')){
    signalMotion(w,m.seq,3);m.ready=true;return
+ }
+ if(typeof Desk.armMotion==='function'&&topId===w.id&&!w.el.classList.contains('full')){
+   const q=devicePixelRatio||1,outer=w.el.getBoundingClientRect(),c=w.client.getBoundingClientRect();
+   m.outer=[outer.x,outer.y,outer.width,outer.height];
+   Desk.armMotion(m.seq,...[...m.outer,c.x-outer.x,c.y-outer.y,outer.bottom-c.bottom].map(t=>Math.round(t*q)))
  }
  signalMotion(w,m.seq,0);
  m.fallback=setTimeout(()=>showStill(w,m,null),125)
+}
+function nativeBounds(w,rect){
+ const m=w.moving;if(!m?.native)return false;
+ const q=devicePixelRatio||1;
+ Desk.moveMotion(m.seq,...rect.map(t=>Math.round(t*q)));
+ return true
 }
 function showStill(w,m,img){
  if(w.moving!==m)return;
@@ -175,7 +190,8 @@ function showStill(w,m,img){
 }
 function finishMotion(w){
  const m=w.moving;if(!m)return;
- clearTimeout(m.fallback);w.moving=null;w.lastMotion=performance.now();
+ clearTimeout(m.fallback);if(m.native)w.el.style.opacity='';
+ w.moving=null;w.lastNative=!!m.native;w.lastMotion=performance.now();
  const rect=w.client.getBoundingClientRect(),q=devicePixelRatio||1;
  const pkg=w.id.startsWith('native:')?w.id.slice(7):'';
  const r=w.el.hidden||topId!==w.id?[0,0,0,0]:[rect.left,rect.top,rect.width,rect.height].map(v=>Math.round(v*q));
@@ -255,6 +271,7 @@ function resizeWindow([id,edge,phase,x,y,x2,y2]){
    // Geometry is cached at DOWN. No DOM reads or native relayout until release.
    const paint=()=>{
      if(resizeStart!==a||!w.moving)return;
+     if(w.moving.native&&nativeBounds(w,w.rect))return;
      const [left,top,width,height]=w.rect;
      w.el.style.transform='translate3d('+Math.round(left-a.l)+'px,'+Math.round(top-a.t)+'px,0)';
      w.el.style.width=Math.round(width)+'px';w.el.style.height=Math.round(height)+'px'
@@ -262,6 +279,7 @@ function resizeWindow([id,edge,phase,x,y,x2,y2]){
    if(w.moving.ready)paint();else w.moving.paint=paint
  }else place(w)
 }
+let guestArea='';
 function frame(){
  if(framed>=0)return;
  framed=requestAnimationFrame(()=>{
@@ -272,6 +290,14 @@ function frame(){
  })();
  if(area.join(',')!==browserRect){browserRect=area.join(',');Desk.browser(...area)}
  const win=wins.get(topId);
+ if(typeof Desk.guestRect==='function'){
+    let gr=['',0,0,0,0];
+    if(!pop&&win&&!win.el.hidden&&!win.failed&&topId.startsWith('isolated:')){
+       const r=win.client.getBoundingClientRect();
+       gr=[topId.slice(9),...[r.left,r.top,r.width,r.height].map(x=>Math.round(x*devicePixelRatio))];
+    }
+    if(guestArea!==gr.join(',')){guestArea=gr.join(',');Desk.guestRect(...gr)}
+ }
  let ar=['',0,0,0,0];
  if(!pop&&win&&!win.el.hidden&&!win.failed&&topId.startsWith('native:')){
     const r=win.client.getBoundingClientRect();
@@ -297,7 +323,9 @@ function next(){
  tasks();frame();
 }
 function hide(id){let w=wins.get(id);if(!w)return;finishMotion(w);w.el.hidden=true;w.el.classList.remove('full');next()}
-function close(id){if(id.startsWith('lab_')){
+function close(id){
+ if(id.startsWith('isolated:')){call('guestClose',id.slice(9));records.delete(id);guestArea=''}
+ if(id.startsWith('lab_')){
   if(!compatibilityLab.canClose(id))return;
   compatibilityLab.stop(id);
  }if(id==='media')deskMedia.stop();if(wins.get(id)?.moving)finishMotion(wins.get(id));if(id.startsWith('native:')){call('androidClose',id.slice(7));records.delete(id)}if(id==='browser'){downloadPanel=false;browserRect='';call('closeBrowser')}
@@ -330,14 +358,19 @@ function drag(w,handle,size){
    raf=0;
    if(w.endDrag!==end)return;
    if(w.moving&&!w.moving.ready){w.moving.paint=paint;return}
-   if(size){w.rect=[r[0],r[1],Math.min(W-r[0],r[2]+dx),Math.min(H-r[1],r[3]+dy)];place(w);return}
+   if(size){w.rect=[r[0],r[1],Math.min(W-r[0],r[2]+dx),Math.min(H-r[1],r[3]+dy)];place(w);nativeBounds(w,w.rect);return}
+   if(w.moving?.native){
+     const [l,t,width,height]=w.moving.outer;
+     nativeBounds(w,[l+dx,t+dy,width,height]);return
+   }
    w.el.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
-   if(!w.moving&&(w.id==='browser'||w.id.startsWith('native:')||isWine(w.id)))frame();
+   if(!w.moving&&(w.id==='browser'||w.id.startsWith('native:')||w.id.startsWith('isolated:')||isWine(w.id)))frame();
  }
  handle.onpointermove=t=>{
    if(t.pointerId!==e.pointerId)return;
    if(!moved){
      if(Math.hypot(t.clientX-x,t.clientY-y)<2)return;
+     if(!ctx.hidden)closePop();
      moved=w.touched=true;
      w.el.classList.add('dragging');document.body.classList.add('moving')
    }
@@ -409,7 +442,7 @@ function spawn(id){
  if(id==='guest')opening(w);
  const icon=cap.querySelector('img'),system=button('',e=>windowMenu(w,e),'system-menu','Window menu');
  icon.replaceWith(system);system.append(icon);
- cap.oncontextmenu=e=>{e.preventDefault();windowMenu(w,e)};
+ cap.oncontextmenu=e=>{e.preventDefault();if(!el.classList.contains('dragging'))windowMenu(w,e)};
  }
  controls.append(button('–',()=>hide(id),'','Minimize'),button('□',max,'','Maximize or restore'),button('×',()=>close(id),'x','Close'));
  let grip=node('div','grip');el.append(cap,client,grip);windowsEl.append(el);
@@ -527,6 +560,31 @@ function clock(){
 function refreshGuest(){let w=wins.get(active);if(!w)return;let a=title();register(active,a.name,a.icon,'','guest');w.cap.querySelector('span').textContent=a.name;w.cap.querySelector('img').src='icons/'+a.icon+'.png';tasks()}
 window.shell={
  resize:resizeWindow,
+ parked([id,token]){
+   const w=wins.get(id);if(!w||w.failed||!(id.startsWith('native:')||id.startsWith('isolated:')))return;
+   const img=new Image();w.parkedToken=token;
+   img.className='parked';img.alt='';
+   img.onload=()=>{
+     if(wins.get(id)===w&&!w.failed&&!w.moving&&w.parkedToken===token)w.client.replaceChildren(img)
+   };
+   img.src='parked/'+token
+ },
+ wallReady([nativeWall,wallFallback]){
+   state.nativeWall=nativeWall;state.wallFallback=wallFallback;
+   document.body.classList.toggle('native-wall',nativeWall);document.body.classList.toggle('wall-fallback',wallFallback)
+ },
+ nativeReady(seq){
+   const w=wins.get(topId),m=w?.moving;
+   if(!m||m.seq!==seq||!m.outer||w.el.hidden||m.native)return;
+   m.native=true;
+   // Hide the entire WebView window, retaining pointer capture and final layout.
+   // The native layer owns both title and content for this gesture.
+   w.el.style.opacity='0';
+   w.client.querySelector('img.held')?.remove();
+   nativeBounds(w,m.signaled?w.rect:m.outer);
+   if(m.signaled){if(m.ready&&m.paint)m.paint();return}
+   showStill(w,m,null)
+ },
  motionReady(seq){
    const w=[...wins.values()].find(t=>t.moving?.seq===seq),m=w?.moving;if(!m)return;
    const img=new Image();img.onload=()=>showStill(w,m,img);img.src='still/'+seq
@@ -571,6 +629,19 @@ window.shell={
  openingFile(name){hint(name?'Opening '+name+'…':'',18000)},
  openDownloads(){open('downloads')},
  androidList(rows){workspace.apps(rows)},
+ guestLayout(){guestArea='';frame()},
+ guestOpen([key,title]){
+    const id='isolated:'+key;
+    register(id,title,'app',key,'isolated');
+    if(!wins.has(id))spawn(id);
+    const w=wins.get(id);
+    w.failed=false;w.aspect=512/336;guestArea='';place(w);bring(id)
+ },
+ guestError([key,reason]){
+    const w=wins.get('isolated:'+key);if(!w)return;
+    w.failed=true;w.client.replaceChildren(page('This APK could not run in WinDeck',reason||'The app stopped.'));
+    frame()
+ },
  androidWindow(row){
     const id='native:'+row.pkg;
     register(id,row.name,'app',row.pkg,'native');
@@ -593,7 +664,7 @@ window.shell={
     const id='native:'+pkg,w=wins.get(id);if(!w)return;
     w.failed=true;
     const p=page('Android display unavailable',detail||'The Android window was disconnected.');
-    p.append(node('p','','Start Android Windows on the connected computer, then try again. Opening on the device will leave this desktop.'),
+    p.append(node('p','','This app is installed on the tablet. Its window needs the Android display bridge. Open on device leaves this desktop.'),
       button('Try again',()=>call('androidLaunch',pkg),'fx-btn'),
       button('Open on device',()=>{close(id);call('androidExternal',pkg)},'fx-btn'));
     w.client.replaceChildren(p);frame()
@@ -656,7 +727,7 @@ window.shell={
  if(!g.el.hidden&&topId!==active)shell.repaint(xid)
  },
  state(o){
- state=o;document.body.classList.toggle('hill',o.wall==='meadow');document.body.classList.toggle('xp',o.skin==='meadow');
+ state=o;document.body.classList.toggle('native-wall',!!o.nativeWall);document.body.classList.toggle('wall-fallback',!!o.wallFallback);document.body.classList.toggle('hill',o.wall==='meadow');document.body.classList.toggle('xp',o.skin==='meadow');
  if(!started){started=true;workspace.sync();clock();if(state.guest){spawn('guest');refreshGuest()}}
  desktop();tasks();for(let k of ['personal','tests'])redraw(k);
  shell.controls(o.system);if(wins.has('computer'))explorer.refresh();frame();
@@ -679,5 +750,14 @@ icons.oncontextmenu=e=>{if(e.target===icons)context(e)};
 let hold;icons.addEventListener('pointerdown',e=>{if(e.target===icons&&e.button===0)hold=setTimeout(()=>context(e),650)});
 for(let k of ['pointerup','pointercancel'])icons.addEventListener(k,()=>clearTimeout(hold));
 document.onkeydown=e=>{if(e.defaultPrevented)return;if(e.key==='Escape')shell.back();if(e.key==='F4'&&e.altKey&&topId)close(topId)};
-window.onresize=()=>{if(!started)return;desktop();for(let w of wins.values())place(w)};
+function releaseGesture(){
+ if(resizeStart){const {id,edge}=resizeStart;resizeWindow([id,edge,3]);resizeStart=null}
+ for(const w of wins.values()){
+    if(w.endDrag)w.endDrag(false);
+    if(w.moving)finishMotion(w)
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseGesture()});
+window.addEventListener('blur',releaseGesture);
+window.onresize=()=>{if(!started)return;releaseGesture();desktop();for(let w of wins.values())place(w)};
 setInterval(clock,5000);
