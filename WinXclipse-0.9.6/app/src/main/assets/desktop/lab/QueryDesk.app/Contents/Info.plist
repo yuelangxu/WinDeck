@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>QueryDesk</string>
+<key>CFBundleIdentifier</key><string>dev.windeck.mac.querydesk</string>
+<key>CFBundleName</key><string>Query Desk</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleShortVersionString</key><string>0.8.0</string>
+<key>LSMinimumSystemVersion</key><string>27.2.1</string>
+</dict></plist>

@@ -11,11 +11,63 @@ final class Core {
     private static final long STACK=0x400000000L, EXIT=-4;
     private final long[] x=new long[32], d=new long[32];
     private final ByteBuffer stack=ByteBuffer.allocate(16384).order(ByteOrder.LITTLE_ENDIAN);
+    private long entrySp=STACK+stack.capacity();
     private final MachImage image;
     private final Display display;
     private boolean zero;
     private int comparison;
     private boolean carry;
+    private long[] high;
+    // Additional integer, single-precision and 128-bit spills in the programmatic profile.
+    private boolean programOp(int op,long at,int rel,int rt,int rn,int rm){
+        if((op&0xff000000)==0x9c000000){
+            if(high==null)high=new long[32];
+            d[rt]=read(at+rel,8);high[rt]=read(at+rel+8,8);
+        }else if((op&0xffffffe0)==0x4f00e400){
+            if(high==null)high=new long[32];
+            high[rt]=d[rt]=0;
+        }else if((op&0xffc00000)==0xad000000){
+            long addr=x[rn]+16L*sign(op>>>15,7);
+            int rt2=(op>>>10)&31;
+            require(high!=null,"VECTOR_INIT");checkStack(addr,32);
+            write(addr,d[rt],8);write(addr+8,high[rt],8);
+            write(addr+16,d[rt2],8);write(addr+24,high[rt2],8);
+        }else if((op&0xffc00000)==0xa9000000 && rn==29){
+            long addr=x[rn]+8L*sign(op>>>15,7);
+            checkStack(addr,16);write(addr,reg(rt),8);write(addr+8,reg((op>>>10)&31),8);
+        }else if((op&0xffe0fc00)==0x9b007c00)set(rt,reg(rn)*reg(rm));
+        else if((op&0xffe0fc00)==0xcb000000)set(rt,reg(rn)-reg(rm));
+        else if((op&0xffe0fc00)==0x8aa0fc00)set(rt,reg(rn)&~(reg(rm)>>63));
+        else if((op&0xffe00c00)==0x9a800000 || (op&0xffe00c00)==0x9a800400){
+            boolean take;
+            switch(op>>>12&15){
+                case 0:take=zero;break;
+                case 1:take=!zero;break;
+                case 11:take=comparison<0;break;
+                case 12:take=comparison>0;break;
+                default:throw fault("PROGRAM_CONDITION");
+            }
+            set(rt,take?reg(rn):reg(rm)+((op>>>10)&1));
+        }else if((op&0xff000000)==0x1c000000)d[rt]=read(at+rel,4);
+        else if((op&0xfffffc00)==0x9e220000)d[rt]=Float.floatToRawIntBits((float)reg(rn))&0xffffffffL;
+        else if((op&0xfffffc00)==0x1e204000)d[rt]=d[rn]&0xffffffffL;
+        else if((op&0xfffffc00)==0x1e2e1000)d[rt]=0x3f800000L;
+        else if((op&0xffe0fc00)==0x1e201800 || (op&0xffe0fc00)==0x1e200800){
+            float a=Float.intBitsToFloat((int)d[rn]),b=Float.intBitsToFloat((int)d[rm]);
+            float result=(op&0x1000)!=0?a/b:a*b;
+            require(Float.isFinite(result),"NONFINITE");
+            d[rt]=Float.floatToRawIntBits(result)&0xffffffffL;
+        }else if((op&0xffe0fc1f)==0x1e202000){
+            float a=Float.intBitsToFloat((int)d[rn]),b=Float.intBitsToFloat((int)d[rm]);
+            require(Float.isFinite(a)&&Float.isFinite(b),"NONFINITE");
+            zero=a==b;comparison=zero?0:a<b?-1:1;carry=a>=b;
+        }else if((op&0xffe0fc00)==0x1e20cc00)d[rt]=(comparison>0?d[rn]:d[rm])&0xffffffffL;
+        else if((op&0xfffffc00)==0x1e380000)set(rt,(int)Float.intBitsToFloat((int)d[rn])&0xffffffffL);
+        else if((op&0xfffffc00)==0x9e680000)set(rt,(long)Math.ceil(Display.arg(d,rn)));
+        else if((op&0xfffffc00)==0x9e780000)set(rt,(long)Display.arg(d,rn));
+        else return false;
+        return true;
+    }
     private void compare32(long a,long b) {
         comparison=Integer.compare((int)a,(int)b);
         carry=(a&0xffffffffL)>=(b&0xffffffffL);
@@ -69,6 +121,23 @@ final class Core {
         ByteBuffer buf=local?stack:image.data;
         int p=local?(int)(a-STACK):image.offset(a,n,2);
         if(n==1) buf.put(p,(byte)v); else if(n==4) buf.putInt(p,(int)v); else buf.putLong(p,v);
+    }
+    private void checkStack(long a,int n) {
+        require(image.program && n>0 && n<=512 && (a&7)==0 && a>=x[31] && a>=STACK && a<=STACK+stack.capacity()-n,"PROGRAM_STACK");
+    }
+    long word(long a){checkStack(a,8);return read(a,8);}
+    void word(long a,long v){checkStack(a,8);write(a,v,8);}
+    long[] words(long a,int count){
+        require(count>0&&count<=32,"PROGRAM_ARRAY");
+        checkStack(a,8*count);
+        long[] values=new long[count];
+        for(int i=0;i<count;i++)values[i]=read(a+8*i,8);
+        return values;
+    }
+    void captured(long[] block,long action){
+        require(image.program && block.length==5,"PROGRAM_BLOCK");
+        entrySp=x[0]=(x[31]-=48);x[1]=action;
+        for(int i=0;i<block.length;i++)word(x[0]+i*8,block[i]);
     }
     void putScalar(long ptr,double value) {
         if(ptr!=0) {
@@ -128,9 +197,13 @@ final class Core {
             int rt=op&31, rn=(op>>>5)&31, rm=(op>>>16)&31;
             int imm=(op>>>10)&4095;
             int rel=sign(op>>>5,19)*4;
+            if(image.program){
+                if((op&0xff00001f)==0x54000009){if(!carry||zero)pc=at+rel;continue;}
+                if(programOp(op,at,rel,rt,rn,rm))continue;
+            }
             if(op==0xd65f03c0) {
                 if(x[30]==EXIT) {
-                    require(x[31]==STACK+stack.capacity(),"UNBALANCED_STACK");
+                    require(x[31]==entrySp,"UNBALANCED_STACK");
                     return (int)x[0];
                 }
                 pc=x[30];
@@ -179,7 +252,7 @@ final class Core {
                     // A tail call through a validated import stub returns to the caller's LR.
                     if(op>=0) {
                         if(x[30]==EXIT) {
-                            require(x[31]==STACK+stack.capacity(),"UNBALANCED_STACK");
+                            require(x[31]==entrySp,"UNBALANCED_STACK");
                             return (int)x[0];
                         }
                         pc=x[30];
@@ -260,6 +333,7 @@ final class Core {
                 comparison=zero?0:a<b?-1:1;
             } else if((op&0xffe0fc1f)==0xeb00001f) {
                 comparison=Long.compare(reg(rn),reg(rm));zero=comparison==0;
+                if(image.program)carry=Long.compareUnsigned(reg(rn),reg(rm))>=0;
             } else if((op&0xff00001f)==0x5400000b || (op&0xff00001f)==0x5400000c || (op&0xff00001f)==0x5400000d) {
                 if((op&15)==11?comparison<0:(op&15)==12?comparison>0:comparison<=0) pc=at+rel;
             } else if((op&0xff000000)==0xb5000000) {
@@ -291,6 +365,18 @@ final class Core {
                 int shift=((op>>>21)&3)*16;
                 require(op<0 || shift<32,"MOVZ");
                 set(rt,((op>>>5)&65535L)<<shift);
+            } else if((op&0xff800000)==0xf2800000) {
+                int shift=(op>>>21&3)*16;
+                set(rt,(reg(rt)&~(65535L<<shift))|(((op>>>5)&65535L)<<shift));
+            } else if((op&0xff800000)==0xb2000000 && rn==31) {
+                // ORR Xd, XZR, #logical-immediate. Decode the repeated rotated bitmask.
+                int combined=((op>>>16&64)|(~(op>>>10)&63));
+                int size=1<<(31-Integer.numberOfLeadingZeros(combined));
+                int bits=((op>>>10)&(size-1))+1,rotate=(op>>>16)&(size-1);
+                require(combined>=2 && size<=64 && bits<size,"LOGICAL_IMM");
+                long mask=(1L<<bits)-1;
+                for(int n=size;n<64;n*=2)mask|=mask<<n;
+                set(rt,Long.rotateRight(mask,rotate));
             } else if((op&0xff800000)==0x72800000) {
                 int shift=(op>>>21&1)*16;
                 set(rt,((reg(rt)&~(65535L<<shift))|(((op>>>5)&65535L)<<shift))&0xffffffffL);

@@ -1,0 +1,970 @@
+/* WinDeck system messages. Mount the layer directly under body, after the desktop.
+   One modal surface, no changes to desktop windows, taskbars or native hosts. */
+body > #system-dialog.wd-dialog-layer {
+  --dlg-font:"Segoe UI",Roboto,"Microsoft YaHei UI","Noto Sans CJK SC",sans-serif;
+  --dlg-ink:#131a22;
+  --dlg-sub:#003399;
+  --dlg-paper:#fff;
+  --dlg-actions:#f0f0f0;
+  --dlg-line:#dadee2;
+  --dlg-accent:#0065ba;
+  --dlg-focus:#0055a0;
+  --dlg-hover:#e4f3ff;
+  --dlg-border:#7ca7c5;
+  --dlg-icon:42px;
+  --dlg-width:444px;
+  --dlg-pad:20px;
+  --dlg-gap:9px;
+  --dlg-x:38px;
+  --dlg-track:15px;
+  --dlg-track-fill:linear-gradient(#d7d7d7,#f8f8f8 47%,#e5e5e5 50%,#eee);
+  --dlg-beam:linear-gradient(#b3f8b7,#5dd77d 45%,#15ac3a 52%,#1fc344);
+  --dlg-round:3px;
+  position:fixed;
+  inset:0;
+  z-index:60000;
+  isolation:isolate;
+  display:grid;
+  grid-template:minmax(0,1fr) / minmax(0,1fr);
+  place-items:center;
+  padding:12px;
+  padding:max(12px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px))
+    max(12px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));
+  background:rgba(7,25,45,.034);
+  color:var(--dlg-ink);
+  font:14px/1.42 var(--dlg-font);
+  pointer-events:auto;
+  overscroll-behavior:contain;
+}
+body > #system-dialog.wd-dialog-layer[hidden],
+#system-dialog.wd-dialog-layer [hidden] {display:none!important}
+#system-dialog.wd-dialog-layer :is(button,input) {font:inherit;color:inherit}
+#system-dialog.wd-dialog-layer button {
+  border:0;
+  margin:0;
+  min-width:0;
+  cursor:pointer;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-shadow:none;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+#system-dialog.wd-dialog-layer :is(button,input):disabled {opacity:.52;cursor:default}
+#system-dialog.wd-dialog-layer :is(button,input):focus-visible {outline:2px solid var(--dlg-focus);outline-offset:-3px}
+#system-dialog.wd-dialog-layer img {display:block;object-fit:contain;flex:none;pointer-events:none}
+#system-dialog.wd-dialog-layer img:is(:not([src]),[src=""]) {display:none}
+#system-dialog.wd-dialog-layer > .wd-dialog {
+  display:grid;
+  grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);
+  width:min(100%,var(--dlg-width));
+  min-width:0;
+  min-height:0;
+  max-height:100%;
+  padding:0 6px 6px;
+  border:1px solid #173349;
+  border-radius:8px;
+  box-shadow:inset 0 0 0 1px #f3fcffda,0 4px 15px #00162f64,0 2px 4px #0012224f;
+  overflow:hidden;
+  background:linear-gradient(119deg,#ffffff67 0 18%,transparent 18.4% 26%,#ffffff30 26.4%,transparent 47%),
+    linear-gradient(#bbdffbd9,#8dbcddda 49%,#acd9f6e8);
+}
+#system-dialog.wd-dialog-layer > .wd-dialog:has(.wd-dialog-options:not([hidden]) > button:not([hidden])) {
+  --dlg-width:492px;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-title {
+  grid-row:1;
+  position:relative;
+  min-width:0;
+  min-height:var(--dlg-x);
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:0 0 0 2px;
+  text-shadow:0 0 6px #fff,0 0 3px #fff,0 0 3px #fff;
+  font-size:14px;
+  line-height:1.2;
+  color:#101a24;
+  --dlg-focus:white;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-title > img {width:19px;height:19px}
+#system-dialog.wd-dialog-layer .wd-dialog-title > span {
+  flex:1 1 auto;
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-title > .x {
+  flex:none;
+  align-self:flex-start;
+  position:relative;
+  margin-left:auto;
+  width:48px;
+  height:var(--dlg-x);
+  padding:0 0 8px;
+  display:grid;
+  place-items:center;
+  background:none;
+  font:700 22px/1 Arial,sans-serif;
+  color:white;
+  text-shadow:0 1px 2px #520b07;
+  isolation:isolate;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-title > .x::before {
+  content:"";
+  position:absolute;
+  inset:-1px 0 8px;
+  border:1px solid #65322b;
+  border-radius:0 0 5px 5px;
+  background:linear-gradient(#fbb4a5,#e97865 43%,#b82818 48%,#d64c30 90%,#ee8b58);
+  box-shadow:inset 0 0 0 1px #ffffff94,0 1px 1px #fffc;
+  z-index:-1;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-title > .x:hover:not(:disabled)::before {
+  background:linear-gradient(#ffc8b5,#ff7453 43%,#dd2814 48%,#ff6837 90%,#ffb467);
+  box-shadow:inset 0 0 0 1px #ffffffa6,0 0 9px #f94a17;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-title > .x:active:not(:disabled)::before {filter:brightness(.78)}
+#system-dialog.wd-dialog-layer .wd-dialog-main {
+  grid-row:2;
+  min-width:0;
+  min-height:0;
+  display:flex;
+  align-items:flex-start;
+  gap:16px;
+  padding:var(--dlg-pad);
+  overflow:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  background:var(--dlg-paper);
+  box-shadow:0 -1px #39566b,1px 0 #39566b,-1px 0 #39566b;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-main > img {
+  width:var(--dlg-icon);
+  height:var(--dlg-icon);
+  margin-top:1px;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-copy {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  min-width:0;
+  flex:1 1 0;
+  gap:var(--dlg-gap);
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-copy > :is(strong,p) {
+  display:block;
+  margin:0;
+  white-space:pre-wrap;
+  -webkit-user-select:text;
+  user-select:text;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-copy > strong {
+  font-size:18px;
+  line-height:1.29;
+  font-weight:400;
+  color:var(--dlg-sub);
+}
+#system-dialog.wd-dialog-layer .wd-dialog-options {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:max-content;
+  gap:3px;
+  min-width:0;
+  max-height:min(240px,40vh);
+  overflow:auto;
+  overflow-x:hidden;
+  scrollbar-width:thin;
+  scroll-padding:2px;
+  padding:1px;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-options:not(:has(>button:not([hidden]))) {display:none}
+#system-dialog.wd-dialog-layer .wd-dialog-options > button {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+  padding:7px 10px;
+  min-height:44px;
+  text-align:start;
+  background:linear-gradient(#fff,#f6faff);
+  border:1px solid #d5e3f0;
+  border-radius:4px;
+  color:var(--dlg-sub);
+  font-size:15px;
+  line-height:1.35;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-options > button > img {width:27px;height:27px}
+#system-dialog.wd-dialog-layer .wd-dialog-options > button > span {min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#system-dialog.wd-dialog-layer .wd-dialog-options > button:is(:hover,:focus-visible,[aria-pressed=true],[aria-selected=true]):not(:disabled) {
+  background:var(--dlg-hover);
+  border-color:var(--dlg-border);
+}
+#system-dialog.wd-dialog-layer .wd-dialog-options > button:active:not(:disabled) {filter:brightness(.92)}
+#system-dialog.wd-dialog-layer .wd-dialog-copy > label {
+  display:flex;
+  min-height:34px;
+  align-items:center;
+  gap:8px;
+  cursor:pointer;
+  font-size:13px;
+  line-height:1.35;
+  text-align:start;
+  touch-action:manipulation;
+}
+#system-dialog.wd-dialog-layer .wd-dialog-copy > label > input[type=checkbox] {
+  flex:none;
+  width:17px;
+  height:17px;
+  margin:0;
+  accent-color:var(--dlg-accent);
+}
+#system-dialog.wd-dialog-layer > .wd-dialog > footer {
+  grid-row:3;
+  display:flex;
+  justify-content:flex-end;
+  align-items:stretch;
+  gap:9px;
+  flex-wrap:wrap;
+  margin:0;
+  padding:12px 16px;
+  border-top:1px solid var(--dlg-line);
+  background:var(--dlg-actions);
+  box-shadow:0 0 0 1px #39566b;
+  max-height:42vh;
+  overflow:auto;
+  scrollbar-width:thin;
+}
+#system-dialog.wd-dialog-layer > .wd-dialog > footer:not(:has(> button:not([hidden]))) {display:none}
+#system-dialog.wd-dialog-layer > .wd-dialog > footer > button {
+  min-width:min(88px,100%);
+  min-height:36px;
+  max-width:100%;
+  padding:5px 17px;
+  line-height:1.25;
+  border:1px solid #737b83;
+  border-radius:3px;
+  background:linear-gradient(#fdfdfd,#eaeaea 47%,#dedede 50%,#d0d0d0);
+  box-shadow:inset 0 0 0 1px #fff9;
+  text-align:center;
+}
+#system-dialog.wd-dialog-layer > .wd-dialog > footer > button.primary {
+  border-color:#1262a0;
+  box-shadow:inset 0 0 0 1.5px #66d2fa,inset 0 0 0 2.5px #fffe;
+}
+#system-dialog.wd-dialog-layer > .wd-dialog > footer > button:hover:not(:disabled) {
+  background:linear-gradient(#f5fcff,#def2fe 48%,#bfebff 52%,#ace2fa);
+  border-color:#3389b8;
+}
+#system-dialog.wd-dialog-layer > .wd-dialog > footer > button:active:not(:disabled) {
+  background:#c6eaff;
+  box-shadow:inset 1px 2px 3px #24658b57;
+}
+#system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::before,
+#system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::after {
+  content:"";
+  display:block;
+  flex:none;
+  box-sizing:border-box;
+  order:5;
+  height:var(--dlg-track);
+  border-radius:var(--dlg-round);
+  background:var(--dlg-track-fill);
+  box-shadow:inset 0 0 0 1px #78858e,inset 0 1px 3px #1114;
+}
+#system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::after {
+  order:6;
+  height:calc(var(--dlg-track) - 4px);
+  width:29%;
+  margin:calc(2px - var(--dlg-track) - var(--dlg-gap)) 0 2px 2px;
+  background:var(--dlg-beam);
+  box-shadow:none;
+  animation:wd-dialog-scan 1.45s ease-in-out infinite alternate;
+}
+@keyframes wd-dialog-scan {from{transform:translateX(0)}to{transform:translateX(224%)}}
+@media (prefers-reduced-motion:reduce) {
+  #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::after {animation:none;transform:translateX(100%)}
+}
+
+/* When the host supplies a program icon for a warning, identify the warning
+   without replacing the original app art. Leave dedicated alert art untouched. */
+#system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-copy {
+  position:relative;
+  --alert-left:-28px;
+  --alert-top:calc(var(--dlg-icon) - 13px);
+}
+#system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-main:has(> img[src^="icons/"]:not([hidden],[src*="warn"],[src*="error"],[src*="alert"])) > .wd-dialog-copy::before,
+#system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-main:has(> img[src^="icons/"]:not([hidden],[src*="warn"],[src*="error"],[src*="alert"])) > .wd-dialog-copy::after {
+  content:"";
+  position:absolute;
+  left:var(--alert-left);
+  top:var(--alert-top);
+  width:21px;
+  height:19px;
+  background:#805000;
+  clip-path:polygon(46% 3%,54% 3%,100% 92%,97% 100%,3% 100%,0 92%);
+  pointer-events:none;
+}
+#system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-main:has(> img[src^="icons/"]:not([hidden],[src*="warn"],[src*="error"],[src*="alert"])) > .wd-dialog-copy::after {
+  content:"!" / "";
+  width:18px;
+  height:16px;
+  margin:2px 0 0 1.5px;
+  background:linear-gradient(#fff4a8,#ffbd12);
+  color:#372208;
+  font:900 13px/21px Arial,sans-serif;
+  text-align:center;
+}
+@media (min-height:421px) {
+  body.wd-mac:not([data-mac-style=leopard]) > #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-copy {
+    --alert-left:calc(50% + 11px);
+    --alert-top:-28px;
+  }
+}
+
+/* Aero. Frost only the small frame. The desktop and taskbar stay sharp. */
+body:not(.xp,.wd-mac) > #system-dialog.wd-dialog-layer > .wd-dialog {
+  -webkit-backdrop-filter:blur(11px) saturate(118%);
+  backdrop-filter:blur(11px) saturate(118%);
+}
+body:not(.xp,.wd-mac) > #system-dialog.wd-dialog-layer > .wd-dialog > footer {
+  box-shadow:1px 0 #39566b,-1px 0 #39566b,0 1px #39566b;
+}
+
+/* Luna uses the desktop's original active title, separate button and glyph strips. */
+body.xp > #system-dialog.wd-dialog-layer {
+  --dlg-font:Tahoma,"Microsoft YaHei UI","Noto Sans CJK SC",Arial,sans-serif;
+  --dlg-ink:#101010;
+  --dlg-sub:#101010;
+  --dlg-paper:var(--face,#ece9d8);
+  --dlg-actions:var(--dlg-paper);
+  --dlg-line:transparent;
+  --dlg-accent:var(--sel,#316ac5);
+  --dlg-focus:#142d51;
+  --dlg-hover:#f3f8ff;
+  --dlg-border:#316ac5;
+  --dlg-width:406px;
+  --dlg-icon:36px;
+  --dlg-x:34px;
+  --dlg-pad:18px;
+  --dlg-gap:7px;
+  --dlg-track:17px;
+  --dlg-track-fill:linear-gradient(#ddd,#fff 32%,#f7f7f7 80%,#fcfcfc);
+  --dlg-beam:repeating-linear-gradient(90deg,transparent 0 9px,#f8f8f8 9px 11px),
+    linear-gradient(#87e787,#25bb2c 31%,#2bc231 74%,#8dee89);
+  font-size:13px;
+}
+body.xp > #system-dialog.wd-dialog-layer > .wd-dialog {
+  background:#0856e4;
+  padding:0 3px 3px;
+  border:none;
+  border-radius:8px 8px 2px 2px;
+  box-shadow:0 0 0 1px #003696,inset 0 0 0 1px #277af6,2px 4px 10px #1c29476e;
+}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-title {
+  background:#0959ea url(xp/title0.png) center / 100% 100% no-repeat;
+  color:white;
+  text-shadow:1px 1px #003499;
+  font:700 14px/1.2 "Trebuchet MS",var(--dlg-font);
+  margin-inline:-3px;
+  padding-inline:7px 2px;
+  gap:5px;
+}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > img {width:17px;height:17px}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x {
+  width:36px;
+  padding:0;
+  font-size:0;
+  --row:0;
+}
+body.xp:not(.classic) > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::before,
+body.xp:not(.classic) > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:26px;
+  height:26px;
+  background:url(xp/luna-close-button.png) center calc(var(--row) * 100% / 7) / 100% 800% no-repeat;
+  border:0;
+  border-radius:0;
+  filter:none;
+  box-shadow:none;
+}
+body.xp:not(.classic) > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::after {
+  width:16px;
+  height:16px;
+  background-image:url(xp/luna-glyph-close.png);
+}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x:hover:not(:disabled) {--row:1}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x:active:not(:disabled) {--row:2}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-main {
+  gap:15px;
+  box-shadow:none;
+  padding-bottom:9px;
+}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-copy > strong {font:700 14px/1.4 var(--dlg-font)}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-options {
+  border:1px solid #7f9db9;
+  border-radius:1px;
+  background:#fff;
+  gap:0;
+}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-options > button {
+  font-size:13px;
+  border:1px solid transparent;
+  border-radius:0;
+  background:transparent;
+  padding:5px 7px;
+}
+body.xp > #system-dialog.wd-dialog-layer .wd-dialog-options > button:is(:hover,:focus-visible,[aria-pressed=true],[aria-selected=true]):not(:disabled) {
+  background:var(--dlg-accent);
+  color:white;
+  --dlg-focus:#fff;
+}
+body.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer {
+  border:0;
+  gap:8px;
+  box-shadow:none;
+  padding:9px 14px 14px;
+}
+body.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button {
+  background:linear-gradient(#fff,#f1f1ed 68%,#dcd7c8);
+  box-shadow:inset 0 0 0 1px white;
+  color:#111;
+  min-width:min(84px,100%);
+  min-height:34px;
+  border:1px solid #003c74;
+  border-radius:4px;
+  padding:4px 14px;
+}
+body.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button.primary {
+  box-shadow:inset 0 0 0 2px #91bff4,inset 0 -4px 4px #2a88ed88;
+}
+body.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:hover:not(:disabled) {
+  border-color:#003c74;
+  background:linear-gradient(#fff,#f7f7f5 65%,#e1dbca);
+  box-shadow:inset 0 0 0 2px #f7ac49,inset 0 0 0 3px #fff4c7;
+}
+body.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:active:not(:disabled) {
+  background:#dfdfd8;
+  box-shadow:inset 1px 1px 2px #706e60a8;
+}
+body.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:focus-visible {
+  outline:1px dotted #000;
+  outline-offset:-5px;
+}
+
+/* 95, 98 and 2000 share the active desktop's palette and raised borders. */
+body.classic.xp > #system-dialog.wd-dialog-layer {
+  --dlg-font:"Microsoft Sans Serif",Tahoma,"Microsoft YaHei UI","Noto Sans CJK SC",Arial,sans-serif;
+  --dlg-ink:#000;
+  --dlg-sub:#000;
+  --dlg-icon:32px;
+  --dlg-pad:16px;
+  --dlg-gap:6px;
+  --dlg-x:30px;
+  --dlg-round:0;
+  --dlg-track:18px;
+  --dlg-track-fill:var(--face);
+  --dlg-beam:repeating-linear-gradient(90deg,var(--sel) 0 9px,var(--face) 9px 11px);
+  background:rgba(0,0,0,.018);
+}
+body.classic.xp[data-wd-theme=win2000] > #system-dialog.wd-dialog-layer {
+  --dlg-font:Tahoma,"Microsoft YaHei UI","Noto Sans CJK SC",Arial,sans-serif;
+}
+body.classic.xp > #system-dialog.wd-dialog-layer > .wd-dialog {
+  border-radius:0;
+  padding:3px;
+  background:var(--face);
+  box-shadow:var(--raised);
+}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-title {
+  margin:0;
+  padding-inline:4px 1px;
+  background:var(--title-on,#000080);
+  color:white;
+  font:700 13px/1.2 var(--dlg-font);
+  text-shadow:none;
+}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > img {width:16px;height:16px}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x {
+  color:#000;
+  width:34px;
+  text-shadow:none;
+}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::before {
+  inset:0;
+  margin:auto;
+  width:23px;
+  height:22px;
+  border:0;
+  background:var(--face);
+  box-shadow:var(--raised);
+  border-radius:0;
+  filter:none;
+}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:12px;
+  height:11px;
+  background:linear-gradient(45deg,transparent 40%,#000 41% 58%,transparent 59%),
+    linear-gradient(-45deg,transparent 40%,#000 41% 58%,transparent 59%);
+}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x:active:not(:disabled)::after {transform:translate(1px,1px)}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-copy > strong {font-size:13px}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-options {
+  border:0;
+  padding:3px;
+  box-shadow:var(--inset);
+}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-options > button > img {width:24px;height:24px;image-rendering:pixelated}
+body.classic.xp > #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::before {box-shadow:var(--inset)}
+body.classic.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer {justify-content:center;padding:9px 12px 13px}
+body.classic.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button,
+body.classic.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:hover:not(:disabled) {
+  border:none;
+  border-radius:0;
+  box-shadow:var(--raised);
+  color:#000;
+  background:var(--face);
+}
+body.classic.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button.primary {
+  box-shadow:var(--raised),0 0 0 1px #000;
+}
+body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-title > .x:active:not(:disabled)::before,
+body.classic.xp > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:active:not(:disabled) {
+  background:var(--face);
+  box-shadow:var(--inset);
+}
+
+@media (forced-colors:none) {
+  body.xp > #system-dialog.wd-dialog-layer .wd-dialog-copy > label > input[type=checkbox] {
+    appearance:none;
+    border:1px solid #264f76;
+    border-radius:1px;
+    background:linear-gradient(145deg,#d7dde4,#fff 55%);
+    box-shadow:inset 0 0 0 1px #ffffff63;
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+  }
+  body.xp > #system-dialog.wd-dialog-layer .wd-dialog-copy > label > input:checked::after {
+    content:"";
+    box-sizing:border-box;
+    width:6px;
+    height:11px;
+    border:solid #178235;
+    border-width:0 3px 3px 0;
+    transform:translateY(-1px) rotate(42deg);
+  }
+  body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-copy > label > input[type=checkbox] {
+    border:0;
+    border-radius:0;
+    background:white;
+    box-shadow:var(--inset);
+  }
+  body.classic.xp > #system-dialog.wd-dialog-layer .wd-dialog-copy > label > input:checked::after {border-color:#000}
+}
+
+/* macOS alerts. Keep the real dismiss control and the app-supplied artwork.
+   Modern generations use a column. A short screen switches back to a row. */
+body.wd-mac > #system-dialog.wd-dialog-layer {
+  --dlg-font:var(--mac-font,-apple-system),"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",sans-serif;
+  --dlg-ink:var(--fg,#171719);
+  --dlg-sub:var(--dlg-ink);
+  --dlg-paper:var(--paper,#fff);
+  --dlg-actions:transparent;
+  --dlg-line:var(--line,#21273827);
+  --dlg-pane:#f7f9fbed;
+  --dlg-accent:#0669df;
+  --dlg-hover:#dceaFC;
+  --dlg-border:#599ce8;
+  --dlg-focus:#0875ef;
+  --dlg-width:356px;
+  --dlg-radius:26px;
+  --dlg-button-radius:20px;
+  --dlg-icon:61px;
+  --dlg-pad:21px;
+  --dlg-gap:8px;
+  --dlg-x:36px;
+  --dlg-track:8px;
+  --dlg-track-fill:var(--cast,#202a391b);
+  --dlg-beam:var(--dlg-accent);
+  --dlg-round:9px;
+  font-size:13.5px;
+  line-height:1.38;
+  background:#12182a09;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog {
+  padding:0;
+  border:1px solid var(--rim,#fff9);
+  border-radius:var(--dlg-radius);
+  color:var(--dlg-ink);
+  background:var(--dlg-pane);
+  box-shadow:0 0 0 .7px #020f222b,0 14px 34px #00111b42,0 3px 10px #00111b21,inset 0 1px #fff6;
+  -webkit-backdrop-filter:blur(24px) saturate(158%);
+  backdrop-filter:blur(24px) saturate(158%);
+}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog:has(.wd-dialog-options:not([hidden]) > button:not([hidden])) {--dlg-width:396px}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title {
+  min-height:var(--dlg-x);
+  justify-content:center;
+  padding:0 44px;
+  font-size:13px;
+  font-weight:600;
+  color:var(--muted,#5b6066);
+  gap:5px;
+  text-shadow:none;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title > span {
+  flex:0 1 auto;
+  text-align:center;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title > img {width:16px;height:16px}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title > .x {
+  position:absolute;
+  left:5px;
+  top:0;
+  height:var(--dlg-x);
+  width:36px;
+  margin:0;
+  padding:0;
+  color:transparent;
+  text-shadow:none;
+  font-size:0;
+  border-radius:50%;
+  --dlg-focus:#137deb;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::before,
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title > .x:hover:not(:disabled)::before {
+  inset:0;
+  margin:auto;
+  width:14px;
+  height:14px;
+  box-sizing:border-box;
+  border:1px solid #a138323d;
+  border-radius:50%;
+  background:#ff5e57;
+  box-shadow:inset 0 1px #fff2;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::after {
+  content:"×";
+  position:absolute;
+  inset:0;
+  margin:auto;
+  display:grid;
+  place-items:center;
+  font:700 12px/1 Arial,sans-serif;
+  color:#5a211b;
+  opacity:0;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-title > .x:is(:hover,:active,:focus-visible):not(:disabled)::after {opacity:1}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-main {
+  flex-direction:column;
+  align-items:center;
+  padding:4px var(--dlg-pad) 12px;
+  gap:11px;
+  background:none;
+  box-shadow:none;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-main > img {margin:0}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-copy {
+  width:100%;
+  text-align:center;
+  flex:none;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-copy > strong {font-size:16px;line-height:1.28;font-weight:650}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-copy > label {align-self:center;max-width:100%;font-size:13px}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-options {
+  border:1px solid var(--dlg-line);
+  padding:3px;
+  background:var(--dlg-paper);
+  border-radius:13px;
+  max-height:min(229px,35vh);
+  gap:1px;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-options > button {
+  color:var(--dlg-ink);
+  border:1px solid transparent;
+  background:none;
+  padding:7px 9px;
+  border-radius:9px;
+  font-size:14px;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-options > button:is(:hover,:focus-visible,[aria-selected=true],[aria-pressed=true]):not(:disabled) {
+  background:var(--dlg-hover);
+  border-color:transparent;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::before {box-shadow:none}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog > footer {
+  gap:9px;
+  border:none;
+  padding:5px 18px 18px;
+  background:none;
+  box-shadow:none;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button {
+  background:var(--cast,#12213910);
+  color:var(--dlg-ink);
+  box-shadow:0 1px 2px #09152610,inset 0 1px #ffffff47;
+  border:1px solid #0714390a;
+  border-radius:var(--dlg-button-radius);
+  flex:1 1 0;
+  min-width:min(83px,100%);
+  padding:6px 9px;
+  min-height:37px;
+  font-size:14px;
+  font-weight:500;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button.primary {
+  --dlg-focus:#fff;
+  background:var(--dlg-accent);
+  border-color:#0354c42b;
+  box-shadow:inset 0 1px #ffffff2b;
+  color:white;
+}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:hover:not(:disabled) {filter:brightness(.95)}
+body.wd-mac > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:active:not(:disabled) {filter:brightness(.84)}
+body.wd-mac[data-mac-style=golden] > #system-dialog.wd-dialog-layer {
+  --dlg-radius:21px;
+  --dlg-button-radius:12px;
+  --dlg-pane:#fff9f4f2;
+  --dlg-hover:#f1e8e0;
+  --dlg-accent:#1466d9;
+}
+body.wd-mac[data-mac-style=sequoia] > #system-dialog.wd-dialog-layer {
+  --dlg-radius:16px;
+  --dlg-button-radius:8px;
+  --dlg-pane:#f3f4f5f7;
+  --dlg-accent:#0066d6;
+  --dlg-icon:57px;
+}
+body.wd-mac[data-mac-style=sequoia] > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button:not(.primary) {
+  border-color:#09183222;
+  background:var(--dlg-paper);
+  box-shadow:0 1px 2px #00122e19;
+}
+body.wd-mac.mac-dark:not([data-mac-style=leopard]) > #system-dialog.wd-dialog-layer {
+  --dlg-pane:var(--pane,#2c3036f7);
+  --dlg-hover:#2e4666;
+  --dlg-accent:#0268db;
+  --dlg-border:#62a2fc;
+  --dlg-focus:#79b6ff;
+  color-scheme:dark;
+}
+
+/* Leopard. Brushed title strip, gel light and Aqua command buttons. */
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer {
+  --dlg-ink:#161616;
+  --dlg-sub:#151515;
+  --dlg-paper:#fff;
+  --dlg-pane:#ececec;
+  --dlg-width:444px;
+  --dlg-radius:8px;
+  --dlg-icon:54px;
+  --dlg-x:32px;
+  --dlg-beam:repeating-linear-gradient(125deg,#6197da,#b6e6ff 7px,#2875d6 9px,#6a9fe5 15px);
+  --dlg-track:14px;
+  --dlg-track-fill:linear-gradient(#aaa,#e4e4e4,#fff);
+  color-scheme:light;
+  font-size:13px;
+  background:#00000008;
+}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer > .wd-dialog {
+  border:1px solid #777;
+  box-shadow:0 11px 23px #16161658,0 1px 2px #1414143b;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-title {
+  color:#171717;
+  font-weight:500;
+  text-shadow:0 1px #fff;
+  background:linear-gradient(#e9e9e9,#b6b6b6);
+  box-shadow:inset 0 1px #fff9,inset 0 -1px #888;
+}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-title > .x {left:0}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-title > .x::before {
+  background:radial-gradient(ellipse 55% 27% at 50% 21%,#ffffffec,transparent),
+    radial-gradient(ellipse 70% 46% at 50% 96%,#fff9,transparent),linear-gradient(#8d1410,#ff5951 56%,#f5766a);
+  border-color:#7e281da6;
+  box-shadow:inset 0 1px 1px #0004,0 1px #fff9;
+}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-main {
+  flex-direction:row;
+  align-items:flex-start;
+  gap:17px;
+  padding:20px 22px 12px;
+}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-copy {flex:1 1 0;text-align:left}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-copy > strong {font-size:14px}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-copy {
+  --alert-left:-33px;
+  --alert-top:calc(var(--dlg-icon) - 16px);
+}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-copy > label {align-self:flex-start}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-options {border-radius:3px;border-color:#aaa}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-options > button {border-radius:2px}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button {
+  flex:0 1 auto;
+  min-width:min(85px,100%);
+  min-height:33px;
+  border-radius:17px;
+  background:linear-gradient(#fff,#f9f9f9 44%,#e3e3e3 51%,#fff);
+  border:1px solid #9a9a9a;
+  box-shadow:inset 0 1px #fff,0 1px #fff9;
+  font-size:13px;
+  padding:5px 17px;
+}
+body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer > .wd-dialog > footer > button.primary {
+  --dlg-focus:#113e6c;
+  background:linear-gradient(#8cbbfc,#d7ecff 45%,#73acf0 52%,#d0f0ff);
+  color:#042647;
+  border-color:#588ac8;
+  text-shadow:0 1px #fffd;
+}
+@media (pointer:coarse) {
+  body > #system-dialog.wd-dialog-layer {--dlg-x:39px}
+  body.xp > #system-dialog.wd-dialog-layer {--dlg-x:37px}
+  body.classic.xp > #system-dialog.wd-dialog-layer {--dlg-x:34px}
+  body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer {--dlg-x:36px}
+  #system-dialog.wd-dialog-layer > .wd-dialog > footer > button {min-height:42px!important}
+  #system-dialog.wd-dialog-layer .wd-dialog-copy > label {min-height:39px}
+  #system-dialog.wd-dialog-layer .wd-dialog-options > button {min-height:46px}
+}
+@media (max-width:420px), (max-height:420px) {
+  body > #system-dialog.wd-dialog-layer {
+    padding:max(7px,env(safe-area-inset-top,0px)) max(7px,env(safe-area-inset-right,0px))
+      max(7px,env(safe-area-inset-bottom,0px)) max(7px,env(safe-area-inset-left,0px));
+  }
+  #system-dialog.wd-dialog-layer > .wd-dialog {
+    --dlg-pad:14px;
+    --dlg-gap:7px;
+  }
+  #system-dialog.wd-dialog-layer > .wd-dialog > footer > button {padding-inline:10px}
+  #system-dialog.wd-dialog-layer .wd-dialog-copy > strong {font-size:16px}
+  #system-dialog.wd-dialog-layer .wd-dialog-main {gap:11px}
+  body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-main {padding:13px;gap:12px}
+  body.wd-mac[data-mac-style=leopard] > #system-dialog.wd-dialog-layer .wd-dialog-main {--dlg-icon:39px}
+}
+@media (max-height:420px) {
+  body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-main {
+    flex-direction:row;
+    align-items:flex-start;
+    padding-block:9px;
+    gap:12px;
+  }
+  body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-copy {flex:1 1 0;text-align:left}
+  body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-copy > label {align-self:flex-start}
+  body.wd-mac > #system-dialog.wd-dialog-layer .wd-dialog-main {--dlg-icon:39px}
+  body > #system-dialog.wd-dialog-layer > .wd-dialog > footer {padding-block:7px}
+  body > #system-dialog.wd-dialog-layer > .wd-dialog > .wd-dialog-main > .wd-dialog-copy > .wd-dialog-options {max-height:35vh}
+}
+@media (max-width:349px) {
+  #system-dialog.wd-dialog-layer > .wd-dialog > .wd-dialog-main {padding-inline:11px;gap:9px}
+  body:not(.wd-mac) > #system-dialog.wd-dialog-layer .wd-dialog-main {--dlg-icon:29px}
+  #system-dialog.wd-dialog-layer .wd-dialog-options > button {gap:7px;padding-inline:6px}
+  #system-dialog.wd-dialog-layer .wd-dialog-options > button > img {width:23px;height:23px}
+  #system-dialog.wd-dialog-layer > .wd-dialog > footer {padding-inline:10px;gap:6px}
+  #system-dialog.wd-dialog-layer > .wd-dialog > footer > button {min-width:min(76px,100%);padding-inline:7px}
+}
+
+/* On landscape phones let the chooser shrink before its checkbox scrolls away.
+   Long instructions can still scroll in the enclosing message body. */
+@media (max-height:420px) {
+  #system-dialog.wd-dialog-layer > .wd-dialog:has(.wd-dialog-options:not([hidden]) > button:not([hidden])) .wd-dialog-main {
+    padding-block:8px;
+  }
+  #system-dialog.wd-dialog-layer > .wd-dialog .wd-dialog-copy:has(.wd-dialog-options:not([hidden]) > button:not([hidden])) {
+    max-height:100%;
+    gap:6px;
+  }
+  #system-dialog.wd-dialog-layer > .wd-dialog .wd-dialog-copy > :is(strong,p,label) {flex:none}
+  #system-dialog.wd-dialog-layer > .wd-dialog .wd-dialog-copy > .wd-dialog-options {
+    flex:0 1 auto;
+    min-height:min(58px,24vh);
+  }
+  #system-dialog.wd-dialog-layer > .wd-dialog .wd-dialog-copy > label {min-height:34px}
+}
+
+/* High Contrast can discard gradients and inset shadows. Expose the actual
+   close glyph, native palette and solid button edges in that mode. */
+@media (forced-colors:active) {
+  body > #system-dialog.wd-dialog-layer {
+    forced-color-adjust:none;
+    background:transparent;
+  }
+  #system-dialog.wd-dialog-layer > .wd-dialog {
+    forced-color-adjust:auto;
+    background:Canvas!important;
+    color:CanvasText!important;
+    border:1px solid CanvasText!important;
+    box-shadow:none!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  #system-dialog.wd-dialog-layer .wd-dialog-title {
+    background:Canvas!important;
+    color:CanvasText!important;
+    border-bottom:1px solid CanvasText;
+    text-shadow:none!important;
+  }
+  #system-dialog.wd-dialog-layer :is(.wd-dialog-options,footer) button {
+    color:ButtonText!important;
+    background:ButtonFace!important;
+    border:1px solid ButtonText!important;
+    box-shadow:none!important;
+    text-shadow:none!important;
+  }
+  #system-dialog.wd-dialog-layer footer button.primary {border-width:2px!important}
+  #system-dialog.wd-dialog-layer .wd-dialog-title > .x {
+    font:700 21px/1 Arial,sans-serif!important;
+    padding:0!important;
+    color:ButtonText!important;
+    text-shadow:none!important;
+  }
+  #system-dialog.wd-dialog-layer .wd-dialog-title > .x::before,
+  #system-dialog.wd-dialog-layer .wd-dialog-title > .x::after,
+  #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-copy::before,
+  #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=warning] .wd-dialog-copy::after {content:none!important}
+  #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::before {border:1px solid CanvasText}
+  #system-dialog.wd-dialog-layer > .wd-dialog[data-kind=progress] .wd-dialog-copy::after {forced-color-adjust:none;background:Highlight!important}
+  #system-dialog.wd-dialog-layer :is(button,input):focus-visible {outline:2px dashed Highlight!important;outline-offset:-5px!important}
+}
+
+/* Desktop preference choices keep the current theme and one explicit Apply action. */
+#system-dialog.wd-dialog-layer .wd-dialog-options:has(.wd-radio) {
+  max-height:min(320px,51vh);
+}
+#system-dialog .wd-dialog-options .wd-radio {
+  display:block;flex:0 0 auto;width:15px;height:15px;
+  box-sizing:border-box;border:1px solid currentColor;border-radius:50%;
+}
+#system-dialog .wd-dialog-options button[aria-pressed=true] .wd-radio::after {
+  display:block;content:"";margin:3px;width:7px;height:7px;background:currentColor;border-radius:50%;
+}
+#system-dialog .wd-dialog-options .wd-radio + span > :is(b,small) {
+  display:block;font-size:inherit;line-height:1.25;
+}
+#system-dialog .wd-dialog-options .wd-radio + span > small {font-size:.89em}
+@media (forced-colors:active) {
+  #system-dialog .wd-dialog-options button[aria-pressed=true] .wd-radio::after {
+    forced-color-adjust:none;background:ButtonText;
+  }
+}
+#system-dialog.wd-dialog-layer > .wd-dialog:has(.wd-result) {--dlg-width:465px}
+#system-dialog .wd-result {display:grid;gap:4px;justify-items:start;text-align:left}
+#system-dialog .wd-result + .wd-result {border-top:1px solid #8196ad70;padding-top:12px}
+#system-dialog .wd-result strong {font-size:1.24em;line-height:1.25;color:var(--dlg-sub);font-weight:500}
+#system-dialog .wd-result small {font-size:.86em}
+#system-dialog .wd-more {min-height:32px;align-self:flex-start;padding:4px 10px;cursor:pointer}
+#system-dialog .wd-raw {margin:0;font:13px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#system-dialog .wd-raw[hidden] {display:none}

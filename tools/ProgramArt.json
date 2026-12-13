@@ -1,0 +1,64 @@
+{
+  "hydration": {
+    "path": "assets/Droplet/3D/droplet_3d.png",
+    "blob": "3cdca0f99d7a9db7beb38a6efe0ee71c97bce032",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Droplet/3D/droplet_3d.png",
+    "sha256": "e5d71667f30307af984a42f204871b8eef0d3c3af7501e637b50472822c994da",
+    "asset": "assets/desktop/icons/hydration.png"
+  },
+  "thermometer": {
+    "path": "assets/Thermometer/3D/thermometer_3d.png",
+    "blob": "e800204379a52008130f68f6e53008e571a05c9d",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Thermometer/3D/thermometer_3d.png",
+    "sha256": "5bde254ad0f29e3b3280b25e52c036e7a3fbb37c0e2ac3d1e9803dd4abb83c42",
+    "asset": "assets/desktop/icons/thermometer.png"
+  },
+  "receipt": {
+    "path": "assets/Receipt/3D/receipt_3d.png",
+    "blob": "ff27789aa9c30c7cf8786bf43324b3f580fcf95c",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Receipt/3D/receipt_3d.png",
+    "sha256": "3a0d1b4ab48e5f181211f55d954de2e915db0a9749258c75cae8cff92f1983ba",
+    "asset": "assets/desktop/icons/receipt.png"
+  },
+  "tables": {
+    "path": "assets/Card file box/3D/card_file_box_3d.png",
+    "blob": "a02b2086b73a23643155b3d19931dcaac2622012",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Card%20file%20box/3D/card_file_box_3d.png",
+    "sha256": "49caddf1f3b463f0b6e797dd03b6ff555d56dc55c53e76edbd0513c048e89bef",
+    "asset": "assets/desktop/icons/tables.png"
+  },
+  "meter": {
+    "path": "assets/Control knobs/3D/control_knobs_3d.png",
+    "blob": "2aa84b148aa5b62f34450765df6845b8c5737ee8",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Control%20knobs/3D/control_knobs_3d.png",
+    "sha256": "2365d422c70108fcf0c4529ea3a958946b134c9605974bd21cefa1c25e16b1a0",
+    "asset": "assets/desktop/icons/meter.png"
+  },
+  "rating": {
+    "path": "assets/Star/3D/star_3d.png",
+    "blob": "fd68271baeaa778ad87379f551f04413d40200eb",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Star/3D/star_3d.png",
+    "sha256": "b935cdf502b69054bc2b08e7ba4e4eaba6499564a2041dd77d6291e21bf8cfe8",
+    "asset": "assets/desktop/icons/rating.png"
+  },
+  "timer": {
+    "path": "assets/Stopwatch/3D/stopwatch_3d.png",
+    "blob": "6428c5616310aec1a742ec578cc8bea1fb20b4e6",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Stopwatch/3D/stopwatch_3d.png",
+    "sha256": "8dc8f855072855723fde9ef8d6ce5b25db19102222b4a838bceea1e442bd78cf",
+    "asset": "assets/desktop/icons/timer.png"
+  },
+  "lic": {
+    "path": "LICENSE",
+    "blob": "9e841e7a26e4eb057b24511e7b92d42b257a80e5",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+    "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+    "asset": "assets/licenses/microsoft-fluent-emoji.txt"
+  },
+  "calc": {
+    "path": "Microsoft.WindowsCalculator_11.2607.0.0/Assets/CalculatorAppList.targetsize-256_altform-unplated.png",
+    "source": "Local Windows installation, for personal testing only.",
+    "sha256": "47d531d0f1916c021015943a3c12738b2ca00c46968a4a47496fed3d16e65389",
+    "asset": "assets/desktop/icons/calc.png"
+  }
+}

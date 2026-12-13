@@ -87,11 +87,18 @@ public final class DeskStream implements AutoCloseable {
             if(method!=null&&method.startsWith("space")){
                 boolean accepted=false;
                 switch(method){
-                    case "spaceOffer":accepted=spaces.offer(arg,extras==null?-1:extras.getInt("slot",-1),extras!=null&&extras.getInt("folders",0)==1);break;
+                    case "spaceOffer":
+                        accepted=extras!=null&&extras.getInt("version",0)==2&&spaces.offer(arg,
+                                extras.getInt("slot",-1),extras.getInt("folders",0)==1);
+                        break;
+                    case "spaceCatalogBegin":accepted=spaces.beginCatalog(arg);break;
+                    case "spaceProgram":accepted=extras!=null&&spaces.program(arg,extras.getString("record"));break;
+                    case "spacePublish":accepted=extras!=null&&spaces.publish(arg,extras.getInt("count",-1));break;
                     case "spacePoll":
                         accepted=spaces.ping(arg);
                         if(accepted){
-                            response.putString("request",spaces.pending(arg));
+                            response.putString("jobs",spaces.requests(arg));
+                            response.putBoolean("refresh",spaces.needsCatalog(arg));
                             response.putString("folders",spaces.folders(arg));
                         }
                         break;
@@ -263,7 +270,7 @@ public final class DeskStream implements AutoCloseable {
 
     private void run() {
         try {
-            if (displays == null || !surface.isValid() || width != 1280 || height != 800
+            if (displays == null || !surface.isValid() || !com.winlator.cmod.space.SpacePrograms.initialSize(independent!=null,width,height)
                     || !socketName.matches("(?:scrcpy|windeck)_[0-7][0-9a-f]{7}") || pkg.length() > 255
                     || !pkg.matches("[a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z][a-zA-Z0-9_]*)+"))
                 throw new IOException("Invalid window parameters");
@@ -272,13 +279,13 @@ public final class DeskStream implements AutoCloseable {
             if (closed.get()) return;
             String scid = socketName.substring(socketName.length() - 8);
             LocalSocketAddress address = new LocalSocketAddress("windeck_" + scid, LocalSocketAddress.Namespace.ABSTRACT);
-            if(independent!=null&&(!DeskPlay.STORE.equals(pkg)||!spaces.live(independent)))
+            if(independent!=null&&(!independent.app.pkg.equals(pkg)||!spaces.live(independent)))
                 throw new IOException("The independent Android connection is not available.");
             LocalRequest request=independent==null?requestLocal():null;
             final InputStream frames;
             final OutputStream output;
             if(independent!=null){
-                // The foreground guest can only be the preflighted system Play Store.
+                // The relay opens only the package and signer selected in this catalog.
                 // Both sockets are one-use and must belong to the same local adbd.
                 LocalSocketAddress linked=new LocalSocketAddress("windeck_space_"+independent.id,LocalSocketAddress.Namespace.ABSTRACT);
                 video=connect(linked,null);
@@ -313,15 +320,23 @@ public final class DeskStream implements AutoCloseable {
                 rotationListener.onDisplayChanged(screen.getDisplayId());
             });
             if (closed.get()) return;
-            // START_APP uses the virtual display without force-stop or fuzzy name lookup.
-            byte[] name = pkg.getBytes(StandardCharsets.US_ASCII);
-            output.write(ByteBuffer.allocate(name.length + 2).put((byte) 16).put((byte) name.length).put(name).array());
-            Log.i(TAG, "START_APP sent, display=" + displayNumber());
+            if(independent!=null){
+                // The guest owns START_APP. Its relay consumes this one-use grant,
+                // confirms the foreground task and discards all pre-launch frames.
+                output.write(ByteBuffer.allocate(40).putInt(0x57445332)
+                        .put(independent.id.getBytes(StandardCharsets.US_ASCII)).putInt(linkedDisplay).array());
+                output.flush();
+                Log.i(TAG,"Independent display grant sent, display="+linkedDisplay);
+            }else{
+                byte[] name=pkg.getBytes(StandardCharsets.US_ASCII);
+                output.write(ByteBuffer.allocate(name.length+2).put((byte)16).put((byte)name.length).put(name).array());
+                Log.i(TAG,"START_APP sent, display="+displayNumber());
+            }
             writer = new Thread(() -> writeControls(output), "WinDeck-Control");
             writer.start();
             decode(new DataInputStream(new BufferedInputStream(frames, 65536)));
         } catch (Exception e) {
-            finish(independent!=null?"The independent Android window ended. Check LDPlayer and the USB link.": 
+            finish(independent!=null?"The Android Space window ended. Check the USB connection or close the app on its other display.": 
                     "Already open on another display.".equals(e.getMessage())?
                     "This app already has a task on another display. Close it there before opening it here.":
                     e.getMessage()!=null&&e.getMessage().contains("tunnel")?

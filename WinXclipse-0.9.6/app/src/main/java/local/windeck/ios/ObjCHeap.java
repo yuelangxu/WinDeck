@@ -12,9 +12,9 @@ final class ObjCHeap {
     private final ByteBuffer heap=ByteBuffer.allocate(SLOT*COUNT).order(ByteOrder.LITTLE_ENDIAN);
     private final ObjCTypes.Kind[] kinds=new ObjCTypes.Kind[COUNT];
     private int size;
-    private final Object[] values=new Object[256];
+    private final Object[] values;
     private final ObjCTypes types;
-    ObjCHeap(ObjCTypes t){types=t;}
+    ObjCHeap(ObjCTypes t,boolean program){types=t;values=new Object[program?512:256];}
     long alloc(ObjCTypes.Kind cls) {
         require(cls!=null && size<COUNT,"APP_OBJECTS");
         kinds[size]=cls;
@@ -55,6 +55,10 @@ final class ObjCHeap {
     }
     long value(Object v) {
         require(v instanceof Double || v instanceof String && ((String)v).length()<=128,"APP_VALUE");
+        return box(v);
+    }
+    long box(Object v) {
+        require(v!=null,"APP_NIL");
         for(int i=0;i<values.length;i++)if(values[i]==null){values[i]=v;return VALUES+i;}
         throw fault("APP_VALUES");
     }

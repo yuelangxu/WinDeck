@@ -29,7 +29,9 @@ public final class DeckPanelView extends View implements AutoCloseable {
     private DeckBundle bundle;
     private DeckResource document;
     private final boolean preview,application;
-    private boolean launched;
+    private final Context defaultsOwner;
+    private boolean launched,alignTop;
+    private int bodyWidth,bodyHeight;
     // Main-thread scheduling. Only the worker reads the guest or advances its clock.
     private boolean activePulse,waiting,visible=true,focused=true;
     private long revision;
@@ -98,7 +100,8 @@ public final class DeckPanelView extends View implements AutoCloseable {
         image = bytes==null ? null : bytes.clone();
         this.bundle=bundle;
         this.document=document;preview=document!=null;
-        application=bundle!=null && bundle.hasStoryboard();
+        application=bundle!=null && (bundle.hasStoryboard() || bundle.supportsDefaults());
+        defaultsOwner=bundle!=null && bundle.supportsDefaults()?context.getApplicationContext():null;
         state = new DeckPanelState(ViewConfiguration.get(context).getScaledTouchSlop(),
                 Math.min(300, ViewConfiguration.getLongPressTimeout()),bundle);
         paint.setColor(Color.WHITE);
@@ -160,10 +163,24 @@ public final class DeckPanelView extends View implements AutoCloseable {
         });
     }
 
+    // Only the explicitly reviewed program profile persists data. Run on the serial panel worker.
+    private DeckSession savedProgram(DeckBundle source) {
+        java.io.File dir=defaultsOwner==null?null:defaultsOwner.getNoBackupFilesDir();
+        if(dir==null)throw new IllegalStateException("DEFAULTS_ROOT");
+        try {
+            return source.newProgramSession(DeckDefaults.privateDirectory(dir.getCanonicalFile().toPath()),true);
+        } catch(java.io.IOException failure) {
+            throw new IllegalStateException("DEFAULTS_ROOT",failure);
+        }
+    }
+
     private Bitmap render(DeckPanelState.Request request, byte[] bytes, DeckBundle source, DeckResource input) {
         try {
             if (request.start) {
-                session = source==null ? new DeckSession(bytes) : input==null ? source.newSession() : source.newSession(input);
+                // Bitmap.createBitmap(int[],...) copies the ARGB array on this worker.
+                session=source==null?new DeckSession(bytes):input!=null?source.newSession(input):
+                    source.supportsDefaults()?savedProgram(source):
+                    source.hasStoryboard()?source.newStreamingSession():source.newSession();
                 origin=SystemClock.elapsedRealtime();
                 phased=session.supportsTouch();
             }
@@ -188,8 +205,25 @@ public final class DeckPanelView extends View implements AutoCloseable {
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         super.onSizeChanged(w, h, oldW, oldH);
+        bodyWidth=w;bodyHeight=h;
+        layoutContent();
+    }
+
+    /**
+     * Pin the full guest to the first row of this View. Put the View below the host title bar.
+     * No extra title, overlay, clipping or second input offset. Default is centered.
+     */
+    public void setContentTopAligned(boolean enabled) {
+        requireMain();
+        if(state.isClosed() || alignTop==enabled)return;
+        alignTop=enabled;
+        layoutContent();
+        invalidate();
+    }
+
+    private void layoutContent() {
         cancelInput();
-        state.resize(w, h);
+        state.resize(bodyWidth,bodyHeight,alignTop);
         DeckViewport box = state.viewport();
         destination.set(box.left, box.top, box.right, box.bottom);
     }

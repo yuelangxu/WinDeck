@@ -10,7 +10,7 @@ import java.util.*;
 final class LabMacProgram {
     interface Files { InputStream open(String path) throws IOException; }
     private static final Set<String> BUILT_INS = new HashSet<>(Arrays.asList(
-        "Confirm.app", "TextStats.app", "Tally.app", "hello-macos", "go-hello", "rotate", "bsd-echo", "llvm-hello", "llvm-global",
+        "Confirm.app", "TextStats.app", "Tally.app", "QueryDesk.app", "TableDesk.app", "hello-macos", "go-hello", "rotate", "bsd-echo", "llvm-hello", "llvm-global",
         "TabKit.app", "expand", "unexpand", "PocketNotes.app", "xv6-wc", "xv6-cat", "bsd-colrm"));
 
     static MacApp read(String sample, String path, Files local, Files disk) throws IOException {

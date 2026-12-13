@@ -1,13 +1,11 @@
 package com.winlator.cmod;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -27,10 +25,14 @@ import java.util.zip.ZipFile;
 final class GuestApps {
     static final String PREFIX="local.windeck.guest.g";
     final File file;
+    final boolean multi;
+    final long version;
     final String key, pkg, launcher, name;
     private static File dir(Context context){return new File(context.getNoBackupFilesDir(),"GuestPackages");}
     private GuestApps(File file,String digest,PackageInfo info,ActivityInfo item){
         this.file=file;
+        this.multi=file.getName().endsWith(".parts");
+        this.version=info.getLongVersionCode();
         this.key=PREFIX+digest;
         this.pkg=info.packageName;
         this.launcher=item.name;
@@ -76,25 +78,51 @@ final class GuestApps {
             throw new IOException("The experimental runtime needs one ordinary Android activity.");
         return new GuestApps(file,hash(file),p,p.activities[0]);
     }
+    static GuestApps installPrivateParts(Context owner,com.winlator.cmod.aexe.PrivateParts inputs)throws IOException{
+        if(Build.VERSION.SDK_INT<30)throw new IOException("Private resource APKs need Android 11 or newer.");
+        String key=inputs.persist(dir(owner),(folder,digest,pkg,version,names)->
+            GuestResourceSet.inspect(owner,folder,digest,pkg,version,names));
+        try{return get(owner,PREFIX+key);}
+        catch(Exception e){throw new IOException("Could not reopen the private resource set.",e);}
+    }
     static GuestApps get(Context c,String key)throws Exception{
         if(!key.startsWith(PREFIX)||!key.substring(PREFIX.length()).matches("[a-f0-9]{64}"))
             throw new IOException("Invalid guest reference.");
         File root=dir(c);
         if(!root.equals(root.getCanonicalFile()))throw new IOException("Invalid guest folder.");
-        GuestApps item=inspect(c,new File(root,key.substring(PREFIX.length())+".apk"));
+        String digest=key.substring(PREFIX.length());
+        File folder=new File(root,digest+".parts");
+        if(Files.exists(folder.toPath(),LinkOption.NOFOLLOW_LINKS)){
+            PackageInfo app=GuestResourceSet.inspect(c,folder,digest,null,0,null);
+            return new GuestApps(folder,digest,app,app.activities[0]);
+        }
+        GuestApps item=inspect(c,new File(root,digest+".apk"));
         if(!key.equals(item.key))throw new IOException("The installed APK changed. Reinstall it from its source.");
         return item;
     }
-    static void append(Context owner,JSONArray rows){
+    static int append(Context owner,JSONArray rows,GuestLabels labels){
         File[] files=dir(owner).listFiles();
-        if(files==null)return;
-        for(File f:files){
-            if(!f.getName().matches("[a-f0-9]{64}\\.apk"))continue;
+        if(files==null)return 0;
+        int[] inspected={0};
+        for(File file:files){
+            if(!file.getName().matches("[a-f0-9]{64}\\.(?:apk|parts)"))continue;
+            String digest=file.getName().substring(0,64);
+            String key=PREFIX+digest;
             try{
-                GuestApps item=get(owner,PREFIX+f.getName().substring(0,64));
-                rows.put(new JSONObject().put("pkg",item.key).put("name",item.name).put("isolated",true).put("packageName",item.pkg));
+                // get() gives the set precedence. Do not store a set label against an APK.
+                if(file.getName().endsWith(".apk") &&
+                        Files.exists(new File(file.getParentFile(),digest+".parts").toPath(),LinkOption.NOFOLLOW_LINKS))continue;
+                GuestLabels.Label label=labels.read(file,android.os.SystemClock.elapsedRealtime(),()->{
+                    inspected[0]++;
+                    GuestApps item=get(owner,key);
+                    if(!item.file.equals(file))throw new IOException("Guest package changed during listing.");
+                    return new GuestLabels.Label(item.name,item.pkg);
+                });
+                rows.put(new JSONObject().put("pkg",key).put("name",label.name)
+                        .put("isolated",true).put("packageName",label.packageName));
             }catch(Exception bad){android.util.Log.w("WinDeckGuest","Skipping an invalid guest package");}
         }
+        return inspected[0];
     }
     private GuestApps install(Context owner)throws Exception{
         File root=dir(owner);
@@ -112,24 +140,24 @@ final class GuestApps {
         return get(owner,key);
     }
     static void choose(Activity owner,File file,Consumer<GuestApps> launch){
-        DeckEngine.work.execute(()->{
+        DeskWorkers.ANDROID.execute(()->{
             GuestApps candidate=null;String why="";
             try{candidate=inspect(owner,file);}catch(Exception failed){why=failed.getMessage();}
             GuestApps apk=candidate;
             String detail=why;
             owner.runOnUiThread(()->{
                 if(owner.isFinishing()||owner.isDestroyed())return;
-                AlertDialog.Builder dialog=new AlertDialog.Builder(owner)
+                DeskPrompt dialog=new DeskPrompt(owner)
                     .setTitle(apk==null?"APK compatibility":apk.name)
                     .setMessage(apk==null?detail+"\n\nNo changes were made. You can use the tablet installer instead.":
                         apk.pkg+"\n\nInstall a private copy in WinDeck and open it in an isolated process. Only basic, single-activity apps work. No host permissions or persistent guest data. Close the window to end the session.\n\nOnly open APKs you trust.")
                     .setNegativeButton("Cancel",null)
                     .setNeutralButton("Tablet installer…",(d,i)->DeskAndroid.install(owner,file));
-                if(apk!=null)dialog.setPositiveButton("Install in WinDeck",(d,i)->DeckEngine.work.execute(()->{
+                if(apk!=null)dialog.setPositiveButton("Install in WinDeck",(d,i)->DeskWorkers.ANDROID.execute(()->{
                     try{
                         GuestApps saved=apk.install(owner);
                         owner.runOnUiThread(()->launch.accept(saved));
-                    }catch(Exception error){owner.runOnUiThread(()->Toast.makeText(owner,"Could not save this guest package.",Toast.LENGTH_SHORT).show());}
+                    }catch(Exception error){owner.runOnUiThread(()->DeskPrompt.message(owner,"Android installation","Could not save this guest package."));}
                 }));
                 dialog.show();
             });

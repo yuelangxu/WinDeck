@@ -35,14 +35,23 @@ final class Imports {
             case "_OBJC_CLASS_$_UITapGestureRecognizer":case "_OBJC_CLASS_$_UIBarButtonItem":
             case "_OBJC_CLASS_$_UIResponder":case "_OBJC_CLASS_$_UIViewController":
             case "_OBJC_METACLASS_$_UIResponder":case "_OBJC_METACLASS_$_UIViewController":
-            case "_UIApplicationMain":return KIT;
+            case "_OBJC_CLASS_$_UISceneConfiguration":case "_UIApplicationMain":return KIT;
             default:return null;
         }
+    }
+    private String library(String symbol) {
+        if(img.program){
+            if("_objc_enumerationMutation".equals(symbol))return OBJC;
+            String type=ProgramProfile.kind(ProgramProfile.binding(symbol));
+            if(type!=null)return type.startsWith("UN")?ProgramProfile.UN:
+                    type.startsWith("NS")&&!type.equals("NSLayoutConstraint")?FOUNDATION:KIT;
+        }
+        return applicationLibrary(symbol);
     }
     private void checkLibrary(int ordinal,String symbol) {
         require(ordinal>0 && ordinal<=libraries.size(),"ORDINAL");
         String lib=libraries.get(ordinal-1);
-        String extra=applicationLibrary(symbol);
+        String extra=library(symbol);
         if(extra!=null)storySymbols=true;
         String required=extra!=null?extra:(ImageReader.system(symbol) || symbol.equals("dyld_stub_binder") || symbol.equals("__NSConcreteGlobalBlock") ||
             symbol.equals("_dispatch_once") || symbol.equals("__NSConcreteStackBlock") || symbol.equals("__Block_object_assign") || symbol.equals("__Block_object_dispose")) ? SYSTEM :
@@ -104,7 +113,9 @@ final class Imports {
                     require(seg!=null && seg.prot==3,"BIND_PROT");
                     checkLibrary(ordinal,name);
                     int pos=seg.file+span(offset,8,seg.size);
-                    if ("_OBJC_CLASS_$_UIScreen".equals(name)) b.putLong(pos,SCREEN_CLASS);
+                    if(img.program && ProgramProfile.binding(name)!=0)b.putLong(pos,ProgramProfile.binding(name));
+                    else if(img.program && "__NSConcreteStackBlock".equals(name))b.putLong(pos,ProgramProfile.STACK_BLOCK);
+                    else if ("_OBJC_CLASS_$_UIScreen".equals(name)) b.putLong(pos,SCREEN_CLASS);
                     else if ("_OBJC_CLASS_$_UIColor".equals(name)) b.putLong(pos,COLOR_CLASS);
                     else if ("_OBJC_CLASS_$_NSTimer".equals(name)) b.putLong(pos,EventLoop.TIMER);
                     else if ("_OBJC_CLASS_$_UIButton".equals(name)) b.putLong(pos,EventLoop.BUTTON);
@@ -147,7 +158,7 @@ final class Imports {
             int size=b.getInt(q+4);
             require(size>=24 && b.getInt(q+8)==24,"DYLIB_NAME");
             String lib=img.name(q+24,q+size);
-            require(lib.equals(SYSTEM)||lib.equals(OBJC)||lib.equals(KIT)||lib.equals(CG)||lib.equals(FOUNDATION)||lib.equals(QUARTZ)||lib.equals(AV),"DYLIB");
+            require(lib.equals(SYSTEM)||lib.equals(OBJC)||lib.equals(KIT)||lib.equals(CG)||lib.equals(FOUNDATION)||lib.equals(QUARTZ)||lib.equals(AV)||(img.program&&lib.equals(ProgramProfile.UN)),"DYLIB");
             if(lib.equals(AV))storySymbols=true;
             libraries.add(lib);
         }
@@ -184,7 +195,7 @@ final class Imports {
                     case "_CGRectContainsPoint": case "_OBJC_CLASS_$_UIScreen":
                     case "dyld_stub_binder": break;
                     case "_UIApplicationMain":img.storyProfile=true; break;
-                    default: require(applicationLibrary(name)!=null,"UNKNOWN_IMPORT");
+                    default: require(library(name)!=null,"UNKNOWN_IMPORT");
                 }
                 int lib=b.get(table+i*16+7)&255;
                 checkLibrary(lib,name);
@@ -192,7 +203,7 @@ final class Imports {
             }
         }
         require(img.storyProfile || (!storySymbols && img.chains==0),"APP_REQUIRED");
-        require(!img.storyProfile || (!img.controlProfile && !img.resourceProfile),"MIXED_PROFILES");
+        require(!img.storyProfile || (!img.resourceProfile && img.symbols.isEmpty()),"MIXED_PROFILES");
         int idx=b.getInt(img.dysym+56), indexes=b.getInt(img.dysym+60);
         span(idx,4L*indexes,b.capacity());
         int p=32;
@@ -232,5 +243,7 @@ final class Imports {
             }
         }
         if(img.chains!=0)new ChainedFixups(img,declared,got);
+        // A classic bind can identify a UIControl profile after the symbol pass.
+        require(!img.storyProfile || (!img.controlProfile && (img.globalBlocks.isEmpty() || (img.program && img.globalBlocks.size()==1))),"MIXED_PROFILES");
     }
 }

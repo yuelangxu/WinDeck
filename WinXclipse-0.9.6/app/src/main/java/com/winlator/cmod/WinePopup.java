@@ -37,6 +37,29 @@ final class WinePopup {
         return new Position(Math.max(0,Math.min(width-w*scale,x)),
                 Math.max(0,Math.min(height-h*scale,y)),scale);
     }
+    // Cascade from the *displayed* parent, which may already be scaled or
+    // shifted. Wine normally overlaps adjacent borders by four guest pixels.
+    // Never infer the parent from translated captions or an executable name.
+    static boolean adjacent(int x,int y,int w,int h,int px,int py,int pw,int ph){
+        return w>=48&&h>=24&&pw>=48&&ph>=24&&y<py+ph&&y+h>py&&
+                (Math.abs(x-px-pw)<=8||Math.abs(x+w-px)<=8);
+    }
+    static Position cascade(float left,float right,float top,float scale,boolean toRight,
+                            int offsetY,int w,int h,float width,float height){
+        final float seam=Math.min(2f,scale);
+        final float spaceLeft=right<=0?0:left+seam,spaceRight=width-right+seam;
+        float fit=Math.min(scale,Math.min(width/w,height/h));
+        float natural=w*fit;
+        if(toRight?spaceRight<natural&&spaceLeft>spaceRight:
+                spaceLeft<natural&&spaceRight>spaceLeft)toRight=!toRight;
+        float space=toRight?spaceRight:spaceLeft;
+        // On a phone prefer partial overlap over making a submenu unreadable.
+        if(space>=natural*.77f)fit=Math.min(fit,space/w);
+        float x=toRight?right-seam:left+seam-w*fit;
+        float y=top+scale*offsetY;
+        return new Position(Math.max(0,Math.min(width-w*fit,x)),
+                Math.max(0,Math.min(height-h*fit,y)),fit);
+    }
     static int local(float p,float origin,float length,int count){
         return Math.max(0,Math.min(count-1,(int)((p-origin)*count/length)));
     }

@@ -29,6 +29,7 @@ public final class GuestApkService extends Service {
     public static final int START = IBinder.FIRST_CALL_TRANSACTION;
     public static final int INPUT = START + 1;
     public static final int FRAME = START + 2;
+    public static final int START_PARTS = START + 3;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Object serial = new Object();
     private boolean started;
@@ -66,7 +67,7 @@ public final class GuestApkService extends Service {
                 if (reply != null) reply.writeString(DESCRIPTOR);
                 return true;
             }
-            if (code < START || code > FRAME || reply == null || (flags & FLAG_ONEWAY) != 0)
+            if (code < START || code > START_PARTS || reply == null || (flags & FLAG_ONEWAY) != 0)
                 return false;
             data.enforceInterface(DESCRIPTOR);
             if (!isolated() || data.dataSize() > 4096 || Looper.myLooper() == Looper.getMainLooper()) {
@@ -83,19 +84,24 @@ public final class GuestApkService extends Service {
     @TargetApi(28)
     private void execute(int code, Parcel data, Parcel reply) {
         ParcelFileDescriptor input = null;
+        GuestSplitInputs group = null;
+        boolean initial=code==START || code==START_PARTS;
         try {
             final FutureTask<GuestApkRuntime.Frame> request;
-            if (code == START) {
+            if (initial) {
                 if (started) throw new IllegalStateException("Only one APK is allowed per session.");
                 started = true;
-                input = data.readFileDescriptor();
+                if(code==START_PARTS)group=GuestSplitInputs.read(data);
+                else input=data.readFileDescriptor();
+                final GuestSplitInputs resources=group;
+                if(group!=null)input=group.files[0];
                 if (input == null) throw new IOException("Missing read-only APK.");
                 final ParcelFileDescriptor fd = input;
                 final String pkg = data.readString(), name = data.readString();
                 final int width = data.readInt(), height = data.readInt();
                 request = new FutureTask<>(() -> {
                     runtime = new GuestApkRuntime();
-                    runtime.launch(GuestApkService.this, fd, pkg, name, width, height);
+                    runtime.launch(GuestApkService.this, fd, pkg, name, width, height, resources);
                     return runtime.draw();
                 });
             } else {
@@ -114,7 +120,7 @@ public final class GuestApkService extends Service {
             }
             if (data.dataAvail() != 0) throw new IllegalArgumentException("Unexpected request data.");
             if (!main.post(request)) throw new IllegalStateException("Activity thread unavailable.");
-            GuestApkRuntime.Frame frame = request.get(code == START ? 8 : 3, TimeUnit.SECONDS);
+            GuestApkRuntime.Frame frame = request.get(initial ? 8 : 3, TimeUnit.SECONDS);
             result(reply, "Isolated Android activity", frame);
         } catch (TimeoutException timeout) {
             // The isolated main looper may be wedged and unable to process unbind.
@@ -128,7 +134,8 @@ public final class GuestApkService extends Service {
             String reason = cause == null ? "Error" : cause.getClass().getSimpleName();
             result(reply, "This APK could not run at " + stage + " (" + reason + ").", null);
         } finally {
-            if (input != null) try { input.close(); } catch (IOException ignored) { }
+            if(group!=null)group.close();
+            else if (input != null) try { input.close(); } catch (IOException ignored) { }
         }
     }
 }

@@ -107,10 +107,11 @@ final class DeskAndroidWindow extends TextureView implements TextureView.Surface
     }
     @Override public void onSurfaceTextureAvailable(SurfaceTexture texture,int w,int h){
         if(closed||stream!=null)return;
-        texture.setDefaultBufferSize(1280,800);
+        if(independent!=null){requestW=1152;requestH=720;}
+        texture.setDefaultBufferSize(requestW,requestH);
         target=new Surface(texture);
         String socket=String.format(Locale.ROOT,"scrcpy_%08x",new SecureRandom().nextInt()&0x7fffffff);
-        stream=new DeskStream(getContext(),socket,target,1280,800,independent==null?pkg:DeskPlay.STORE,msg->{if(!closed)error.accept(msg);},this::rotate,independent);
+        stream=new DeskStream(getContext(),socket,target,requestW,requestH,independent==null?pkg:independent.app.pkg,msg->{if(!closed)error.accept(msg);},this::rotate,independent);
         stream.start();postDelayed(missing,21000);
     }
     boolean goBack(){if(!onTop||stream==null)return false;stream.back();return true;}

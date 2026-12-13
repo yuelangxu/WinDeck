@@ -27,7 +27,7 @@ window.desktopWall=(()=>{
  const defaultKey=()=>{
    const dark=document.body.classList.contains('mac-dark');
    return ({mac:dark?'tahoe-dark':'tahoe','mac-golden':dark?'golden-dark':'bridge','mac-sequoia':'sequoia',
-     'mac-leopard':'aurora',aero:'aero',xp:'bliss',win95:'teal',win98:'teal',win2000:'blue'})[mode]
+     'mac-leopard':'aurora',aero:'aero',xp:'bliss',win11:'bloom',win95:'teal',win98:'teal',win2000:'blue'})[mode]
  };
  const wallpaper=()=>items.get(selected===defaultId?defaultKey():selected);
  const isMac=()=>mode.startsWith('mac');
@@ -97,7 +97,7 @@ window.desktopWall=(()=>{
  function apply(force=false){
    clearTimeout(scheduled);
    if(!mode)return;
-   const entry=wallpaper(),useDefault=selected===defaultId&&!isMac();
+   const entry=wallpaper(),useDefault=selected===defaultId&&!isMac()&&mode!=='win11';
    const path=entry?.frames?schedule(entry.frames,new Date()):entry?.poster;
    const key=useDefault?'native:'+mode:entry?.id+'|'+(path||entry?.color);
    view.style.setProperty('--fit',fit);

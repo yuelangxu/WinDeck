@@ -1,0 +1,17 @@
+WinDeck Linux editor (Lite 1.11 port)
+Based on Lite by rxi, revision 91c43dc01ef3b33f526f200054337aacb7e3a1a1
+https://github.com/rxi/lite/tree/v1.11
+All 25 core Lua modules and the C renderer bindings come from that revision.
+This port substitutes its own startup, platform API, document transfer and
+display-list backend. It omits plug-ins, filesystem module search, SDL and
+bundled fonts. It uses the host fonts. See wdlite-Lite-LICENSE.txt (MIT).
+
+The static Linux ARM64 binary also includes portions of the following works.
+Lua 5.2.4 from Lite. See wdlite-Lua-LICENSE.txt (MIT).
+https://www.lua.org/license.html
+musl 1.2.5 from Alpine Linux v3.22 musl-dev 1.2.5-r13 (AArch64).
+See wdlite-musl-COPYRIGHT.txt for MIT and component terms.
+https://musl.libc.org/
+LLVM compiler-rt builtins from NDK 28.0.13004108 (Clang 19).
+See wdlite-LLVM-LICENSE.txt for Apache 2.0 with LLVM exceptions.
+https://github.com/llvm/llvm-project/tree/llvmorg-19.1.0/compiler-rt

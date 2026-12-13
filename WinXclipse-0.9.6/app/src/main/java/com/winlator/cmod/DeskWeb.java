@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
 import android.webkit.*;
-import android.widget.Toast;
 import java.io.*;
 import java.util.*;
 import org.json.*;
@@ -23,10 +22,11 @@ final class DeskWeb extends WebView {
     private final DeskPanels panels;
     private final DeskAppIcons appIcons;
     private int playRequest;
+    private long spaceVersion;
     private void play(boolean open){
         final int ticket=open?++playRequest:playRequest;
         final Activity owner=activity;
-        DeckEngine.work.execute(()->{
+        DeskWorkers.ANDROID_INDEX.execute(()->{
             DeskPlayRoute route=DeskPlay.check(owner);
             post(()->{
                 if(disposed||activity!=owner||ticket!=playRequest)return;
@@ -35,23 +35,26 @@ final class DeskWeb extends WebView {
                 boolean linked=slot>=0,chosen=link.preferred();
                 DeskPlayRoute.Target target=route.choose(linked,chosen);
                 JSONObject status=DeskPlay.describe(route,linked,chosen);
-                try{status.put("instance",slot).put("folders",link.hasFiles());}catch(JSONException ignored){}
+                try{status.put("instance",slot).put("folders",link.hasFiles()).put("programs",link.apps().size());}catch(JSONException ignored){}
                 android.util.Log.i("DeskPlay","Store="+route.store+" GMS="+route.services+" GSF="+route.framework
                         +" sameSigner="+route.paired+" route="+target+" linked="+linked);
                 send("playStatus",status);
+                long version=link.version();
+                if(spaceVersion!=version){spaceVersion=version;action("androidApps","");}
                 if(!open)return;
-                if(target==DeskPlayRoute.Target.ANDROID_SPACE)launchIndependentPlay(slot);
+                if(target==DeskPlayRoute.Target.ANDROID_SPACE)launchIndependent(slot,link.find(DeskPlay.STORE));
                 else if(target==DeskPlayRoute.Target.TABLET)launchListedAndroid(DeskPlay.STORE);
                 else send("spaceSetup",0);
             });
         });
     }
-    private void launchIndependentPlay(int slot){
+    private void launchIndependent(int slot,DeskSpaceLease.App app){
         if(disposed||getParent()==null||!isShown()||!(ORIGIN+"index.html").equals(getUrl()))return;
-        final String key=DeskSpaceLease.PLAY_ID;
+        if(app==null){send("spaceSetup",0);message("Connect Android Space and refresh its app list.");return;}
+        final String key=app.entry;
         if(!androidWindows.containsKey(key)){
             if(androidWindows.size()>=3){message("Close one Android window before opening another.");return;}
-            DeskSpaceLease.Ticket ticket=DeskStream.spaces.open(slot);
+            DeskSpaceLease.Ticket ticket=DeskStream.spaces.open(slot,app);
             if(ticket==null){send("spaceSetup",0);message("Reconnect the independent Android session.");return;}
             DeskAndroidWindow window=new DeskAndroidWindow(getContext(),key,error->{
                 closeAndroid(key);
@@ -62,7 +65,7 @@ final class DeskWeb extends WebView {
             window.attach((android.view.ViewGroup)getParent());
         }
         JSONObject row=new JSONObject();
-        try{row.put("pkg",key).put("name","Google Play");}catch(JSONException ignored){}
+        try{row.put("pkg",key).put("name",app.label);}catch(JSONException ignored){}
         send("androidWindow",row);
     }
     private final DeskIosRuntime iosRuntime;
@@ -82,7 +85,7 @@ final class DeskWeb extends WebView {
     void saveTool(String name,String mime,byte[] data){
         if(disposed)return;
         DeskStorage dest=storage;
-        DeckEngine.work.execute(()->{
+        DeskWorkers.FILES.execute(()->{
             try{
                 String saved=dest.saveToolResult(name,mime,data);
                 post(()->{if(!disposed){message("Saved "+saved+" to Downloads.");downloadsChanged();send("diskChanged",0);}});
@@ -111,6 +114,7 @@ final class DeskWeb extends WebView {
         ((MutableContextWrapper)getContext()).setBaseContext(owner);
         settings=new DeskSettings(owner);
         storage=new DeskStorage(owner);
+        watchSource=storage::watchFolder;
         if(browser!=null)browser.useActivity(owner);
     }
     private final Map<String,GuestPane> guests=new HashMap<>();
@@ -119,28 +123,26 @@ final class DeskWeb extends WebView {
     // never this background image. No persistent files or periodic redraws.
     private final Map<String,String> pendingFrames=new HashMap<>();
     private final java.util.concurrent.ConcurrentHashMap<String,byte[]> parkedFrames=new java.util.concurrent.ConcurrentHashMap<>();
+    final DeskFrameQueue frameJobs=new DeskFrameQueue();
     void forgetFrame(String id){
+        frameJobs.cancel("park:"+id);
         String old=pendingFrames.remove(id);
         if(old!=null)parkedFrames.remove(old);
     }
     void park(String id, android.graphics.Bitmap still, boolean ownsCopy){
-        if(still==null||disposed)return;
+        if(still==null)return;
+        if(disposed){if(ownsCopy)still.recycle();return;}
         forgetFrame(id);
         String token=UUID.randomUUID().toString();
         pendingFrames.put(id,token);
-        DeckEngine.work.execute(()->{
-            try{
-                ByteArrayOutputStream buf=new ByteArrayOutputStream();
-                if(!still.compress(android.graphics.Bitmap.CompressFormat.PNG,100,buf))return;
-                byte[] data=buf.toByteArray();
-                post(()->{
-                    if(disposed||!token.equals(pendingFrames.get(id)))return;
-                    parkedFrames.put(token,data);
-                    send("parked",new JSONArray().put(id).put(token));
-                });
-            }catch(RuntimeException|OutOfMemoryError error){
-                android.util.Log.w("DeskWeb","Background frame unavailable");
-            }finally{if(ownsCopy)still.recycle();}
+        frameJobs.submit("park:"+id,still,ownsCopy,false,data->{
+            if(disposed||!token.equals(pendingFrames.get(id)))return;
+            // WebView consumes these once. Bound the backlog if a page stops requesting images.
+            long total=data.length;
+            for(byte[] pending:parkedFrames.values())total+=pending.length;
+            if(total>DeskFrameQueue.MAX_BYTES)return;
+            parkedFrames.put(token,data);
+            send("parked",new JSONArray().put(id).put(token));
         });
     }
     private void stopGuest(String id){
@@ -162,35 +164,72 @@ final class DeskWeb extends WebView {
             pane.start();
         }else send("guestOpen",new JSONArray().put(entry.key).put(entry.name));
     }
-    private volatile byte[] androidStill;
+    private volatile DeskFrameQueue.Image androidStill;
     private volatile int androidSequence;
+    private DeskAndroidWindow movingAndroid;
+    /** Finish only this instance. A reopened package can reuse its name, never the old view. */
+    private void finishAndroidMotion(DeskAndroidWindow owner,boolean unhold){
+        if(owner==null||owner!=movingAndroid)return;
+        int seq=androidSequence;
+        androidStill=null;movingAndroid=null;androidSequence=0;
+        frameJobs.cancel("android:move");
+        preview.finish(seq);
+        if(unhold)owner.hold(false);
+    }
     private final Map<String,DeskAndroidWindow> androidWindows=new HashMap<>();
     private void closeAndroid(String pkg){
         forgetFrame("native:"+pkg);
         DeskAndroidWindow window=androidWindows.remove(pkg);
-        if(window!=null)window.release();
+        if(window!=null){finishAndroidMotion(window,false);window.release();}
     }
-    private void launchAndroid(String pkg){
-        if(DeskPlay.STORE.equals(pkg)){play(true);return;}
-        launchListedAndroid(pkg);
+    private boolean waitingForGameData(String pkg){
+        if(!com.winlator.cmod.aexe.AndroidObb.pending(activity,pkg))return false;
+        message("Game data is not ready. Wait for verification or reopen the original download.");
+        return true;
     }
-    private void launchListedAndroid(String pkg){
+    private void launchAndroid(String pkg){launchAndroid(pkg,false);}
+    private void launchAndroid(String pkg,boolean explicit){
+        if(pkg==null||pkg.isEmpty())return;
+        if(pkg.startsWith(DeskGoogleApp.PREFIX)){
+            launchIndependent(DeskStream.spaces.index(),DeskStream.spaces.resolve(pkg));return;
+        }
+        if(waitingForGameData(pkg))return;
+        if(DeskPlay.STORE.equals(pkg)){
+            if(explicit)launchIndependent(DeskStream.spaces.index(),DeskStream.spaces.find(pkg));
+            else play(true);
+            return;
+        }
+        launchListedAndroid(pkg,explicit);
+    }
+    private void launchListedAndroid(String pkg){launchListedAndroid(pkg,false);}
+    private void launchListedAndroid(String pkg,boolean explicit){
         if(disposed||pkg==null||getParent()==null||!isShown()||!(ORIGIN+"index.html").equals(getUrl()))return;
         Activity owner=activity;
         if(pkg.startsWith(GuestApps.PREFIX)){
-            DeckEngine.work.execute(()->{
+            DeskWorkers.ANDROID.execute(()->{
                 try{GuestApps g=GuestApps.get(owner,pkg);post(()->openGuest(g));}
                 catch(Exception e){post(()->message("This WinDeck APK is not available."));}
             });return;
         }
-        DeckEngine.work.execute(()->{
-            JSONArray apps=DeskAndroid.apps(owner);
-            appIcons.update(apps);
+        DeskWorkers.ANDROID.execute(()->{
+            // Re-check just the requested launcher, without re-indexing every icon.
+            JSONArray apps=DeskAndroid.apps(owner,pkg);
             for(int i=0;i<apps.length();i++){
                 JSONObject row=apps.optJSONObject(i);
                 if(row==null||!pkg.equals(row.optString("pkg")))continue;
+                DeskGoogleApp match=DeskGoogleApp.check(owner,pkg,explicit,DeskStream.spaces);
                 post(()->{
                     if(disposed||getParent()==null||activity!=owner)return;
+                    if(match==null){message("The Android app changed. Refresh Android Apps.");return;}
+                    switch(match.target){
+                        case SPACE:launchIndependent(DeskStream.spaces.index(),match.app);return;
+                        case UNLINKED:send("spaceSetup",0);
+                            message("Connect Android Space to open this app with Google services.");return;
+                        case MISMATCH:message("The app in Android Space has a different signing identity.");return;
+                        case MISSING:send("spaceSetup",0);
+                            message("Install the same app in Android Space, then refresh Android Apps.");return;
+                        default:break;
+                    }
                     if(!androidWindows.containsKey(pkg)){
                         if(androidWindows.size()>=3){message("Close one Android window before opening another.");return;}
                         DeskAndroidWindow win=new DeskAndroidWindow(getContext(),pkg,error->{
@@ -209,6 +248,7 @@ final class DeskWeb extends WebView {
         });
     }
     private void attach(android.view.ViewGroup frame){
+        finishAndroidMotion(movingAndroid,true);
         if(getParent() instanceof DeskSurface)((DeskSurface)getParent()).releaseWeb(this);
         preview.reset();
         if(getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)getParent()).removeView(this);
@@ -253,6 +293,25 @@ final class DeskWeb extends WebView {
         onResume();resetLaunch();state();return true;
     }
     private final DeskSounds sounds;
+    private final DeskBattery battery;
+    private final DeskDirectoryWatch diskWatch;
+    private DeskDirectoryWatch.Directory watchSource;
+    private void watchVisibility(boolean shown){
+        if(battery!=null)battery.visible(shown&&!disposed);
+        if(diskWatch!=null)diskWatch.visible(shown&&!disposed?watchSource:null);
+    }
+    @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        watchVisibility(getWindowVisibility()==VISIBLE);
+    }
+    @Override protected void onWindowVisibilityChanged(int visibility){
+        super.onWindowVisibilityChanged(visibility);
+        watchVisibility(visibility==VISIBLE&&isAttachedToWindow());
+    }
+    @Override protected void onDetachedFromWindow(){
+        watchVisibility(false);
+        super.onDetachedFromWindow();
+    }
     private volatile DeskMedia media;
     private volatile DeskLab lab;
     void labEvent(JSONObject data){send("lab",data);}
@@ -285,14 +344,21 @@ final class DeskWeb extends WebView {
     DeskWeb(Context c,DeckFragment owner,DeskHome landing){this(c,owner,null,landing);}
     private DeskWeb(Context c,DeckFragment owner,DeskHost host,DeskHome landing){
         super(new MutableContextWrapper(c));this.page=owner;this.host=host;activity=(Activity)c;
+        if(host!=null)launches.starting(activity.getIntent().getStringExtra("deckTarget"));
         startingFromHome=landing!=null;
         sounds=landing==null?new DeskSounds(activity):landing.takeSounds();
+        sounds.onSourceChanged(this::soundSettings);
+        battery=new DeskBattery(c,value->send("battery",value));
         settings=new DeskSettings(activity);storage=new DeskStorage(activity);
+        watchSource=storage::watchFolder;
+        diskWatch=new DeskDirectoryWatch((desktop,route)->
+                send("folderChanged",new JSONArray().put(desktop).put(route)));
         preview=new DeskMotion(this);
         bar=new DeskBar(this);
         panels=new DeskPanels(this);
         iosRuntime=new DeskIosRuntime(this,panels);
         appIcons=new DeskAppIcons(c);
+        com.winlator.cmod.aexe.AexeCatalog.watch(this,this::aexeChanged);
         backdrop=new DeskBackdrop(getContext(),this::wallReady);
         if(landing!=null)backdrop.inherit(landing.backdrop);
         setBackgroundColor(DeskBackdrop.BASE);
@@ -315,12 +381,17 @@ final class DeskWeb extends WebView {
                 String url=r.getUrl().toString();
                 if(url.startsWith(ORIGIN)){
                     String f=url.substring(ORIGIN.length());
-                    if(f.startsWith("mac/")||f.startsWith("wallpapers/")){
+                    if(f.startsWith("mac/")||f.startsWith("wallpapers/")||f.startsWith("win11/")){
                         WebResourceResponse asset=DeskThemeAssets.serve(activity.getAssets(),f,r);
                         if(asset!=null)return asset;
                     }
                     if(f.startsWith("appicon/")){
-                        byte[] raw=appIcons.load(f.substring(8));
+                        String pkg=f.substring(8);
+                        if(pkg.startsWith(DeskGoogleApp.PREFIX)){
+                            DeskSpaceLease.App app=DeskStream.spaces.resolve(pkg);
+                            if(app!=null&&app.icon.length!=0)return new WebResourceResponse("image/webp",null,new ByteArrayInputStream(app.icon));
+                        }
+                        byte[] raw=appIcons.load(pkg);
                         if(raw!=null)return new WebResourceResponse("image/png",null,new ByteArrayInputStream(raw));
                         try{return new WebResourceResponse("image/png",null,activity.getAssets().open("desktop/icons/app.png"));}
                         catch(IOException ignored){}
@@ -344,7 +415,8 @@ final class DeskWeb extends WebView {
                     DeskHost renderer=DeskWeb.this.host;
                     if(f.matches("still/[0-9]{1,9}")){
                         int seq=Integer.parseInt(f.substring(6));
-                        if(seq==androidSequence&&androidStill!=null)return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(androidStill));
+                        byte[] androidImage=DeskFrameQueue.Image.read(androidStill,seq);
+                        if(androidImage!=null)return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(androidImage));
                         if(renderer==null)return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(new byte[0]));
                         byte[] image=renderer.motionFrame(Integer.parseInt(f.substring(6)));
                         if(image!=null)return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(image));
@@ -368,11 +440,16 @@ final class DeskWeb extends WebView {
                 }
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
             }
+            @Override public void onPageStarted(WebView w,String url,android.graphics.Bitmap favicon){
+                decision.clear();
+            }
             @Override public void onPageFinished(WebView w,String url){
                 if(disposed||!url.equals(ORIGIN+"index.html"))return;
                 if(!loaded&&page!=null&&!startingFromHome)sounds.play("startup");
                 if(startingFromHome)postDelayed(landingLimit,3500);
                 loaded=true; state(); send("library",entries); if(!pending.isEmpty())status(pending);
+                aexeDirty=true;
+                postDelayed(()->{if(aexeDirty)aexeChanged();},1200);
             }
         });
         setWebChromeClient(new WebChromeClient(){
@@ -383,7 +460,7 @@ final class DeskWeb extends WebView {
         });
         addJavascriptInterface(new Bridge(),"Desk");
         loadUrl(ORIGIN+"index.html");
-        if(host!=null)DeckEngine.work.execute(()->{
+        if(host!=null)DeskWorkers.CATALOG.execute(()->{
             DeskApps items=new DeskApps(activity);
             post(()->{if(!disposed)catalog(items);});
         });
@@ -398,7 +475,7 @@ final class DeskWeb extends WebView {
     }
     private void wallReady(){
         if(disposed||!loaded)return;
-        String wall=DeckEngine.prefs(activity).getString("wall","aero");
+        String wall=DeskWorkspace.prefs(activity).getString("wall","aero");
         boolean nativeWall=backdrop.select(wall);
         setBackgroundColor(nativeWall?Color.TRANSPARENT:DeskBackdrop.BASE);
         send("wallReady",new JSONArray().put(nativeWall).put(backdrop.failed()));
@@ -406,17 +483,26 @@ final class DeskWeb extends WebView {
     void nativeReady(int seq){if(host!=null)host.onNativePreview(seq);send("nativeReady",seq);}
     void motionReady(int seq){send("motionReady",seq);}
     void repaint(int id){send("repaint",id);}
-    void viewport(int id,String exe,String caption,int w,int h,java.util.Set<Integer> open, boolean dialog){
-        send("viewport",new JSONArray().put(id).put(exe).put(caption).put(w).put(h).put(new JSONArray(open)).put(dialog));
+    void viewport(int id,String exe,String caption,int w,int h,java.util.Set<Integer> open, boolean dialog,int owner){
+        send("viewport",new JSONArray().put(id).put(exe).put(caption).put(w).put(h).put(new JSONArray(open)).put(dialog).put(owner));
+    }
+    private void soundSettings(){
+        if(!loaded||disposed)return;
+        try{send("soundSettings",new JSONObject().put("scheme",sounds.scheme()).put("level",sounds.level())
+            .put("personal",sounds.personal()).put("extras",sounds.extras())
+            .put("fast",DeskWorkspace.prefs(activity).getBoolean("wineAudioFast",false)));}
+        catch(JSONException ignored){}
     }
     void state(){
         if(!loaded||disposed)return;
         try{
-            JSONObject o=new JSONObject();SharedPreferences p=DeckEngine.prefs(activity);
+            JSONObject o=new JSONObject();SharedPreferences p=DeskWorkspace.prefs(activity);
             String target=host==null?"":activity.getIntent().getStringExtra("deckTarget");
             int profile=p.getInt("profile",0);
             int api=DeckEngine.vulkan(activity);
-            o.put("soundScheme",sounds.scheme()).put("soundLevel",sounds.level()).put("soundPersonal",sounds.personal());
+            sounds.syncTheme(false);
+            o.put("wineAudioFast",p.getBoolean("wineAudioFast",false));
+            o.put("soundExtras",sounds.extras()).put("soundScheme",sounds.scheme()).put("soundLevel",sounds.level()).put("soundPersonal",sounds.personal());
             o.put("system",settings.read()).put("access",activity.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED);
             o.put("guest",host!=null).put("target",target==null?"":target);
             o.put("model",Build.MODEL).put("android",Build.VERSION.RELEASE);
@@ -434,9 +520,10 @@ final class DeskWeb extends WebView {
             o.put("skin",p.getString("skin","aero")).put("wall",wall);
             o.put("classic",p.getString("classic",""));
             o.put("profile",(profile==0?"Auto · ":"")+DeckEngine.names[DeckEngine.effective(activity,profile)]);
-            o.put("battery",activity.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+            battery.writeTo(o);
             o.put("space",activity.getFilesDir().getUsableSpace()/(1024*1024));
-            o.put("ready",page==null||page.a().deckReady);
+            o.put("ready",true);
+            o.put("windowsReady",page==null||page.a().windowsReady());
             o.put("pins",new JSONArray(p.getString("deskPins","[]")));
             o.put("positions",new JSONObject(p.getString("deskPositions","{}")));
             send("state",o);
@@ -446,8 +533,8 @@ final class DeskWeb extends WebView {
         // Restrict diagnostic output to the version field from the two built-in benchmarks.
         String target=activity.getIntent().getStringExtra("deckTarget");
         if(!"Bench/Orbit.exe".equals(target)&&!"Bench/D3D11.exe".equals(target))return;
-        File dir=new File(DeckEngine.library(activity),"Bench");
-        DeckEngine.work.execute(()->{
+        File dir=new File(DeskWorkspace.library(activity),"Bench");
+        DeskWorkers.WINDOWS.execute(()->{
             String base=target.contains("Orbit")?"Orbit":"D3D11";
             File[] logs=dir.listFiles();
             if(logs==null)return;
@@ -467,22 +554,23 @@ final class DeskWeb extends WebView {
     void resize(JSONArray event){send("resize",event);}
     // Synchronize the separate native content surface with CSS if PixelCopy is unavailable.
     private android.view.View scaledClient;
-    private float clientX,clientY;
+    private float clientX,clientY,clientScaleX,clientScaleY;
     private void resetScaledClient(){
         if(scaledClient==null)return;
         scaledClient.setTranslationX(clientX);scaledClient.setTranslationY(clientY);
-        scaledClient.setScaleX(1f);scaledClient.setScaleY(1f);scaledClient=null;
+        scaledClient.setScaleX(clientScaleX);scaledClient.setScaleY(clientScaleY);scaledClient=null;
     }
     private void scaleClient(android.view.View view,DeskSheetGeometry g){
         if(g==null||view==null||!view.isShown())return;
         if(view!=scaledClient){
             resetScaledClient();
             scaledClient=view;clientX=view.getTranslationX();clientY=view.getTranslationY();
+            clientScaleX=view.getScaleX();clientScaleY=view.getScaleY();
             view.setPivotX(0);view.setPivotY(0);
         }
         float sx=(float)g.w/g.width,sy=(float)g.h/g.height;
         view.setTranslationX(g.l+(clientX-g.left)*sx);view.setTranslationY(g.t+(clientY-g.top)*sy);
-        view.setScaleX(sx);view.setScaleY(sy);
+        view.setScaleX(clientScaleX*sx);view.setScaleY(clientScaleY*sy);
     }
     void sheet(String id,int serial,String mode,DeskSheetGeometry box){
         if(disposed||id==null)return;
@@ -497,15 +585,22 @@ final class DeskWeb extends WebView {
     void unmaskBrowser(){
         resetScaledClient();
         panels.reveal();
-        if(browser!=null){browser.setAlpha(1f);browser.setScaleX(1f);browser.setScaleY(1f);}
+        if(browser!=null)browser.setAlpha(1f);
     }
     void lostClient(boolean removed){send("lostClient",removed);}
-    private boolean full, cancelledHandoff;
+    private boolean full, cancelledHandoff, drainingOpen;
+    void cancelledOpenFinished(boolean resumed){
+        if(!drainingOpen||disposed||host!=null)return;
+        drainingOpen=false;cancelledHandoff=false;handoff=null;transition=null;
+        if(resumed&&!activity.isFinishing()&&!activity.isDestroyed())launches.visible();
+        else launches.reset();
+    }
     void prepare(String target){
-        cancelledHandoff=false;
+        drainingOpen=cancelledHandoff=false;
+        launches.starting(target);
         send("prepare",target==null?"":target);
     }
-    void resetLaunch(){full=false;send("session",false);}
+    void resetLaunch(){launches.reset();full=false;send("session",false);}
     void stage(String text){send("stage",text);}
     void desktopReady(){send("desktopReady",0);}
     void leaveFullScreen(){full=false;send("unfull",0);}
@@ -525,14 +620,133 @@ final class DeskWeb extends WebView {
         entries=catalog.entries;
         send("library",entries);
     }
-    private void message(String text){sounds.play("notify");Toast.makeText(activity,text,Toast.LENGTH_SHORT).show();}
+    private void message(String text){notice("Desktop",text);}
+    void notice(String title,String text){
+        if(disposed||text==null||text.isEmpty())return;
+        if(loaded)send("notice",new JSONArray().put(title).put(text));
+        else pending=text;
+    }
+
+    // Browser tabs do not have a JavaScript bridge. Only this local desktop
+    // document may answer one outstanding, single-use native question.
+    private final DeskDecision decision=new DeskDecision();
+    private boolean canAsk(){
+        return !disposed&&loaded&&isShown()&&(ORIGIN+"index.html").equals(getUrl());
+    }
+    void ask(String title,String text,String approve,Runnable callback){
+        ask(title,text,approve,"downloads",callback);
+    }
+    private void ask(String title,String text,String approve,String icon,Runnable callback){
+        if(!canAsk())return;
+        String token=decision.begin(0,n->callback.run());
+        if(token!=null)send("question",new JSONArray().put(token).put(title).put(text).put(approve).put(icon));
+    }
+    private boolean graphicsReady(){
+        if(!canAsk()||page==null||!page.isAdded())return false;
+        if(switching||DeckEngine.busy.get()||launches.starting()||launches.pending()){
+            message("Wait for the current Windows operation to finish.");return false;
+        }
+        return true;
+    }
+    private void graphicsChoice(String title,String text,String approve,String[] names,String[] notes,
+                                int selected,java.util.function.IntConsumer apply){
+        if(!graphicsReady())return;
+        JSONArray options=new JSONArray();
+        for(int i=0;i<names.length;i++)
+            options.put(new JSONArray().put(names[i]).put(notes[i]));
+        String token=decision.begin(names.length,i->{if(graphicsReady())apply.accept(i);});
+        if(token!=null)send("question",new JSONArray().put(token).put(title).put(text).put(approve)
+                .put("monitor").put(options).put(selected));
+    }
+    private void chooseProfile(SharedPreferences prefs){
+        String[] notes=DeckEngine.notes.clone();
+        notes[0]=Build.MODEL+" · "+DeckEngine.names[DeckEngine.auto(activity)];
+        graphicsChoice("Performance profile","Applies the next time you start Windows.","Apply",
+                DeckEngine.names,notes,prefs.getInt("profile",0),choice->{
+                    if(prefs.getInt("profile",0)==choice)return;
+                    prefs.edit().putInt("profile",choice).putBoolean("pending",false).apply();
+                    page.refresh();
+                });
+    }
+    private void chooseDxvk(SharedPreferences prefs){
+        if(!DeckEngine.useBox(activity))return;
+        graphicsChoice("Direct3D translation","Applies to the next Windows session that uses DXVK.","Apply",
+                new String[]{"DXVK 1.10.3","DXVK Sarek 1.14.1"},
+                new String[]{"Asynchronous shader compilation","Alternative compatibility build"},
+                prefs.getBoolean("sarek",false)?1:0,choice->{
+                    if(!DeckEngine.useBox(activity)||prefs.getBoolean("sarek",false)==(choice==1))return;
+                    prefs.edit().putBoolean("sarek",choice==1).apply();
+                    state();
+                });
+    }
+    private void answer(String reply){
+        if(canAsk())decision.answer(reply);
+    }
+    private final Handler launchUi=new Handler(Looper.getMainLooper());
+    final DeskLaunchQueue launches=new DeskLaunchQueue(){
+        boolean attached(){return host!=null;}
+        boolean ready(){return host!=null&&host.launchable();}
+        void openFirst(String path){if(page!=null)page.run(path);}
+        void warn(String text){if(!disposed)message(text);}
+        void timer(Runnable r,long ms){launchUi.postDelayed(r,ms);}
+        void clearTimer(Runnable r){launchUi.removeCallbacks(r);}
+        void discard(File file){DeskWorkers.WINDOWS.execute(file::delete);}
+        void requested(Job job){send("wineRequested",job.id);}
+        void opened(Job job,boolean foreground){
+            // Full-workspace Wine never sends the individual client viewport.
+            if(!disposed && host!=null && host.desktopWorkspace())
+                send("workspaceOpened",new JSONArray().put(job.id).put(foreground&&isShown()));
+        }
+        void show(ArrayList<Job> jobs){
+            JSONArray rows=new JSONArray();
+            for(Job j:jobs)rows.put(new JSONArray().put(j.id).put(j.name()).put(j.sent).put(j.preparing));
+            send("launches",rows);
+        }
+        void prepareFile(Job j){
+            DeskStorage selected=storage;
+            DeskWorkers.WINDOWS.execute(()->{
+                if(j.retired)return;
+                try{
+                    String path=selected.prepareLaunch(j.source,j.revision);
+                    launchUi.post(()->{
+                        if(selected==storage)prepared(j,path);
+                        else fail(j,"The workspace changed. Open the file again.");
+                    });
+                }catch(Exception e){
+                    launchUi.post(()->fail(j,e.getMessage()==null?"Cannot open this file.":e.getMessage()));
+                }
+            });
+        }
+        void dispatch(Job j){
+            DeskHost owner=host;
+            com.winlator.cmod.winhandler.WinHandler wire=owner.activity.getWinHandler();
+            Context context=owner.activity.getApplicationContext();
+            Runnable rejected=()->fail(j,"Windows could not queue this program. Try again.");
+            try{
+                sender.execute(()->{
+                    try{
+                        if(transmit(j,DeskWorkspace.library(context),(exe,args)->
+                                !j.retired&&wire.canLaunch()&&wire.execFile(exe,args,()->{
+                                    j.onWire=true;return !j.retired;
+                                },()->launchUi.post(rejected))))return;
+                    }catch(IOException|RuntimeException ignored){}
+                    launchUi.post(rejected);
+                });
+            }catch(java.util.concurrent.RejectedExecutionException busy){launchUi.post(rejected);}
+        }
+    };
     private void start(String key){
         String path=system.containsKey(key)?system.get(key):paths.get(key);
         if(path==null&&!key.equals("desktop")){message("This program is no longer in the library.");return;}
-        if(page!=null){page.run(path);return;}
-        String current=activity.getIntent().getStringExtra("deckTarget");
-        if(path==null){restoreGuest();return;}
-        host.launchExtra((path.startsWith("C:/")?path:"D:/"+path).replace('/','\\'));
+        if(path==null){
+            if(host!=null||launches.starting())restoreGuest();
+            else if(!launches.pending()&&page!=null)page.run(null);
+            else message("A Windows program is being prepared.");
+            return;
+        }
+        if(page!=null&&!launches.starting()&&!launches.pending()){
+            send("wineRequested",0);page.run(path);
+        }else launches.add(path,false);
     }
     private DeskSettings settings;
     private DeskStorage storage;
@@ -543,6 +757,7 @@ final class DeskWeb extends WebView {
         browserTop=false;
         if(browser==null)return;
         if(browser.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browser.getParent()).removeView(browser);
+        decision.clear();
         browser.dispose();browser=null;
     }
     boolean browserBack(){for(DeskAndroidWindow win:androidWindows.values())if(win.goBack())return true;return browserTop&&browser!=null&&browser.back();}
@@ -568,18 +783,16 @@ final class DeskWeb extends WebView {
             }
             browser.setVisibility(GONE);return;
         }
-        android.view.ViewGroup.LayoutParams p=browser.getLayoutParams();
-        if(p.width!=w||p.height!=h){p.width=w;p.height=h;browser.setLayoutParams(p);}
-        browser.setTranslationX(x);browser.setTranslationY(y);
+        DeskSmallClient.place(browser,x,y,w,h);
         if(browser.getVisibility()!=VISIBLE)browser.setVisibility(VISIBLE);
     }
     void reloadIndex(){
         if(disposed)return;
         if(page!=null){page.refresh();return;}
-        DeckEngine.work.execute(()->{DeskApps apps=new DeskApps(activity);post(()->{if(!disposed)catalog(apps);});});
+        DeskWorkers.CATALOG.execute(()->{DeskApps apps=new DeskApps(activity);post(()->{if(!disposed)catalog(apps);});});
     }
     private void fileRequest(String json){
-        DeckEngine.work.execute(()->{
+        DeskWorkers.FILES.execute(()->{
             if(disposed)return;
             JSONObject req;
             try{req=new JSONObject(json);}catch(JSONException e){return;}
@@ -591,12 +804,9 @@ final class DeskWeb extends WebView {
             post(()->{
                 if(disposed)return;
                 String op=req.optString("op");
-                if(reply.optBoolean("ok")){
-                    if("trash".equals(op)||"emptyTrash".equals(op))sounds.play("recycle");
-                    else if("restore".equals(op)||"extract".equals(op)||"zip".equals(op))sounds.play("notify");
-                }else if(!Arrays.asList("roots","list","stat","trashList").contains(op))sounds.play("error");
+                if(reply.optBoolean("ok")&&!reply.optBoolean("copiedOnly"))sounds.written(op);
                 send("files",reply);
-                if(reply.optBoolean("ok")&&!Arrays.asList("roots","list","stat","read","linuxText","linuxInfo","trashList").contains(req.optString("op"))){
+                if(reply.optBoolean("ok")&&!Arrays.asList("roots","list","stat","read","openPlan","programFolders","linuxText","linuxInfo","trashList").contains(req.optString("op"))){
                     send("diskChanged",0);
                     if(req.optString("path").startsWith("library/")||req.optString("dest").startsWith("library"))reloadIndex();
                 }
@@ -612,47 +822,147 @@ final class DeskWeb extends WebView {
     }
     void openDownloads(){if(!disposed)send("openDownloads",0);}
     void downloadsChanged(){if(!disposed)send("filesUpdated",0);}
-    void runDownload(String basename){
-        if(!disposed && basename!=null && basename.equals(new File(basename).getName()))runFile("downloads/"+basename);
+    void openDownload(String basename,boolean choose){
+        if(disposed||basename==null||!basename.equals(new File(basename).getName()))return;
+        send("openDownload",new JSONArray().put("downloads/"+basename).put(choose));
     }
-    private boolean preparing;
-    private void runFile(String value){
-        if(preparing||disposed||value==null)return;
-        if(value.toLowerCase(Locale.ROOT).endsWith(".aexe")){
-            DeskStorage selected=storage;
-            DeckEngine.work.execute(()->{
-                try{
-                    String pkg=selected.androidPackage(value);
-                    post(()->{if(selected==storage)launchAndroid(pkg);});
-                }catch(Exception e){post(()->{if(!disposed)message("This .aexe is invalid or unavailable.");});}
-            });return;
+    private boolean aexeDirty=true;
+    private final GuestLabels guestLabels=new GuestLabels();
+    private final DeskRefreshGate androidRefresh=new DeskRefreshGate();
+
+    // Bound the index queue across repeated open/focus/file events. Re-check
+    // launcher visibility and the current Space on every effective scan.
+    private void requestCatalog(){
+        if(!loaded||disposed){aexeDirty=true;return;}
+        aexeDirty=false;
+        if(androidRefresh.request())scanCatalog();
+    }
+    private void scanCatalog(){
+        Activity owner=activity;DeskStorage selected=storage;
+        DeskWorkers.ANDROID_INDEX.execute(()->{
+            try{
+                long start=SystemClock.elapsedRealtime();
+                JSONArray rows=new JSONArray();
+                int inspected=GuestApps.append(owner,rows,guestLabels);
+                JSONArray hostApps=DeskAndroid.apps(owner);
+                for(int r=0;r<hostApps.length();r++){
+                    JSONObject row=hostApps.getJSONObject(r);
+                    if(!com.winlator.cmod.aexe.AndroidObb.pending(owner,row.optString("pkg")))rows.put(row);
+                }
+                DeskGoogleApp.append(rows,DeskStream.spaces);
+                // Publish an immutable copy before indexing can mutate paths or wait for C:.
+                String catalog=rows.toString();
+                post(()->{
+                    if(disposed||selected!=storage)return;
+                    appIcons.update(hostApps);
+                    try{send("androidList",new JSONArray(catalog));}
+                    catch(JSONException ignored){}
+                });
+                int indexed=0;
+                long scanned=SystemClock.elapsedRealtime();
+                try{indexed=selected.indexAndroidApps(rows);}
+                catch(IOException unavailable){ /* C: may not be initialized. */ }
+                android.util.Log.i("DeskApps","Catalog size="+rows.length()+" loadMs="+(scanned-start)
+                        +" linked="+indexed+" indexMs="+(SystemClock.elapsedRealtime()-scanned)
+                        +" inspected="+inspected);
+                if(indexed>0)post(()->{if(!disposed&&selected==storage)send("androidPaths",rows);});
+            }catch(Exception e){
+                post(()->{if(!disposed&&selected==storage)message("Android applications are unavailable.");});
+            }finally{
+                post(()->{
+                    if(disposed)return;
+                    boolean again=androidRefresh.finished();
+                    if(selected!=storage||again){
+                        if(isShown())requestCatalog();else aexeDirty=true;
+                    }
+                });
+            }
+        });
+    }
+    private void aexeChanged(){
+        aexeDirty=true;
+        if(!disposed && loaded && isShown() && hasWindowFocus()){
+            aexeDirty=false;
+            action("androidApps","");
         }
-        if(!value.toLowerCase(Locale.ROOT).matches(".+\\.(exe|msi|apk)"))return;
-        final boolean apk=value.toLowerCase(Locale.ROOT).endsWith(".apk");
+    }
+    private void openAexe(String value,String revision){
+        final Activity owner=activity;
         final DeskStorage selected=storage;
         preparing=true;
         send("openingFile",new File(value).getName());
-        DeckEngine.work.execute(()->{
-            try {
-                final File packageFile=apk?selected.prepareApk(value):null;
-                final String path=apk?null:selected.prepareLaunch(value);
-                post(()->{
-                    preparing=false;if(disposed)return;
-                    send("openingFile","");
-                    if(selected!=storage){message("The workspace changed. Open the file again.");return;}
-                    if(apk){
-                        GuestApps.choose(activity,packageFile,saved->{
-                            if(disposed)return;
+        DeskWorkers.ANDROID.execute(()->{
+            try(com.winlator.cmod.aexe.AexeInstaller.Source input=selected.snapshotAexe(value,revision)){
+                com.winlator.cmod.aexe.AexeInstaller.Prepared prepared=input.unpack();
+                owner.runOnUiThread(()->{
+                    preparing=false;
+                    if(!disposed)send("openingFile","");
+                    if(disposed||owner!=activity||selected!=storage||!isShown()){prepared.close();return;}
+                    prepared.review(owner,DeskWorkers.ANDROID,
+                        ()->!disposed && owner==activity && selected==storage && isShown(),
+                        this::aexeChanged,
+                        apk->GuestApps.choose(owner,apk,saved->{
+                            if(disposed||owner!=activity||selected!=storage)return;
                             action("androidApps","");
                             openGuest(saved);
-                        });
-                        return;
-                    }
-                    if(page!=null)page.run(path);
-                    else if(host!=null)host.launchExtra((path.startsWith("C:/")?path:"D:/"+path).replace('/','\\'));
+                        }),
+                        parts->{
+                            GuestApps saved=GuestApps.installPrivateParts(owner,parts);
+                            return ()->{
+                                if(disposed||owner!=activity||selected!=storage)return;
+                                action("androidApps","");
+                                openGuest(saved);
+                            };
+                        },text->notice("Android installation",text));
                 });
+            }catch(Exception failure){
+                owner.runOnUiThread(()->{
+                    preparing=false;
+                    if(disposed||owner!=activity)return;
+                    send("openingFile","");
+                    String detail=failure.getMessage();
+                    message(failure.getClass()==IOException.class && detail!=null && !detail.contains("/")
+                        ? detail : "Cannot prepare this Android package. Check the download and free space.");
+                });
+            }
+        });
+    }
+    private boolean preparing;
+    // The shell already resolved the handler. Each adapter accepts its own
+    // verb and rechecks the selected revision inside the storage transaction.
+    private void openResolved(String verb,String value){
+        if(disposed||!loaded||!isShown()||!(ORIGIN+"index.html").equals(getUrl()))return;
+        try{
+            JSONObject selected=new JSONObject(value);
+            String path=selected.getString("path"), revision=selected.getString("version");
+            if(path.isEmpty()||path.length()>4096||revision.isEmpty()||revision.length()>1024)throw new IOException();
+            switch(verb){
+                case "windowsOpen":
+                    if(!path.toLowerCase(Locale.ROOT).matches(".+\\.(exe|msi)"))throw new IOException();
+                    launches.add(path,true,revision);
+                    return;
+                case "androidEntry":
+                    if(!path.toLowerCase(Locale.ROOT).endsWith(".aexe"))throw new IOException();
+                    launchEntry(path,revision);
+                    return;
+                case "androidPackage":
+                    if(!com.winlator.cmod.aexe.AexeSet.accepts(path))throw new IOException();
+                    if(preparing)notice("Android","Finish reviewing the current package first.");
+                    else openAexe(path,revision);
+                    return;
+            }
+        }catch(JSONException|IOException invalid){
+            notice("Open","The item is no longer available. Refresh this folder and try again.");
+        }
+    }
+    private void launchEntry(String path,String revision){
+        DeskStorage selected=storage;
+        DeskWorkers.ANDROID.execute(()->{
+            try{
+                String pkg=selected.androidPackage(path,revision);
+                post(()->{if(!disposed&&selected==storage)launchAndroid(pkg);});
             }catch(Exception e){
-                post(()->{preparing=false;if(!disposed){send("openingFile","");message(e.getMessage()==null?"Cannot open this file.":e.getMessage());}});
+                post(()->{if(!disposed)notice("Android","This .aexe changed or is unavailable. Refresh the folder and try again.");});
             }
         });
     }
@@ -665,17 +975,18 @@ final class DeskWeb extends WebView {
         if(terminalBusy||command==null||command.length()>4096||!loaded||!isShown()||!(ORIGIN+"index.html").equals(getUrl()))return;
         terminalBusy=true;
         android.content.Context app=activity.getApplicationContext();
-        new Thread(()->{
+        DeskWorkers.LINUX.execute(()->{
             String out;
             try{out=DeskLinux.run(app,command,selected.terminalFolders(cwd));}
             catch(Exception e){out="Could not run command. "+e.getMessage();}
             final String reply=out;
             post(()->{terminalBusy=false;if(!disposed){send("linuxBackend",DeskLinux.implementation());send("linuxResult",reply);send("diskChanged",0);}});
-        },"Desktop terminal").start();
+        });
     }
     @Override public void onWindowFocusChanged(boolean yes){
         super.onWindowFocusChanged(yes);
         if(yes&&loaded&&!disposed)post(()->{
+            if(aexeDirty)aexeChanged();
             if(!disposed&&hasWindowFocus()){send("controls",settings.read());send("filesUpdated",activity.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED);}
         });
     }
@@ -683,21 +994,26 @@ final class DeskWeb extends WebView {
     private com.winlator.cmod.core.DriverCapabilities.Request probe;
     private boolean switching;
     private void chooseDriver(){
-        if(switching||DeckEngine.busy.get()){message("Wait for the current operation.");return;}
-        new androidx.appcompat.app.AlertDialog.Builder(activity,androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
-            .setTitle("Vulkan driver for WinDeck")
-            .setMessage("System uses Android’s driver. Mesa Turnip 26.3.1 adds software multiview for older Adreno GPUs. WinDeck verifies a 3.2 MB community build from TomerGamerTV on GitHub and checks its Vulkan version before switching this workspace. Use System to revert.")
-            .setNeutralButton("Cancel",null).setNegativeButton("System",(d,i)->setDriver(false))
-            .setPositiveButton("Test Turnip",(d,i)->setDriver(true)).show();
+        graphicsChoice("Vulkan driver","Only this workspace changes. Turnip is a 3.2 MB download from "
+                +"TomerGamerTV on GitHub. WinDeck verifies the file and tests Vulkan before switching.",
+                "Continue",new String[]{"System","Mesa Turnip 26.3.1"},
+                new String[]{"Restore the Android driver","Test the Adreno driver in WinDeck"},
+                -1,n->setDriver(n==1));
     }
-    private void done(String s){
+    private void done(String s){done(s,false);}
+    private void done(String s,boolean success){
         switching=false;DeckEngine.busy.set(false);
-        if(!disposed&&page!=null){page.refresh();page.status(s);message(s);}
+        if(disposed||page==null)return;
+        page.refresh();
+        // Clear the operation before showing exactly one result. A successful
+        // switch is neither a persistent job nor a warning.
+        page.status("");
+        if(!s.isEmpty()&&loaded)send("notice",new JSONArray().put("Graphics drivers").put(s).put(success?"info":"warning"));
     }
     private void setDriver(boolean custom){
         if(!DeckEngine.busy.compareAndSet(false,true))return;
         switching=true;page.status(custom?"Verifying Mesa Turnip 26.3.1…":"Restoring system graphics…");
-        activity.getWindow().getDecorView().post(()->DeckEngine.work.execute(()->{
+        activity.getWindow().getDecorView().post(()->DeskWorkers.WINDOWS.execute(()->{
             try{
                 com.winlator.cmod.container.Container c=DeckEngine.existing(activity,new com.winlator.cmod.container.ContainerManager(activity));
                 if(c==null)throw new IOException("Open a Windows program first.");
@@ -718,7 +1034,7 @@ final class DeskWeb extends WebView {
         }));
     }
     private void applyDriver(com.winlator.cmod.container.Container c,String id,int api,boolean custom){
-        DeckEngine.work.execute(()->{
+        DeskWorkers.WINDOWS.execute(()->{
             try{
                 HashMap<String,String> m=com.winlator.cmod.contentdialog.GraphicsDriverConfigDialog.parseGraphicsDriverConfig(c.getGraphicsDriverConfig());
                 m.put("version",id);m.put("driverApiVersion",String.valueOf(api));m.put("vulkanVersionAuto",api>=0x403000?"1":"0");
@@ -727,9 +1043,9 @@ final class DeskWeb extends WebView {
                 c.setGraphicsDriverConfig(com.winlator.cmod.contentdialog.GraphicsDriverConfigDialog.toGraphicsDriverConfig(m));
                 if(!c.saveData())throw new IOException("Could not save driver selection.");
                 String version=(api>>22)+"."+((api>>12)&1023);
-                DeckEngine.prefs(activity).edit().putString(DeckEngine.useBox(activity)?"driverBox":"driverArm",custom?"Turnip 26.3.1 · Vulkan "+version:"System").apply();
+                DeskWorkspace.prefs(activity).edit().putString(DeckEngine.useBox(activity)?"driverBox":"driverArm",custom?"Turnip 26.3.1 · Vulkan "+version:"System").apply();
                 android.util.Log.i("WinDeck","Selected "+id+" API "+version);
-                activity.runOnUiThread(()->done((custom?"Turnip 26.3.1":"System driver")+" selected · Vulkan "+version));
+                activity.runOnUiThread(()->done((custom?"Turnip 26.3.1":"System driver")+" selected · Vulkan "+version,true));
             }catch(Exception ex){activity.runOnUiThread(()->done("Driver unchanged. "+ex.getMessage()));}
         });
     }
@@ -740,7 +1056,7 @@ final class DeskWeb extends WebView {
     }
     private void action(String k,String value){
         if(disposed||activity.isFinishing()||!isShown())return;
-        SharedPreferences prefs=DeckEngine.prefs(activity);
+        SharedPreferences prefs=DeskWorkspace.prefs(activity);
         switch(k){
             case "lab":
                 if(lab==null)lab=new DeskLab(this);
@@ -765,62 +1081,48 @@ final class DeskWeb extends WebView {
                 return;
             }
             case "cue":sounds.play(value);return;
-            case "eventSound":
-                sounds.configure(value);
-                try{send("soundSettings",new JSONObject().put("scheme",sounds.scheme()).put("level",sounds.level()).put("personal",sounds.personal()));}
-                catch(JSONException ignored){}
+            case "testCue":sounds.test(value);return;
+            case "wineAudioFast":
+                if("1".equals(value)||"0".equals(value)){
+                    prefs.edit().putBoolean("wineAudioFast","1".equals(value)).apply();
+                    soundSettings();
+                }
                 return;
+            case "eventSound":
+                sounds.configure(value);soundSettings();return;
             case "media":if(media==null)media=new DeskMedia(this);media.command(storage,value);return;
             case "run":start(value);return;
+            case "cancelLaunch":
+                try{launches.cancel(Integer.parseInt(value));}catch(NumberFormatException ignored){}
+                return;
             case "grantFiles":grantFiles();return;
+            case "answer":answer(value);return;
             case "fs":fileRequest(value);return;
-            case "runFile":runFile(value);return;
+            case "androidEntry":case "androidPackage":case "windowsOpen":openResolved(k,value);return;
+            case "spaceRefresh":DeskStream.spaces.refresh();play(false);return;
+            case "spaceLaunch":launchAndroid(value,true);return;
             case "playCheck":play(false);return;
             case "playOpen":play(true);return;
             case "playSource":
                 if("disconnect".equals(value)){
                     DeskStream.spaces.unlink();
-                    if(androidWindows.containsKey(DeskSpaceLease.PLAY_ID)){
-                        closeAndroid(DeskSpaceLease.PLAY_ID);
-                        send("spaceClosed",DeskSpaceLease.PLAY_ID);
+                    for(String key:new ArrayList<>(androidWindows.keySet()))if(key.startsWith(DeskGoogleApp.PREFIX)){
+                        closeAndroid(key);send("spaceClosed",key);
                     }
                 }else if("device".equals(value)||"linked".equals(value)){
                     if(!DeskStream.spaces.select("linked".equals(value)))message("Connect Android Space first.");
                 }
                 play(false);return;
-            case "androidApps":{
-                Activity owner=activity;DeskStorage selected=storage;
-                DeckEngine.work.execute(()->{
-                    try{
-                        long start=android.os.SystemClock.elapsedRealtime();
-                        JSONArray rows=new JSONArray();
-                        GuestApps.append(owner,rows);
-                        JSONArray hostApps=DeskAndroid.apps(owner);
-                        appIcons.update(hostApps);
-                        for(int r=0;r<hostApps.length();r++)rows.put(hostApps.get(r));
-                        // First paint has no dependency on scanning, creating, or mounting C:.
-                        String catalog=rows.toString();
-                        post(()->{
-                            if(disposed||selected!=storage)return;
-                            try{send("androidList",new JSONArray(catalog));}
-                            catch(JSONException ignored){}
-                        });
-                        int indexed=0;
-                        long scanned=android.os.SystemClock.elapsedRealtime();
-                        try{indexed=selected.indexAndroidApps(rows);}
-                        catch(IOException unavailable){ /* Windows may not have initialized C: yet. */ }
-                        android.util.Log.i("DeskApps","Catalog size="+rows.length()+" loadMs="+(scanned-start)
-                                +" linked="+indexed+" indexMs="+(android.os.SystemClock.elapsedRealtime()-scanned));
-                        if(indexed>0)post(()->{if(!disposed&&selected==storage)send("androidPaths",rows);});
-                    }catch(Exception e){post(()->{if(!disposed)message("Android applications are unavailable.");});}
-                });return;
-            }
+            case "androidApps":requestCatalog();return;
             case "androidLaunch":launchAndroid(value);return;
             case "androidClose":DeskStream.markExplicitClose(value);closeAndroid(value);return;
             case "guestClose":stopGuest(value);return;
-            case "androidExternal":DeskAndroid.launch(activity,value);return;
+            case "androidExternal":if(!waitingForGameData(value))DeskAndroid.launch(activity,value);return;
             case "linux":terminal(value);return;
+            case "linuxPreview":panels.deb(storage,value);return;
             case "linuxInput":panels.document(value);return;
+            case "linuxLite":panels.lite(value);return;
+            case "linuxXL":panels.xl(value);return;
             case "closeTool":panels.requestClose(value);return;
             case "browserDownloads":send("downloadPanel",0);return;
             case "showBrowserDownloads":if(browser!=null)browser.showDownloads();return;
@@ -837,6 +1139,7 @@ final class DeskWeb extends WebView {
                     String theme="aero".equals(value)?"aero":"meadow";
                     prefs.edit().putString("skin",theme).putString("wall",theme)
                             .putString("classic",value.startsWith("win")||value.startsWith("mac")?value:"").apply();
+                    sounds.syncTheme(true);
                     state();
                 }
                 return;
@@ -861,11 +1164,14 @@ final class DeskWeb extends WebView {
                     else prefs.edit().putString("deskPositions",new JSONObject(value).toString()).apply();
                 }catch(JSONException ignored){}return;
             case "power":
-                new androidx.appcompat.app.AlertDialog.Builder(activity,androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
-                 .setTitle("Shut down WinDeck?").setMessage("Save all work before closing WinDeck. Android will stay on.")
-                 .setPositiveButton("Shut down",(d,w)->{sounds.play("logoff");if(host!=null)activity.getIntent().putExtra("deckShutdown",true);
-                    if(host!=null)((XServerDisplayActivity)activity).exitApp();else activity.finishAndRemoveTask();})
-                 .setNegativeButton("Cancel",null).show();
+                ask("Shut down WinDeck?","Save your work before closing WinDeck. Android will stay on.",
+                        "Shut down","power",()->{
+                            sounds.play("logoff");
+                            if(host!=null){
+                                activity.getIntent().putExtra("deckShutdown",true);
+                                ((XServerDisplayActivity)activity).exitApp();
+                            }else activity.finishAndRemoveTask();
+                        });
                 return;
             case "leave":activity.moveTaskToBack(true);return;
             case "minimize":activity.moveTaskToBack(true);return;
@@ -874,9 +1180,14 @@ final class DeskWeb extends WebView {
                 try{
                     int id=Integer.parseInt(value);
                     if(host!=null)host.finishGuest(id);
-                    else if(id==0 && page!=null && (DeckEngine.busy.get() || handoff!=null)){
+                    else if(id==0 && page!=null && launches.starting() && !drainingOpen
+                            && (page.awaitingWindows() || DeckEngine.busy.get() || handoff!=null)){
                         cancelledHandoff=handoff!=null;
                         page.cancelOpen();
+                        // A fresh click can queue now. Keep the prefix exclusively owned
+                        // until the old preparation or transition acknowledges cancellation.
+                        drainingOpen=true;
+                        launches.starting(null);
                     }
                 }catch(NumberFormatException ignored){}
                 return;
@@ -884,24 +1195,24 @@ final class DeskWeb extends WebView {
                 if(host!=null)try{host.focusWindow(Integer.parseInt(value));}catch(NumberFormatException ignored){}return;
             case "cycle":if(host!=null)host.cycleWindow();return;
             case "whole":if(host!=null)host.whole("1".equals(value));return;
+            case "background":
+                if(host!=null && host.activity==activity && value.isEmpty() && (ORIGIN+"index.html").equals(getUrl()))
+                    host.activity.showBackgroundSession();
+                return;
             case "menu":if(host!=null)activity.onBackPressed();return;
         }
         if(page==null){message("Save and close the Windows session first.");return;}
         switch(k){
             case "get":page.acquire(value);break;
             case "import":page.pick();break;
-            case "reports":page.reports();break;
+            case "reports":
+                send("graphics",new JSONArray().put(page.read("Bench/Orbit-result.txt"))
+                        .put(page.read("Bench/D3D11-result.txt")));
+                break;
             case "license":page.licenses();break;
-            case "profile":page.profiles();break;
+            case "profile":chooseProfile(prefs);break;
             case "turnip":chooseDriver();break;
-            case "sarek":
-                if(!DeckEngine.useBox(activity)||DeckEngine.busy.get())return;
-                new androidx.appcompat.app.AlertDialog.Builder(activity,androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
-                    .setTitle("Direct3D translation")
-                    .setSingleChoiceItems(new String[]{"DXVK 1.10.3 async","DXVK Sarek 1.14.1"},prefs.getBoolean("sarek",false)?1:0,(d,n)->{
-                        prefs.edit().putBoolean("sarek",n==1).apply();d.dismiss();state();
-                        message("Applies when you next start a DXVK session.");
-                    }).setNegativeButton("Cancel",null).show();break;
+            case "sarek":chooseDxvk(prefs);break;
             case "drivers":ContentDownloadsDialogFragment.showFixed(page.getChildFragmentManager(),ContentsFragment.CATEGORY_XCLIPSE_DRIVERS,page::refresh);break;
             case "configure":
                 com.winlator.cmod.container.Container c=DeckEngine.existing(activity,new com.winlator.cmod.container.ContainerManager(activity));
@@ -910,29 +1221,38 @@ final class DeskWeb extends WebView {
                 break;
             case "library":page.desktop(false);break;
             case "engine":
-                if(!DeckEngine.needsBox())return;
+                if(!DeckEngine.needsBox()||!graphicsReady())return;
                 boolean toArm=DeckEngine.useBox(activity);
-                new androidx.appcompat.app.AlertDialog.Builder(activity,androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
-                    .setTitle(toArm?"Try the ARM64 workspace?":"Use the Box64 workspace?")
-                    .setMessage("Each workspace has a separate C drive. Drive D is shared. Apps installed on the other C drive stay there.")
-                    .setPositiveButton("Switch",(d,w)->{prefs.edit().putBoolean("forceArm",toArm).putBoolean("pending",false).apply();page.refresh();})
-                    .setNegativeButton("Cancel",null).show();break;
+                ask(toArm?"Try the ARM64 workspace?":"Use the Box64 workspace?",
+                        "Each workspace has its own C drive. Programs installed there stay in that workspace. "
+                        +"Both workspaces share drive D.","Switch","computer",()->{
+                            if(!graphicsReady()||DeckEngine.useBox(activity)!=toArm)return;
+                            prefs.edit().putBoolean("forceArm",toArm).putBoolean("pending",false).apply();
+                            page.refresh();
+                        });
+                break;
         }
     }
     final class Bridge{
+        @JavascriptInterface public void watchFolder(String path){
+            if(path==null||path.length()>4096)return;
+            post(()->{
+                if(!disposed&&loaded&&(ORIGIN+"index.html").equals(getUrl()))diskWatch.folder(path);
+            });
+        }
         @JavascriptInterface public void wallpaperFrame(int width,int height){
             if(!disposed&&width>0&&height>0&&width<=8192&&height<=8192)
                 android.util.Log.i("DeskTheme","First local video frame "+width+"x"+height);
         }
         @JavascriptInterface public String themeData(String key){
             if(!DeskTheme.preference(key)||disposed)return "";
-            return DeckEngine.prefs(activity).getString(key,"");
+            return DeskWorkspace.prefs(activity).getString(key,"");
         }
         @JavascriptInterface public boolean saveThemeData(String key,String json){
             if(!DeskTheme.preference(key)||disposed||json==null||json.length()>65536)return false;
             try{
                 JSONObject object=new JSONObject(json);
-                SharedPreferences.Editor editor=DeckEngine.prefs(activity).edit().putString(key,object.toString());
+                SharedPreferences.Editor editor=DeskWorkspace.prefs(activity).edit().putString(key,object.toString());
                 if(DeskTheme.WALL.equals(key)){
                     String id=object.optString("id","theme");
                     editor.putBoolean("customWall",!id.equals("theme"));
@@ -940,6 +1260,15 @@ final class DeskWeb extends WebView {
                 editor.apply();
                 return true;
             }catch(JSONException|RuntimeException invalid){return false;}
+        }
+        @JavascriptInterface public String programs(){
+            JSONArray rows=new JSONArray();
+            for(DeskRuntimeRegistry.Program p:DeskRuntimeRegistry.Program.values()){
+                String group=p.title+" ["+p.group+"]";
+                rows.put(new JSONArray().put(p.name()).put(p.title).put(p.group).put(p.id)
+                        .put("library/Programs/"+group+"/"+p.title+p.suffix));
+            }
+            return rows.toString();
         }
         @JavascriptInterface public String manifest(){
             try (InputStream in=activity.getAssets().open("desktop/desktop.json");
@@ -1017,23 +1346,22 @@ final class DeskWeb extends WebView {
         @JavascriptInterface public void appMotion(String pkg,int seq,int phase){
             post(()->{
                 DeskAndroidWindow win=androidWindows.get(pkg);
-                if(disposed||win==null)return;
+                if(disposed||win==null||seq<=0)return;
                 if(phase==0||phase==3){
-                    androidSequence=seq;androidStill=null;win.cancelResize();
+                    if(movingAndroid!=null&&movingAndroid!=win)finishAndroidMotion(movingAndroid,true);
+                    frameJobs.cancel("android:move");
+                    androidStill=null;movingAndroid=win;androidSequence=seq;win.cancelResize();
                     if(phase==3){win.hold(true);return;}
                     android.graphics.Bitmap b=win.snapshot();
                     if(b==null)return;
-                    preview.offer(seq,b,()->DeckEngine.work.execute(()->{
-                        try{
-                            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
-                            if(!b.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,bytes))return;
-                            byte[] data=bytes.toByteArray();
-                            post(()->{if(!disposed&&androidSequence==seq){androidStill=data;motionReady(seq);}});
-                        }finally{b.recycle();}
+                    preview.offer(seq,b,()->frameJobs.submit("android:move",b,true,true,data->{
+                        if(!disposed&&androidSequence==seq&&movingAndroid==win&&androidWindows.get(pkg)==win){
+                            androidStill=new DeskFrameQueue.Image(seq,data);motionReady(seq);
+                        }
                     }));
-                }else if(androidSequence==seq){
-                    win.hold(phase==1);
-                    if(phase==2){androidSequence=0;androidStill=null;}
+                }else if(androidSequence==seq&&movingAndroid==win){
+                    if(phase==1)win.hold(true);
+                    else if(phase==2)finishAndroidMotion(win,true);
                 }
             });
         }
@@ -1051,11 +1379,11 @@ final class DeskWeb extends WebView {
                     if(host!=null)host.commitMotion(seq,x,y,visible?w:0,visible?h:0);return;
                 }
                 DeskAndroidWindow win=androidWindows.get(pkg);
-                if(win==null||seq!=androidSequence)return;
+                if(win==null||seq!=androidSequence||movingAndroid!=win)return;
                 win.place(visible,x,y,w,h);
                 win.postOnAnimation(()->{
                     if(!disposed&&seq==androidSequence&&androidWindows.get(pkg)==win){
-                        androidSequence=0;androidStill=null;win.hold(false);
+                        finishAndroidMotion(win,true);
                     }
                 });
             });
@@ -1073,14 +1401,21 @@ final class DeskWeb extends WebView {
         }
     }
     @Override public void destroy(){
+        battery.visible(false);diskWatch.close();
+        launches.reset();
         removeCallbacks(landingLimit);
         iosRuntime.dispose();appIcons.release();
         panels.dispose();
         if(lab!=null)lab.dispose();
         if(media!=null)media.dispose();
-        new Handler(Looper.getMainLooper()).postDelayed(sounds::release,1300);
+        sounds.onSourceChanged(null);
+        int tail=sounds.releaseDelayMillis();
+        if(tail>0)new Handler(Looper.getMainLooper()).postDelayed(sounds::release,tail);
+        else sounds.release();
         preview.reset();
-        pendingFrames.clear();parkedFrames.clear();
+        finishAndroidMotion(movingAndroid,false);
+        decision.clear();
+        frameJobs.close();pendingFrames.clear();parkedFrames.clear();
         bar.close();
         backdrop.dispose();
         for(GuestPane p:guests.values())p.close();guests.clear();

@@ -19,14 +19,14 @@ import static java.nio.file.StandardOpenOption.*;
  */
 public final class SpaceBridge implements Closeable {
     public enum Area {
-        C("C:/users/xuser/Documents/WinDeck Share", "users/xuser/Documents/WinDeck Share"),
-        D("D:/WinDeck Share", "WinDeck Share"),
-        DOWNLOAD("/storage/emulated/0/Download/WinDeck", "WinDeck"),
-        PICTURES("/storage/emulated/0/Pictures/WinDeck", "WinDeck"),
-        DEVICE("Android storage/Download/WinDeck", "WinDeck");
+        C("C:", "users/xuser/Documents/WinDeck Share"),
+        D("D:", "WinDeck Share"),
+        DOWNLOAD("/storage/emulated/0/Download", "WinDeck"),
+        PICTURES("/storage/emulated/0/Pictures", "WinDeck"),
+        DEVICE("Android storage/Download", "WinDeck");
         public final String label;
         private final String folder;
-        Area(String label, String folder) { this.label = label; this.folder = folder; }
+        Area(String prefix, String folder) { this.label = prefix + "/" + folder; this.folder = folder; }
         boolean windows() { return this == C || this == D; }
     }
 

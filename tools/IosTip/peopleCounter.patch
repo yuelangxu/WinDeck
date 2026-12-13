@@ -1,0 +1,7 @@
+--- a/TipCalculator/ViewController.m
++++ b/TipCalculator/ViewController.m
+@@ -28,3 +28,3 @@
+ }
+-int peopleCounter = 0;
++int peopleCounter = 1;
+ double billAmount = 0.0;

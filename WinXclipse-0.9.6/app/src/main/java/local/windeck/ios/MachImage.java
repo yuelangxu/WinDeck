@@ -44,6 +44,7 @@ final class MachImage {
     boolean storyProfile;
     StoryApp app;
     final java.util.Set<Long> constantStrings=new java.util.LinkedHashSet<>();
+    static final int IOS_SCENE=(16<<16)|(4<<8);
     int platform,minimum,chains,exports,classic,chainBinds,chainRebases;
     long selectors;
     int selectorCount;
@@ -69,10 +70,14 @@ final class MachImage {
         return data.getInt(off);
     }
     MachImage(byte[] bytes) {this(bytes,2);}
-    MachImage(byte[] bytes,int expectedPlatform) {
+    final boolean program;
+    MachImage(byte[] bytes,int expectedPlatform) {this(bytes,expectedPlatform,false);}
+    MachImage(byte[] bytes,int expectedPlatform,boolean program) {
         require(expectedPlatform==1 || expectedPlatform==2,"PLATFORM");
         require(bytes!=null && bytes.length>=32 && bytes.length<=LIMIT,"SIZE");
         data=ByteBuffer.wrap(bytes.clone()).order(ByteOrder.LITTLE_ENDIAN);
+        this.program=program;
+        if(program)require(expectedPlatform==2 && ProgramProfile.CODE.equals(DeckBundle.digest(data.array())),"PROGRAM_HASH");
         require(data.getInt(0)==0xfeedfacf,"MACH64");
         require(data.getInt(4)==0x0100000c && data.getInt(8)==0,"CPU");
         require(data.getInt(12)==2,"EXECUTABLE");
@@ -171,7 +176,7 @@ final class MachImage {
             p+=length;
         }
         require(p==end && ios && base>0 && start>=0,"IOS_ENTRY");
-        require((chains==0)==(exports==0) && (chains==0 || (classic==0 && platform==2 && minimum==(16<<16))),"FIXUP_PROFILE");
+        require((chains==0)==(exports==0) && (chains==0 || (classic==0 && platform==2 && (minimum==(16<<16) || minimum==IOS_SCENE))),"FIXUP_PROFILE");
         entry=base+start;
         fetch(entry);
     }

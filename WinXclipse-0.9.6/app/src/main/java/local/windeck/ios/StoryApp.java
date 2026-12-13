@@ -11,27 +11,31 @@ final class StoryApp {
             FILE_URL=0x1104, AUDIO=0x1105, POOL=0x1106, TOUCHES=0x1107, TOUCH=0x1108;
     final ObjCTypes types;
     final ObjCHeap heap;
-    private final MachImage image;
+    final MachImage image;
     long delegate,controller;
     private StoryLayout scene;
     String[] texts;
     final static long NULL_VALUE=0x110c,SPACE_SET=0x110d;
     DecimalPad pad;
+    WindowScene window;
+    ProgramKit program;
     private boolean[] fitting;
     private StoryLayout.Item down,pressed;
     private int tapCount;
     private boolean active;
+    java.util.List<DeckSession.Control> controls=java.util.Collections.emptyList();
     private StorySurface surface;
     private static final class LineLimit extends RuntimeException {
         private static final long serialVersionUID=1L;
     }
     private Core main;
+    private boolean entered;
     int steps;
     java.util.BitSet visited;
     StoryApp(MachImage image) {
         this.image=image;
         types=new ObjCTypes(image);
-        heap=new ObjCHeap(types);
+        heap=new ObjCHeap(types,image.program);
     }
     StoryApp(MachImage image,StoryLayout layout) {
         this(image);
@@ -39,16 +43,19 @@ final class StoryApp {
         texts=new String[layout.items.length];
         fitting=new boolean[texts.length];
         for(int i=0;i<texts.length;i++)texts[i]=layout.items[i].text;
+        if(layout.modern)window=new WindowScene(this,layout);
         if(layout.hasFields)pad=new DecimalPad(this,layout);
         surface=new StorySurface(layout);
     }
     void enter(Display f) {
-        require(main==null,"APP_REENTRY");
+        require(!entered,"APP_REENTRY");entered=true;
         main=new Core(image,f);
         main.visited=visited;
         main.run(image.entry,0,0);
         require(main.suspended!=0 && delegate!=0,"APP_DID_NOT_LAUNCH");
         steps=main.steps;
+        // The parked entry has no continuation in this profile. Release its first frame and stack.
+        main=null;
     }
     long send(long obj,String key,String type,long a,long b,Display f) {
         return send(obj,key,type,a,b,0,0,f);
@@ -68,16 +75,39 @@ final class StoryApp {
         if(heap.kind(obj).methods.containsKey(key))send(obj,key,encoding,arg,0,f);
     }
     private void notifyDelegate(String key,Display f) {
+        if(window!=null) {
+            switch(key) {
+                case "applicationDidBecomeActive:":window.notify("sceneDidBecomeActive:",f);return;
+                case "applicationWillEnterForeground:":window.notify("sceneWillEnterForeground:",f);return;
+                case "applicationWillResignActive:":window.notify("sceneWillResignActive:",f);return;
+                case "applicationDidEnterBackground:":window.notify("sceneDidEnterBackground:",f);return;
+                case "applicationWillTerminate:":window.notify("sceneDidDisconnect:",f);return;
+                default:throw fault("SCENE_EVENT");
+            }
+        }
         optional(delegate,key,"v24@0:8@16",APPLICATION,f);
     }
     void launch(Display f) {
         enter(f);
+        if(program!=null){
+            require((send(delegate,"application:didFinishLaunchingWithOptions:","B32@0:8@16@24",APPLICATION,0,f)&255)==1,"APP_LAUNCH");
+            program.ready(f);
+            send(controller,"viewDidLoad","v16@0:8",0,0,f);
+            notifyDelegate("applicationDidBecomeActive:",f);
+            active=true;
+            finish(f);
+            return;
+        }
         controller=heap.alloc(types.names.get(scene.controller));
-        optional(delegate,"setWindow:","v24@0:8@16",WINDOW,f);
+        if(window!=null) {
+            require((send(delegate,"application:didFinishLaunchingWithOptions:","B32@0:8@16@24",APPLICATION,0,f)&255)==1,"APP_LAUNCH");
+            window.connect(f);
+        } else optional(delegate,"setWindow:","v24@0:8@16",WINDOW,f);
         for(StoryLayout.Item item:scene.items)if(item.setter!=null)send(controller,item.setter,"v24@0:8@16",item.handle,0,f);
         for(String key:scene.constraintOutlets.keySet())
             send(controller,StoryLayout.setter(key),"v24@0:8@16",scene.constraintOutlets.get(key),0,f);
-        require((send(delegate,"application:didFinishLaunchingWithOptions:","B32@0:8@16@24",APPLICATION,0,f)&255)==1,"APP_LAUNCH");
+        if(window==null)require((send(delegate,"application:didFinishLaunchingWithOptions:","B32@0:8@16@24",APPLICATION,0,f)&255)==1,"APP_LAUNCH");
+        else window.notify("sceneWillEnterForeground:",f);
         send(controller,"viewDidLoad","v16@0:8",0,0,f);
         if(pad!=null)pad.flush(f);
         notifyDelegate("applicationDidBecomeActive:",f);
@@ -85,8 +115,12 @@ final class StoryApp {
         finish(f);
     }
     private void finish(Display f) {
+        if(program!=null){
+            program.finish(f,active);heap.collect();return;
+        }
         heap.collect();
         surface.render(f,texts,fitting,pressed,pad);
+        controls=f.controls=active?surface.controls(texts,pressed,pad):java.util.Collections.<DeckSession.Control>emptyList();
     }
     void validateEdit(String field,String expected,int at,int n,String value) {
         if(!active)throw new IllegalStateException("APP_INACTIVE");
@@ -98,9 +132,26 @@ final class StoryApp {
         pad.edit(at,n,value,f);pad.flush(f);
         finish(f);
     }
+    void blank(double x,double y,Display f) {
+        tapCount=1;
+        optional(controller,"touchesBegan:withEvent:","v32@0:8@16@24",TOUCHES,f);
+    }
+    void activate(StoryLayout.Item target,Display f) {
+        ObjCHeap.Saved saved=new ObjCHeap.Saved(heap);
+        byte[] savedData=window!=null?image.data.array().clone():null;
+        String[] before=texts.clone();
+        boolean[] flags=fitting.clone();
+        try {send(controller,target.action,"v24@0:8@16",target.handle,0,f);}
+        catch(LineLimit tooLong) {
+            heap.restore(saved);texts=before;fitting=flags;
+            if(savedData!=null)System.arraycopy(savedData,0,image.data.array(),0,savedData.length);
+            f.record("input limit");f.inputLimited=true;
+        }
+    }
     void event(int phase,double x,double y,int count,Display f) {
         if(!active)throw new IllegalStateException("APP_INACTIVE");
         steps=0;
+        if(program!=null){program.event(phase,x,y,f);finish(f);return;}
         if(pad!=null) {pad.event(phase,x,y,f);finish(f);return;}
         StoryLayout.Item target=scene.hit(x,y);
         if(phase==-1 || phase==DeckSession.BEGAN) {
@@ -114,21 +165,13 @@ final class StoryApp {
         if(phase==-1 || phase==DeckSession.ENDED || phase==DeckSession.CANCELLED) {
             boolean activate=target!=null && target==down && phase!=DeckSession.CANCELLED;
             down=pressed=null;
-            if(activate) {
-                ObjCHeap.Saved saved=new ObjCHeap.Saved(heap);
-                String[] before=texts.clone();
-                boolean[] flags=fitting.clone();
-                try {send(controller,target.action,"v24@0:8@16",target.handle,0,f);}
-                catch(LineLimit tooLong) {
-                    heap.restore(saved);texts=before;fitting=flags;
-                    f.record("input limit");f.inputLimited=true;
-                }
-            }
+            if(activate)activate(target,f);
         }
         finish(f);
     }
     void signal(DeckSession.Signal what,Display f) {
         steps=0;
+        if(program!=null&&(what==DeckSession.Signal.BACKGROUND||what==DeckSession.Signal.TERMINATE))program.cancel();
         switch(what) {
             case BACKGROUND:
                 if(active) {
@@ -180,7 +223,12 @@ final class StoryApp {
         if(self>=ObjCHeap.BASE) {
             Kind kind=heap.kind(self);
             Method m=parent?null:kind.methods.get(key);
-            if(m!=null){f.record(m.label);return m.pc;}
+            if(m!=null){if(program!=null)program.outlet(key,arg,m.type);f.record(m.label);return m.pc;}
+            if(program!=null){
+                if(parent && kind.parent==CONTROLLER && key.equals("viewDidLoad"))return 0;
+                program.message(key,x,d,cpu,f);
+                return 0;
+            }
             if(key.equals("init") && kind.parent==OBJECT)return 0;
             if(kind.parent==CONTROLLER) {
                 if(key.equals("viewDidLoad") || key.equals("didReceiveMemoryWarning"))return 0;
@@ -191,6 +239,8 @@ final class StoryApp {
         }
         if(types.classes.containsKey(self) && key.equals("class"))return 0;
         f.record("framework "+key);
+        if(program!=null){program.message(key,x,d,cpu,f);return 0;}
+        if(window!=null && window.message(key,x,d))return 0;
         if(pad!=null && pad.message(key,x))return 0;
         if(self==NULL && key.equals("null"))x[0]=NULL_VALUE;
         else if(self==CHARSET && key.equals("whitespaceAndNewlineCharacterSet"))x[0]=SPACE_SET;
@@ -201,6 +251,14 @@ final class StoryApp {
         else if(self==STRING && key.equals("stringWithFormat:")) {
             String fmt=heap.string(arg);
             if(fmt.equals("%d")) {x[0]=heap.value(Integer.toString((int)cpu.stackArg(0,4)));return 0;}
+            if(window!=null && fmt.matches("[A-Za-z0-9 :]{0,15}%[.]2f")) {
+                long bits=cpu.stackArg(0,8);
+                double v=Double.longBitsToDouble(bits);
+                String number=Double.isFinite(v)?((bits<0?"-":"")+new BigDecimal(Math.abs(v))
+                    .setScale(2,java.math.RoundingMode.HALF_EVEN).toPlainString()):format(v);
+                x[0]=heap.value(fmt.substring(0,fmt.length()-4)+number);
+                return 0;
+            }
             if(fmt.equals("%.3lf")) {
                 long bits=cpu.stackArg(0,8);
                 double n=Double.longBitsToDouble(bits);
@@ -277,15 +335,27 @@ final class StoryApp {
             case "_objc_storeStrong":case "_objc_storeWeak":heap.write(x[0],x[1],8);x[0]=x[1];break;
             case "_objc_loadWeakRetained":x[0]=heap.read(x[0],8);break;
             case "_objc_destroyWeak":heap.write(x[0],0,8);break;
-            case "_NSLog":require(!heap.string(x[0]).contains("%"),"APP_LOG_FORMAT");break;
+            case "_NSLog":{
+                String fmt=heap.string(x[0]);
+                require((program!=null && fmt.indexOf('%')==fmt.length()-2 && fmt.endsWith("%@")) || !fmt.contains("%") || (window!=null && fmt.matches("[a-zA-Z0-9 =:]{0,48}%([.]2[fd]|[f@])")),"APP_LOG_FORMAT");
+                // Intentional sink. No guest data is written to the host log.
+                break;
+            }
             case "_objc_alloc":
-                if(x[0]==PLAYER)x[0]=AUDIO;
+                if(program!=null){x[0]=program.alloc(x[0],f);break;}
+                if(window!=null && x[0]==CONFIGURATION)x[0]=WindowScene.CONFIG;
+                else if(x[0]==PLAYER)x[0]=AUDIO;
                 else if(pad!=null && x[0]==GESTURE)x[0]=DecimalPad.TAP;
                 else if(pad!=null && x[0]==BAR)x[0]=DecimalPad.ITEM;
                 else throw fault("APP_ALLOC");
                 break;
             case "_objc_alloc_init":{
                 Kind kind=types.classes.get(x[0]);
+                if(program!=null && kind==null){x[0]=program.alloc(x[0],f);break;}
+                if(program!=null && kind!=null && kind.parent==CONTROLLER){
+                    require(controller==0 && !kind.methods.containsKey("init"),"PROGRAM_INIT");
+                    controller=x[0]=heap.alloc(kind);break;
+                }
                 require(kind!=null && kind.parent==OBJECT,"APP_INIT");
                 x[0]=heap.alloc(kind);
                 Method init=kind.methods.get("init");

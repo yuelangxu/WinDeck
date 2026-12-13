@@ -104,6 +104,11 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
         isDarkMode = AppUtils.isDarkMode(this);
         setTheme(isDarkMode ? R.style.AppTheme_Dark : R.style.AppTheme);
         super.onCreate(savedInstanceState);
+        if(DeskSessionReturn.yieldDuplicate(this,savedInstanceState)){
+            android.util.Log.i("WinDeckBg",getPackageName()+" returning to the existing session");
+            finish();
+            return;
+        }
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(new androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
             @Override public void onFragmentViewCreated(@NonNull androidx.fragment.app.FragmentManager fm,
                     @NonNull androidx.fragment.app.Fragment fragment, @NonNull View view, Bundle state) {
@@ -145,10 +150,6 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
         setNavigationViewItemTextColor(navigationView, textColor);
         
 
-        // Initialize SaveManager and ContainerManager
-        saveManager = new SaveManager(this);
-        containerManager = new ContainerManager(this);
-
         Intent intent = getIntent();
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
         if (editInputControls) {
@@ -163,11 +164,8 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
             onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
 
-            // The base runtime must be ready before Android presents any
-            // storage permission UI. This keeps first boot deterministic and
-            // prevents permission dialogs from covering the installer.
-            continueStartup();
-
+            if (menuItemId == R.id.main_menu_deck)
+                Log.i("DeskRuntime", "desktop created; Windows preparation deferred");
         }
     }
 
@@ -225,10 +223,9 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
     private static final java.util.concurrent.ExecutorService ASSET_INSTALLER =
             Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "AssetContentsPreparation"));
 
-    private void checkForAndInstallAssetContents(@Nullable Runnable onCompletion) {
+    private void checkForAndInstallAssetContents(PreloaderDialog spinner, Runnable onCompletion, Runnable onFailure) {
 
         ASSET_INSTALLER.execute(() -> {
-            PreloaderDialog spinner = new PreloaderDialog(this);
             boolean spinnerShown = false;
             final boolean[] successful = {true};
 
@@ -438,7 +435,7 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
                     if (successful[0]) {
                         if (onCompletion != null) onCompletion.run();
                     }
-                    else AppUtils.showToast(this, R.string.unable_to_install_system_files);
+                    else onFailure.run();
                 });
             }
         });
@@ -583,16 +580,46 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
         dialog.show();
     }
 
-    boolean deckReady;
-    void continueStartup() {
-        ImageFsInstaller.installIfNeeded(this, () ->
-                checkForAndInstallAssetContents(this::requestStorageAccessAfterInstallation));
+    // This gate belongs only to Windows. Browsing, launching other runtimes,
+    // resolving downloads and building the desktop index never request it.
+    private final DeskBootGate windows = new DeskBootGate();
+
+    boolean windowsReady() { return windows.ready(); }
+
+    void requestWindows(@Nullable DeckFragment caller, java.util.function.Consumer<Boolean> ready) {
+        windows.request(finish -> {
+            long started = android.os.SystemClock.elapsedRealtime();
+            Log.i("DeskRuntime", "Windows requested");
+            java.util.function.Consumer<Boolean> complete = ok -> {
+                Log.i("DeskRuntime", "Windows ready=" + ok + " validationMs="
+                        + (android.os.SystemClock.elapsedRealtime() - started));
+                finish.accept(ok);
+            };
+            Runnable failed = () -> complete.accept(false);
+            try {
+                ImageFsInstaller.installIfNeeded(this, progressFor(caller), () -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    checkForAndInstallAssetContents(progressFor(caller), () -> complete.accept(true), failed);
+                }, failed);
+            } catch (RuntimeException error) {
+                Log.e("DeskRuntime", "Cannot initialize Windows", error);
+                failed.run();
+            }
+        }, ready);
     }
 
-    private void requestStorageAccessAfterInstallation() {
-        deckReady = true;
-        Fragment page = getSupportFragmentManager().findFragmentById(R.id.FLFragmentContainer);
-        if (page instanceof DeckFragment) ((DeckFragment) page).refresh();
+    private PreloaderDialog progressFor(@Nullable DeckFragment caller) {
+        return caller == null ? new PreloaderDialog(this) : new DeskInstallProgress(this, caller::phase);
+    }
+
+    private void ensureSaveManagers() {
+        if (saveManager == null) saveManager = new SaveManager(this);
+        if (containerManager == null) containerManager = new ContainerManager(this);
+    }
+
+    @Override protected void onDestroy() {
+        windows.dispose();
+        super.onDestroy();
     }
 
     private void showUsbStorageAccessIfNeeded() {
@@ -638,6 +665,7 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
 
     // Method to show SaveEditDialog
     public void showSaveEditDialog(Save saveToEdit) {
+        ensureSaveManagers();
         saveEditDialog = new SaveEditDialog(this, saveManager, containerManager, saveToEdit);
 
 
@@ -701,6 +729,7 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
             }
             return true;
         } else if (menuItem.getItemId() == R.id.saves_menu_add) {
+            ensureSaveManagers();
             // Check if we are editing a save
             Intent intent = getIntent();
             int editSaveId = intent.getIntExtra("edit_save_id", -1);
@@ -735,6 +764,20 @@ public class MainActivity extends LocalizedActivity implements NavigationView.On
 
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+        int id = item.getItemId();
+        if (!windowsReady() && (id == R.id.main_menu_containers || id == R.id.main_menu_shortcuts
+                || id == R.id.main_menu_file_manager || id == R.id.main_menu_settings)) {
+            requestWindows(null, ok -> {
+                if (isFinishing() || isDestroyed() || getSupportFragmentManager().isStateSaved()) return;
+                if (ok) onNavigationItemSelected(item);
+                else {
+                    if (getSupportFragmentManager().findFragmentById(R.id.FLFragmentContainer) == null)
+                        show(new DeckFragment(), false);
+                    AppUtils.showToast(this, R.string.unable_to_install_system_files);
+                }
+            });
+            return true;
+        }
         FragmentManager fragmentManager = getSupportFragmentManager();
         if (fragmentManager.getBackStackEntryCount() > 0) {
             fragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);

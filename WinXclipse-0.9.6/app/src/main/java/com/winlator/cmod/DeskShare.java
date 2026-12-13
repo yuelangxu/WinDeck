@@ -239,13 +239,24 @@ final class DeskShare extends LinearLayout implements AutoCloseable {
         if(next!=offer||closed)return;
         ui.removeCallbacks(expire);offer=null;
         loading("Copying…");
+        final Area shown=area;
+        final int ticket=generation;
         run(()->{
             current();
             SpaceBridge.Receipt saved=next.confirm();
             android.util.Log.i("DeskShare","Copied "+saved.bytes+" bytes");
+            // A successful import changes the current local list. Re-read on the file
+            // worker, and report the copy independently of any refresh failure.
+            List<Entry> latest=null;
+            boolean changed=shown!=Area.DOWNLOAD && saved.destination.startsWith(shown.label+"/");
+            if(changed)try{latest=bridge.list(shown);}catch(IOException|SecurityException unavailable){}
+            List<Entry> snapshot=latest;
             done(()->{
                 desktop.downloadsChanged();
-                showList("Copied "+size(saved.bytes)+" to "+saved.destination+".");
+                if(ticket!=generation||shown!=area)return;
+                if(snapshot!=null){entries=snapshot;adapter.notifyDataSetChanged();}
+                showList("Copied "+size(saved.bytes)+" to "+saved.destination+"."
+                        +(changed&&snapshot==null?" Refresh to see the new file.":""));
             });
         });
     }

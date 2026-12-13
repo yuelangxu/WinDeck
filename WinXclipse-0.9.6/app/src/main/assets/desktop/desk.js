@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.getElementById(s), cfg=JSON.parse(Desk.manifest());
 const call=(k,v='')=>Desk.act(k,String(v)), wins=new Map(), records=new Map();
-let state={},started=false,apps=[],topId='',z=3,timer,framed=-1,places=[],gesture=null,lastRect='';
+let state={},started=false,apps=[],discovered=[],topId='',z=3,framed=-1,places=[],gesture=null,lastRect='';
 const windowsEl=$('windows'), icons=$('icons'),menu=$('startmenu'),ctx=$('context'),screenEl=$('screen');
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 function node(tag,cls='',text=''){let a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a}
@@ -17,6 +17,24 @@ register('turnip','Vulkan driver','monitor','System or Turnip 26.3.1 · Adreno',
 register('drivers','Graphics drivers','monitor','Import a trusted driver ZIP','drivers');
 register('configure','Workspace options','settings','Graphics driver and settings','configure');
 let active='guest',stamp=0;
+// A late map belongs to the guest, but the desktop owns user focus.
+// A newer click, foreground change or Show Desktop cancels the old request.
+let wineFocusUntil=0,wineFocusJob=0;
+function releaseWineFocus(){wineFocusUntil=wineFocusJob=0}
+for(const type of ['pointerdown','keydown','visibilitychange','wheel'])
+   document.addEventListener(type,releaseWineFocus,{capture:true,passive:true});
+window.addEventListener('blur',releaseWineFocus);
+function workspaceOpened([job,foreground]){
+ const w=wins.get(active);
+ if(!job||!state.guest||state.target||!w||w.opening||w.xid||
+    !pendingLaunches.some(row=>row[0]===job&&row[2]))return;
+ const reveal=job===wineFocusJob&&foreground&&wineFocusUntil>performance.now()&&
+   !document.hidden&&ctx.hidden&&menu.hidden&&!workspace.overlay();
+ if(job===wineFocusJob)releaseWineFocus();
+ if(topId===active&&!w.el.hidden)return;
+ if(reveal)restore();
+ else {w.attention=true;tasks()}
+}
 const isWine=id=>id==='guest'||id.startsWith('wine_');
 register('guest','Windows','monitor','','guest');
 register('lab','Compatibility Lab','app','Run iOS and Mac samples locally');
@@ -27,10 +45,10 @@ function look(id){return records.get(id)||records.get('guest')}
 function idForTarget(t){if(!t)return 'desktop';if(t.endsWith('/notepad.exe'))return 'notepad';if(t.endsWith('/winefile.exe'))return 'winefile';
  return ({'Puzzles/Fifteen.exe':'fifteen','Puzzles/Mines.exe':'mines','Bench/Orbit.exe':'orbit','Bench/D3D11.exe':'shader'})[t]||apps.find(x=>x.path===t)?.id||''}
 function title(){let f=wins.get(active);if(f?.liveTitle)return f.liveTitle;let a=idForTarget(state.target||'');return a?look(a):{icon:'app',name:(state.target||'Windows').split('/').pop()}}
-function hint(text,ms=3300){clearTimeout(timer);$('hint').textContent=text;$('hint').hidden=!text;if(text)timer=setTimeout(()=>$('hint').hidden=true,ms)}
+function hint(text){if(text)window.deskDialogs?.warn(look(topId)?.name&&topId?look(topId).name:'Desktop',text)}
 function mobile(){return innerWidth<590||innerHeight<459}
-function closePop(){window.macShell?.dismiss();workspace.clearFly();menu.hidden=ctx.hidden=true;$('start').classList.remove('on');frame()}
-const toolIds=new Set(['linuxapps','sharedfiles']);
+function closePop(){window.win11?.dismiss();window.macShell?.dismiss();workspace.clearFly();menu.hidden=ctx.hidden=true;$('start').classList.remove('on');frame()}
+const toolIds=new Set(['linuxapps','sharedfiles','linuxlite','linuxxl','linuxdeb','linuxtouch','linuxink','linuxbreakout']);
 let toolRect='';
 let androidRect='',folder='',category='panel',browserRect='',downloadPanel=false;
 function open(id){
@@ -38,6 +56,7 @@ function open(id){
  const a=records.get(id);if(!a)return;
  if(isWine(id)){bring(id);return}
  if(id.startsWith('file:')){workspace.open(id);return}
+ if(id.startsWith('program:')){programShelf.open(id);return}
  if(id.startsWith('apk:')){call('androidLaunch',id.substring(4));return}
  if(id==='android'){spawn(id);call('androidApps');return}
  if(id==='androidspace'){spawn(id);call('playCheck');return}
@@ -82,6 +101,7 @@ function page(head,sub=''){let n=node('div','page');n.append(node('h2','',head))
 function content(id,client){
  if(id==='lab'||id.startsWith('lab_')){compatibilityLab.mount(client,id);return}
  if(id==='media'){deskMedia.mount(client);return}
+ if(id==='jobs'){deskJobs.render(client);return}
  if(id==='ipa'){deskIos.mount(client);return}
  if(id.startsWith('ios:')){client.classList.add('browse');client.append(pic('app'),node('span','',look(id).name));return}
  if(id.startsWith('isolated:')){
@@ -100,12 +120,12 @@ function content(id,client){
  case 'androidspace':workspace.space(client);break;
  case 'android':workspace.android(client);break;
  case 'sharedfiles':
- case 'linuxapps':client.classList.add('browse');client.append(pic(look(id).icon),node('span','',look(id).name));break;
+ case 'linuxink':case 'linuxbreakout':case 'linuxtouch':case 'linuxdeb':case 'linuxxl':case 'linuxlite':case 'linuxapps':client.classList.add('browse');client.append(pic(look(id).icon),node('span','',look(id).name));break;
  case 'linux':workspace.linux(client);break;
- case 'library':{const strip=ribbon(['store','desktop','android','linuxapps']);strip.append(button('Program folders',workspace.programFolders),button('Add to Programs…',workspace.catalogLink));client.append(strip,items([...names,'linux','notepad','winefile','fifteen','mines','taskmgr','winecfg','lab','tests']));break}
- case 'games':client.append(ribbon(['store','downloads','profile']),items([...gameIds,'fifteen','mines',...storeIds.slice(3).filter(k=>!apps.some(x=>x.name===look(k).name))]));break;
- case 'store':p=page('Get apps and games','Download from the publisher on GitHub. WinDeck checks the file before adding it to Programs.');
- p.append(items(['googleplay','androidspace']),node('hr'),items(storeIds),node('hr'),items(['browser','downloads','deviceDownloads']));client.append(p);break;
+ case 'library':programShelf.mount(client,names);break;
+ case 'games':client.append(ribbon(['store','downloads','profile']),items([...gameIds,'fifteen','mines','linuxbreakout',...storeIds.slice(3).filter(k=>!apps.some(x=>x.name===look(k).name))]));break;
+ case 'store':p=page('Get apps and games','Use the browser for any platform. Open a saved file in Downloads to choose an application.');
+ p.append(items(['browser','downloads','deviceDownloads','library']),node('hr'),node('h3','','Android'),items(['googleplay','androidspace']),node('h3','','iOS, Linux and macOS'),items(['lab','linuxapps','linuxxl','linuxtouch']),node('h3','','Windows downloads'),items(storeIds));client.append(p);break;
  case 'tests':p=page('Graphics and performance', (state.box?'Proton · Box64':'Proton · FEX')+'   /   Android Vulkan '+state.api+'   /   '+state.profile+'   /   '+state.driver+'   /   '+(state.box&&state.sarek?'Sarek 1.14.1':'DXVK 1.10.3'));p.append(items(['orbit','shader','reports','profile',...(state.old?['turnip']:[]),...(state.box?['sarek']:[]),'drivers','configure']),node('p','','Graphics drivers run inside WinDeck. Only install a compatible package from a source you trust. Choose System in Workspace options to revert.'));client.append(p);break;
  case 'panel':control.mount(client,category);break;
  case 'wallpaper':desktopWall.mount(client);break;
@@ -113,7 +133,7 @@ function content(id,client){
  p=page('Change the look of your desktop','Select a theme. Your programs and files will stay in place.');
  let themes=node('div','themes');if(window.luna)luna.picker(themes);else for(let [key,txt] of [['aero','Aero'],['meadow','XP · Meadow']]){
  let b=button(txt,()=>call('theme',key),state.skin===key?'chosen':'');let img=node('img');img.src=key==='aero'?'aero.jpg':'meadow.svg';img.alt=txt;b.prepend(img);themes.append(b)}
- if(window.macShell?.personal(p,themes)){client.append(p);break}
+ if(window.win11?.personal(p,themes)||window.macShell?.personal(p,themes)){client.append(p);break}
  p.append(themes,node('h3','','Desktop'),button('Wallpaper',()=>open('wallpaper'),'plain'),button('Arrange icons automatically',arrange,'plain'));
  const barOption=node('input');barOption.type='checkbox';barOption.disabled=state.skin!=='aero';barOption.checked=state.nativeBar===true;
  barOption.onchange=()=>call('nativeBar',barOption.checked?'1':'0');
@@ -141,19 +161,61 @@ function readRect(w){
  if(w.max)return [0,0,...bounds()];
  return w.rect.slice();
 }
-function place(w){
+// An opening guest still contains a Web progress card. Keep preview-only
+// moves local. Normal placement, release, cancel and ready always publish.
+function localLaunchPreview(w){
+ return w.opening&&!w.xid&&w.id===active&&topId===active&&!w.el.hidden&&
+    !w.moving&&w.el.classList.contains('dragging')
+}
+// A minimize or a session ending can precede the platform pointer-up.
+// Release the launch preview while it is still visible and in the window map.
+function finishLaunchPreview(w){
+ if(!w?.opening||w.xid)return;
+ if(resizeStart?.id===w.id)resizeWindow([w.id,resizeStart.edge,3]);
+ w.endDrag?.(false)
+}
+function place(w,preview=false){
  w.el.classList.toggle('maximized',!!w.max);
  let [W,H]=bounds(),r=readRect(w);
- r[2]=clamp(r[2],Math.min(278,W),W);r[3]=clamp(r[3],Math.min(180,H),H);
+ // Guest client metrics fluctuate before and after native decorations are
+ // removed. Fit each report to the last requested slot, not the prior fit.
+ // Moving, resizing, tiling and snapping each provide a new rectangle.
+ if(w.xid&&!w.max&&!w.whole){
+    if(w.fitted===w.rect&&w.slot)r=w.slot.slice();
+    else w.slot=r.slice();
+ }
+ // Shared with resizeWindow and DeskSheetGeometry. A guest's layout
+ // constraints apply to the backing surface, never to its desktop frame.
+ r[2]=clamp(r[2],Math.min(104,W),W);r[3]=clamp(r[3],Math.min(82,H),H);
  r[0]=clamp(r[0],0,W-r[2]);r[1]=clamp(r[1],0,H-r[3]);
  if(w.aspect && !w.whole){
  const style=getComputedStyle(w.el),dx=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight),dy=metric('--cap')+parseFloat(style.paddingBottom);
  let wid=Math.min(r[2]-dx,(r[3]-dy)*w.aspect),ht=wid/w.aspect;
- r=[r[0]+(r[2]-wid-dx)/2,r[1]+(r[3]-ht-dy)/2,wid+dx,ht+dy];
+ // A launch card may have reached 104 x 82 before the app reports its ratio.
+ // Fit the smallest valid frame about the same centre, including at screen edges.
+ const minW=Math.min(104,W),minH=Math.min(82,H);
+ if(wid+dx<minW||ht+dy<minH){
+    const required=Math.max((minW-dx)/w.aspect,minH-dy);
+    ht=Math.min(required,H-dy,(W-dx)/w.aspect);
+    wid=ht*w.aspect;
  }
- if(!w.max)w.rect=r;
+ const outerW=clamp(wid+dx,minW,W),outerH=clamp(ht+dy,minH,H);
+ r=[clamp(r[0]+(r[2]-outerW)/2,0,W-outerW),clamp(r[1]+(r[3]-outerH)/2,0,H-outerH),outerW,outerH];
+ }
+ w.el.classList.toggle('narrow',r[2]<215);
+ w.el.classList.toggle('tiny',r[2]<148);
+ if(w.id&&!w.aspect&&!isWine(w.id)&&!toolIds.has(w.id)&&!w.id.startsWith('native:')&&
+    !w.id.startsWith('isolated:')&&w.id!=='browser'&&w.id!=='media'){
+   const height=r[3]-metric('--cap')-7;
+   const scale=Math.min(1,Math.max(.16,Math.min((r[2]-12)/355,height/186)));
+   w.client.style.zoom=scale===1?'':String(scale);
+ }
+ if(!w.max){
+    w.rect=r;
+    w.fitted=w.xid&&!w.whole?r:null;
+ }
  ['left','top','width','height'].forEach((p,i)=>w.el.style[p]=Math.round(r[i])+'px');
- frame();
+ if(!preview)frame();
 }
 let hitMap='',resizeStart,inFullScreen=false;
 function publishFrames(pop){
@@ -170,10 +232,21 @@ function publishFrames(pop){
        const c=w.client.getBoundingClientRect(),controls=w.cap.querySelector('.controls')?.getBoundingClientRect();
        if(controls&&c.width>0&&c.height>0){
            const screen=screenEl.getBoundingClientRect(),onLeft=controls.left+controls.right<r.left+r.right;
-           const hitLeft=onLeft?controls.right-r.left+1:c.left-r.left;
+           const tabs=w.el.classList.contains('w11-explorer')?w.cap.querySelector('.w11-tabs')?.getBoundingClientRect():null;
+           const hitLeft=onLeft?controls.right-r.left+1:Math.max(c.left,tabs?.width?tabs.right+1:c.left)-r.left;
            const hitRight=onLeft?r.right-c.right:r.right-controls.left+1;
            row.push([screen.bottom,hitLeft,hitRight,c.left-r.left,c.top-r.top,r.right-c.right,r.bottom-c.bottom,
               screen.top].map(v=>Math.max(0,Math.round(v*q))));
+       }
+    }
+    // An inactive Wine frame forwards only a short tap on an actual
+    // preview. The host checks its generation, focus and physical bounds.
+    if(w.xid&&w.tapOwner&&!w.dialog&&!w.whole&&!w.moving&&!w.endDrag){
+       const front=w.id===active&&w.id===topId;
+       if(front||w.client.querySelector('img[src^="preview/"]')){
+          const c=w.client.getBoundingClientRect();
+          row.push([w.xid,w.tapOwner,Math.round(c.left*q),Math.round(c.top*q),
+            Math.round(c.width*q),Math.round(c.height*q),w.tapWidth,w.tapHeight,front?0:1])
        }
     }
     out.push(row);
@@ -238,7 +311,19 @@ function finishMotion(w){
 function requestSize(w){
  if(!w?.xid||w.id!==active||w.whole||w.dialog||w.opening||w.el.hidden)return;
  const r=w.client.getBoundingClientRect(),q=devicePixelRatio||1;
- Desk.resizeWine(w.xid,Math.round(r.width*q),Math.round(r.height*q));
+ // Wine measures its menus in drawable pixels. At 1.75x, the old 265 CSS
+ // cutoff skipped an otherwise usable 452 x 249 Notepad client. Very small
+ // previews should sample a readable minimum layout, not a maximized buffer.
+ const pw=Math.round(r.width*q),ph=Math.round(r.height*q);
+ if(w.exe==='notepad.exe'&&pw>0&&ph>0){
+   const scale=Math.max(1,352/pw,184/ph);
+   if(pw*scale<=8192&&ph*scale<=8192){
+     Desk.resizeWine(w.xid,Math.round(pw*scale),Math.round(ph*scale));return
+   }
+ }
+ // Other apps may have fixed layouts. Cancel any delayed resize on a thumbnail.
+ if(r.width<265||r.height<138){Desk.resizeWine(w.xid,0,0);return}
+ Desk.resizeWine(w.xid,pw,ph);
 }
 function resizeWindow([id,edge,phase,x,y,x2,y2]){
  const w=wins.get(id);if(!w||w.el.hidden||w.el.classList.contains('full'))return;
@@ -268,7 +353,7 @@ function resizeWindow([id,edge,phase,x,y,x2,y2]){
  }
  const [sw,sh]=a.limit,cw=a.W-a.px,ch=a.H-a.py;
  let l=a.l,t=a.t,W=a.W,H=a.H,dx=X-a.x,dy=Y-a.y;
- let minW=Math.min(sw,278),minH=Math.min(sh,180);
+ let minW=Math.min(sw,104),minH=Math.min(sh,82);
  if(cw<=0||ch<=0)return;
  const factor=(s,mw,mh)=>{
    const hi=Math.min((mw-a.px)/cw,(mh-a.py)/ch);
@@ -310,6 +395,13 @@ function resizeWindow([id,edge,phase,x,y,x2,y2]){
      w.el.style.width=Math.round(width)+'px';w.el.style.height=Math.round(height)+'px'
    };
    if(w.moving.ready)paint();else w.moving.paint=paint
+ }else if(localLaunchPreview(w)){
+   // Coalesce the latest rect without changing the pinch anchor or edge math.
+   // A release, cancellation or replacement invalidates this callback.
+   if(!a.launchPaint)a.launchPaint=requestAnimationFrame(()=>{
+     a.launchPaint=0;
+     if(resizeStart===a&&wins.get(id)===w&&!w.el.hidden)place(w,localLaunchPreview(w))
+   })
  }else place(w)
 }
 let guestArea='';
@@ -364,7 +456,7 @@ function next(){
  for(const w of wins.values())w.el.classList.toggle('front',w.id===topId);
  tasks();frame();
 }
-function hide(id){let w=wins.get(id);if(!w)return;finishMotion(w);w.el.hidden=true;w.el.classList.remove('full');next()}
+function hide(id){let w=wins.get(id);if(!w)return;finishLaunchPreview(w);finishMotion(w);w.el.hidden=true;w.el.classList.remove('full');next()}
 function close(id,confirmed=false){
  if(id==='ipa')deskIos.dismiss?.();
  if(toolIds.has(id)&&!confirmed){call('closeTool',id);return}
@@ -374,13 +466,21 @@ function close(id,confirmed=false){
   if(!compatibilityLab.canClose(id))return;
   compatibilityLab.stop(id);
  }if(id==='wallpaper')window.desktopWall?.detach();if(id==='media')deskMedia.stop();if(wins.get(id)?.moving)finishMotion(wins.get(id));if(id.startsWith('native:')){call('androidClose',id.slice(7));records.delete(id)}if(id==='browser'){downloadPanel=false;browserRect='';call('closeBrowser')}
- if(id==='computer'&&wins.get(id)?.client.querySelector('.fx-dialog textarea')&&!confirm('Close without saving?'))return;
- if(isWine(id)){call('end',wins.get(id)?.xid||0);return}wins.get(id)?.el.remove();wins.delete(id);next()}
+ if(!confirmed&&id==='computer'&&wins.get(id)?.client.querySelector('.fx-dialog textarea')){
+    const original=wins.get(id);
+    deskDialogs.show({title:'File Explorer',kind:'question',heading:'Close without saving?',text:'Your changes to this document will be lost.',approve:'Close without saving',icon:'notepad',
+       action:yes=>{if(yes&&original===wins.get(id))close(id,true)}});
+    return
+ }
+ if(isWine(id)){call('end',wins.get(id)?.xid||0);return}
+ if(id==='computer')explorer.unwatch();
+ wins.get(id)?.el.remove();wins.delete(id);next()}
 function bring(id){
  let w=wins.get(id);if(!w)return;
  if(isWine(id)&&id!==active){
-     w.el.hidden=false;call('activate',w.xid);return;
+     wineFocusUntil=performance.now()+5000;w.el.hidden=false;call('activate',w.xid);return;
  }
+ if(!isWine(id))wineFocusUntil=0;
  topId=id;w.el.hidden=false;w.z=++z;w.el.style.zIndex=w.z;
  for(let f of wins.values())f.el.classList.toggle('front',f===w);
  tasks();place(w)
@@ -393,28 +493,41 @@ function tile(){
 }
 function drag(w,handle,size){
  handle.addEventListener('pointerdown',e=>{
- if(e.target.closest('button')||w.max||e.button!==0)return;
+ if(w.max||e.button!==0)return;
+ const button=e.target.closest('button');
+ // Chromium may target a nearby button even when a finger lands on the
+ // caption. Leave taps intact and hand a deliberate slide to the window.
+ if(button&&(size||!['touch','pen'].includes(e.pointerType)||!e.isPrimary||
+      !(button.classList.contains('system-menu')||
+        w.el.classList.contains('narrow')&&button.closest('.controls'))))return;
  const x=e.clientX,y=e.clientY,r=w.rect.slice(),[W,H]=bounds();
  if(w.sheet!=null||w.endDrag||handle.onpointermove||resizeStart?.id===w.id)return;
- handle.setPointerCapture(e.pointerId);
+ (button||handle).setPointerCapture(e.pointerId);
  let raf=0,moved=false,dx=0,dy=0;
- startMotion(w);
+ if(!button)startMotion(w);
  function paint(){
    raf=0;
    if(w.endDrag!==end)return;
    if(w.moving&&!w.moving.ready){w.moving.paint=paint;return}
-   if(size){w.rect=[r[0],r[1],Math.min(W-r[0],r[2]+dx),Math.min(H-r[1],r[3]+dy)];place(w);nativeBounds(w,w.rect);return}
+   if(size){w.rect=[r[0],r[1],Math.min(W-r[0],r[2]+dx),Math.min(H-r[1],r[3]+dy)];place(w,localLaunchPreview(w));nativeBounds(w,w.rect);return}
    if(w.moving?.native){
      const [l,t,width,height]=w.moving.outer;
      nativeBounds(w,[l+dx,t+dy,width,height]);return
    }
    w.el.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
-   if(!w.moving&&(toolIds.has(w.id)||w.id==='browser'||w.id.startsWith('native:')||w.id.startsWith('isolated:')||isWine(w.id)))frame();
+   if(!w.moving&&!localLaunchPreview(w)&&(toolIds.has(w.id)||w.id==='browser'||w.id.startsWith('native:')||w.id.startsWith('isolated:')||isWine(w.id)))frame();
  }
  handle.onpointermove=t=>{
    if(t.pointerId!==e.pointerId)return;
    if(!moved){
-     if(Math.hypot(t.clientX-x,t.clientY-y)<2)return;
+     if(Math.hypot(t.clientX-x,t.clientY-y)<(button?10:2))return;
+     if(button){
+       // Do not turn an opened long-press or snap palette into a drag.
+       if(!ctx.hidden)return;
+       workspace.guardRelease(e);
+       if(w.id!==topId)bring(w.id);
+       startMotion(w);
+     }
      if(!ctx.hidden)closePop();
      moved=w.touched=true;
      w.el.classList.add('dragging');document.body.classList.add('moving')
@@ -429,7 +542,7 @@ function drag(w,handle,size){
    handle.onpointermove=handle.onlostpointercapture=handle.onpointercancel=handle.onpointerup=null;
    if(raf)cancelAnimationFrame(raf);
    if(w.moving)w.moving.paint=null;
-   if(!moved){if(!handoff)finishMotion(w);return}
+   if(!moved){if(!button&&!handoff)finishMotion(w);return}
    w.rect=size?[r[0],r[1],Math.min(W-r[0],r[2]+dx),Math.min(H-r[1],r[3]+dy)]:[r[0]+dx,r[1]+dy,r[2],r[3]];
    w.el.style.transform='';
    if(!handoff){
@@ -445,12 +558,19 @@ function drag(w,handle,size){
  };
  })
 }
+let pendingLaunches=[];
+function launchStatus(rows){
+ pendingLaunches=rows;
+ deskJobs.refresh()
+}
 function windowMenu(w,e){
  const r=e.currentTarget.getBoundingClientRect();
  closePop();ctx.replaceChildren();
  function add(name,fn){ctx.append(button(name,()=>{closePop();fn()}))}
+ for(const [id,name,sent] of pendingLaunches)if(!sent)add('Cancel '+name,()=>call('cancelLaunch',id));
  if(!w.opening){
     add('Full screen',()=>{w.client.replaceChildren();w.el.classList.add('full');frame()});
+    if(w.xid)add('Run in background…',()=>call('background'));
     if([...wins.values()].filter(t=>t.xid).length>1){
        add('Switch window',()=>call('cycle'));
        add('Show side by side',()=>{restore();tile()});
@@ -474,11 +594,12 @@ function opening(w){
  w.client.replaceChildren(box('div','opening',
    pic(a.icon),box('div','open-info',node('div','open-name',a.name),
      node('div','open-stage','Preparing workspace…'),node('div','open-track'))));
+ if(pendingLaunches.length)deskJobs.refresh();
 }
-function spawn(id){
- closePop();if(wins.has(id)){bring(id);return}
+function spawn(id,background=false){
+ if(!background)closePop();if(wins.has(id)){if(!background)bring(id);return}
  const guest=isWine(id),a=look(id),el=node('article',guest?'win glass guest':'win glass'),cap=node('div','title'),controls=node('div','controls'),client=node('div','client');
- const [W,H]=bounds(),small=id==='clock',wide=toolIds.has(id)||['computer','browser','panel','lab','wallpaper','personal'].includes(id),width=guest?Math.min(W*.83,(H-60)*1.64):small?370:wide?Math.min(W*.86,862):Math.min(W*.78,647),height=guest?H*.91:small?372:wide?Math.min(H*.87,604):Math.min(H*.84,463);
+ const [W,H]=bounds(),small=id==='clock',wide=toolIds.has(id)||['computer','browser','panel','lab','wallpaper','personal'].includes(id),width=id==='linuxdeb'?Math.min(W*.91,522):guest?Math.min(W*.83,(H-60)*1.64):small?370:wide?Math.min(W*.86,862):Math.min(W*.78,647),height=id==='linuxdeb'?Math.min(H*.86,326):guest?H*.91:small?372:wide?Math.min(H*.87,604):Math.min(H*.84,463);
  const offset=wins.size%4*15,rect=[small?W-width-8:(W-width)*.52+offset,small?H-height-6:(H-height)*.43+offset,width,height];
  let w={id,el,cap,client,rect,max:mobile()&&!small,z:0};wins.set(id,w);
  function max(){w.touched=true;w.max=!w.max;place(w);requestSize(w)}
@@ -492,13 +613,21 @@ function spawn(id){
  controls.append(button('–',()=>hide(id),'','Minimize'),button('□',max,'','Maximize or restore'),button('×',()=>close(id),'x','Close'));
  let grip=node('div','grip');el.append(cap,client,grip);windowsEl.append(el);
  drag(w,cap,false);drag(w,grip,true);cap.ondblclick=e=>{if(!e.target.closest('button'))max()};
- el.onpointerdown=e=>{if(topId!==id&&!e.target.closest('.x'))bring(id)};redraw(id);bring(id);
+ el.onpointerdown=e=>{if(topId!==id&&!e.target.closest('.x'))bring(id)};redraw(id);
+ if(!background){bring(id);return}
+ // Install the background client directly under the current owner. Calling
+ // bring() even once would hide a native tool or steal keyboard focus.
+ const front=wins.get(topId);
+ w.el.hidden=!front;
+ w.z=++z;w.el.style.zIndex=w.z;
+ if(front){front.z=++z;front.el.style.zIndex=front.z}
+ tasks();place(w);
 }
 function restore(){closePop();if(wins.has(active))bring(active)}
-function tasks(){deckBar.update();window.macShell?.update()}
+function tasks(){const current=wins.get(topId);if(current)current.attention=false;deckBar.update();window.macShell?.update();window.deskCues?.windows()}
 function toggleDesktop(){
- closePop();
- if(topId){places=[...wins.values()].filter(x=>!x.el.hidden).sort((a,b)=>a.z-b.z).map(x=>x.id);for(let w of wins.values())w.el.hidden=true;next()}
+ wineFocusUntil=0;closePop();
+ if(topId){finishLaunchPreview(wins.get(active));places=[...wins.values()].filter(x=>!x.el.hidden).sort((a,b)=>a.z-b.z).map(x=>x.id);for(let w of wins.values())w.el.hidden=true;next()}
  else {for(const id of places){let w=wins.get(id);if(w){w.el.hidden=false;if(w.xid&&id!==active)shell.repaint(w.xid)}}next();if(topId&&isWine(topId)&&topId!==active)bring(topId)}
 }
 function arrange(){state.positions={};call('positions','{}');desktop()}
@@ -506,7 +635,6 @@ function pin(id){let ids=new Set(state.pins||[]);if(ids.has(id))ids.delete(id);e
 function context(e,id){
  if(e?.type==='pointerdown')workspace.guardRelease(e);
  e?.preventDefault();e?.stopPropagation();closePop();
- call('cue','menu');
  ctx.replaceChildren();
  const option=workspace.actions(ctx,closePop);
  if(!id){if(!window.macShell?.blank(option))workspace.blankMenu(option)}
@@ -515,23 +643,28 @@ function context(e,id){
     const rec=look(id);
     option('Open',()=>open(id),rec.icon);
     if(id==='recycle'&&workspace.full())option('Empty Recycle Bin',()=>workspace.empty(),'recycle');
-    if(id.startsWith('apk:'))option('Open file location',()=>workspace.androidFolder(id),'folder');
+    if(id.startsWith('apk:')){
+       option('Open file location',()=>workspace.androidFolder(id),'folder');
+       if(!id.startsWith('apk:local.windeck.')&&workspace.hostIcon(id))
+          option('Open in Android Space',()=>call('spaceLaunch',id.slice(4)),'android');
+    }
     if(id.startsWith('run_')){
        const a=apps.find(x=>x.id===id);
        if(a)option('Open file location',()=>{const p=a.installed?'system/'+a.path.slice(3):'library/'+a.path;workspace.show(p.slice(0,p.lastIndexOf('/')))},'folder')
     }
-    if(id.startsWith('apk:')||id.startsWith('run_')||Object.prototype.hasOwnProperty.call(cfg.items,id)&&(!rec.action||rec.action==='run')){
+    if(id.startsWith('program:'))option('Open file location',()=>workspace.programFolders(programShelf.get(id).path),'folder');
+    if(id.startsWith('program:')||id.startsWith('apk:')||id.startsWith('run_')||Object.prototype.hasOwnProperty.call(cfg.items,id)&&(!rec.action||rec.action==='run')){
        option.line();
        option.sub('Send to',send=>send('Desktop (create shortcut)',()=>workspace.makeLink(id,'desktop'),'monitor'))
     }
     if((state.pins||[]).includes(id))option('Unpin from desktop',()=>pin(id));
     if(id==='computer'){option.line();option('Properties',()=>open('panel'),'settings')}
  }
- if(id)window.macShell?.dockOption(option,id);
+ if(id){window.macShell?.dockOption(option,id);window.win11?.pinOption(option,id)}
  ctx.hidden=false;ctx.style.left=clamp(e?.clientX||8,3,innerWidth-ctx.offsetWidth-4)+'px';ctx.style.top=clamp(e?.clientY||8,4,bounds()[1]-ctx.offsetHeight-3)+'px'
 }
 function desktop(){
- let keys=[...new Set([...cfg.shortcuts,...workspace.fileKeys(),...(state.pins||[]),...apps.map(a=>a.id).slice(0,12),'lab'])].filter(k=>records.has(k));
+ let keys=[...new Set([...cfg.shortcuts,...workspace.fileKeys(),...(state.pins||[]),'lab'])].filter(k=>records.has(k));
  const mac=window.macShell?.active()&&window.macShell;
  if(mac)keys=mac.keys();
  const cw=metric('--cw'),ch=metric('--ch'),rows=Math.max(1,Math.floor(icons.clientHeight/ch)),cols=Math.max(1,Math.floor(icons.clientWidth/cw));
@@ -542,6 +675,7 @@ function desktop(){
  order.forEach((k,i)=>{
  if(!k)return;
  let a=look(k),b=button('',()=>open(k),'icon',a.name),x=Math.floor(i/rows)*cw,y=i%rows*ch;
+ if(window.win11?.active()&&Object.hasOwn(cfg.items,k))b.dataset.app=k;
  b.append(pic(a.icon),node('span','',a.name));b.style[mac?'right':'left']=x+'px';b.style.top=y+'px';
  workspace.icon(b,k,i,order,{rows,cols,cw,ch});
  icons.append(b)
@@ -560,7 +694,7 @@ function results(all=false){
 function start(){
  if(window.macShell?.active())return macShell.launchpad();
  let show=menu.hidden;closePop();if(!show)return;
- call('cue','menu');$('start').classList.add('on');menu.hidden=false;$('query').value='';results();
+ $('start').classList.add('on');menu.hidden=false;$('query').value='';results();
  let area=$('places');area.replaceChildren();
  if(window.luna?.places(area))return;
  for(let id of ['documents','downloads','computer','panel','personal','profile','tests','help','native']){
@@ -642,6 +776,7 @@ window.shell={
  lostClient(removed){
   const w=wins.get(active);if(!w)return;
   if(removed){
+    finishLaunchPreview(w);
     for(const [id,t] of [...wins])if(isWine(id)){t.el.remove();wins.delete(id);if(id!=='guest')records.delete(id)}
     active='guest';register('guest','Windows','monitor','','guest');
     lastRect='';next();
@@ -664,8 +799,10 @@ window.shell={
   lastRect='';place(w)
  },
  session(starting){
-  hitMap=toolRect=browserRect=lastRect='';hint('');
+  if(!starting)releaseWineFocus();
+  hitMap=toolRect=browserRect=lastRect='';hint('');if(starting&&pendingLaunches.length)launchStatus(pendingLaunches);
   if(starting&&wins.get(active)?.opening){state.guest=true;refreshGuest();frame();return}
+  finishLaunchPreview(wins.get(active));
   for(const [id,w] of [...wins])if(isWine(id)){w.el.remove();wins.delete(id);if(id!=='guest')records.delete(id)}
   active='guest';register('guest','Windows','monitor','','guest');state.guest=starting;
   if(starting){spawn(active);refreshGuest()}else next();frame()
@@ -677,7 +814,7 @@ window.shell={
    if(seq&&!deskIos.matches(seq)){call('closeTool',id);return}
    if(seq)close('ipa');
    if(wins.has(id)){bring(id);return}
-   register(id,name,'app','iOS application');
+   register(id,name,window.desktopArt?.picture(name)||'app','iOS application');
    toolIds.add(id);spawn(id);
    const w=wins.get(id),[W,H]=bounds(),ratio=width/height;
    const h=Math.min(H*.91-metric('--cap')-8,height*1.66,(W-18)/ratio);
@@ -687,10 +824,18 @@ window.shell={
    w.max=false;toolRect='';place(w);bring(id)
  },
  media(o){deskMedia.update(o)},
- soundSettings(o){state.soundScheme=o.scheme;state.soundLevel=o.level;state.soundPersonal=o.personal;control.sounds?.()},
+ soundSettings(o){state.soundScheme=o.scheme;state.soundLevel=o.level;state.soundPersonal=o.personal;state.soundExtras=o.extras;state.wineAudioFast=!!o.fast;control.sounds?.()},
  files(o){if(!workspace.reply(o))explorer.reply(o)},
  diskChanged(){workspace.sync()},
- openingFile(name){hint(name?'Opening '+name+'…':'',18000)},
+ folderChanged([home,path]){if(home)workspace.sync();if(path)explorer.folderChanged(path)},
+ wineRequested(job){wineFocusJob=job;wineFocusUntil=performance.now()+45000},
+ workspaceOpened,
+ launches(rows){launchStatus(rows)},
+ openingFile(name){deskJobs.file(name)},
+ openDownload([path,choose]){workspace.openPath({path},choose)},
+ notice([title,text,kind]){if(kind==='info')deskDialogs.info(title,text);else deskDialogs.warn(title,text)},
+ question(data){deskDialogs.question(data)},
+ graphics(data){deskDialogs.graphics(data)},
  openDownloads(){open('downloads')},
  androidList(rows){workspace.apps(rows)},
  androidPaths(rows){workspace.paths(rows)},
@@ -748,13 +893,18 @@ window.shell={
  linuxBackend(name){workspace.backend(name)},
  linuxResult(text){workspace.output(text)},
  filesUpdated(access){workspace.sync();if(wins.has('android'))call('androidApps');if(typeof access==='boolean')state.access=access;if(wins.has('computer'))explorer.refresh()},
+ battery(o){
+  if(!o)return;
+  state.battery=o.battery;state.plugged=o.plugged;state.charging=o.charging;
+  control.powerChanged();window.win11?.powerChanged();window.macShell?.system()
+ },
  controls(o){
-  if(!o)return;state.system=o;
+  if(!o)return;state.system=o;window.deskCues?.controls(o);
   const vol=Math.min(3,Math.ceil(o.volume*3/Math.max(o.volumeMax,1)));
   $('volume').querySelector('img').src='bevel/tray-speaker-'+(vol||'muted')+'-32.png';
   $('net').querySelector('img').src='bevel/tray-net-wireless'+(o.wifi==='off'?'-off':'-4')+'-32.png';
   if(wins.has('panel'))control.update(o);
-  deckBar.sync(true);window.macShell?.system()
+  deckBar.sync(true);window.macShell?.system();window.win11?.system()
  },
  downloadPanel(){downloadPanel=true;open('browser')},
  resetBrowser(){toolRect=browserRect=''},
@@ -763,18 +913,25 @@ window.shell={
  const w=[...wins.values()].find(w=>w.xid===n);
  if(!w||w.el.hidden||(w.id===active&&topId===active&&menu.hidden&&ctx.hidden))return;
  const img=new Image();
- img.onload=()=>{if((w.id!==active||topId!==active||!menu.hidden||!ctx.hidden)&&w.el.isConnected&&w.xid===n)w.client.replaceChildren(img)};
+ img.onload=()=>{if((w.id!==active||topId!==active||!menu.hidden||!ctx.hidden)&&w.el.isConnected&&w.xid===n){
+    const newlyVisible=!w.client.querySelector('img[src^="preview/"]');
+    w.client.replaceChildren(img);if(newlyVisible)frame()
+ }};
  img.src='preview/'+n+'/'+(++stamp);
  },
- viewport([xid,exe,caption,cw,ch,live,dialog]){
+ viewport([xid,exe,caption,cw,ch,live,dialog,tapOwner]){
  if(!cw||!ch)return;
  const last=wins.get(active),prev=active;
  let g=[...wins.values()].find(w=>w.xid===xid)||(!last?.xid?last:null);
- const changed=!g||g!==last;
+ const firstViewport=!g?.xid,changed=!g||g!==last;
+ const background=changed&&wineFocusUntil<=performance.now()&&
+   ((topId&&!isWine(topId))||(!topId&&last?.el.hidden&&!last.waiting));
+ if(changed||g?.opening)wineFocusUntil=0;
  if(!g){
-    active='wine_'+xid;register(active,'Windows','app','','guest');spawn(active);g=wins.get(active);
+    active='wine_'+xid;register(active,'Windows','app','','guest');spawn(active,background);g=wins.get(active);
  }else active=g.id;
  if(g.opening){g.opening=false;g.client.replaceChildren();lastRect=''}
+ g.tapOwner=tapOwner;g.tapWidth=cw;g.tapHeight=ch;
  g.dialog=dialog;g.el.classList.toggle('prompt',!!dialog);
  g.xid=xid;g.exe=exe;if(g.waiting){g.waiting=false;if(!topId)bring(active)}
  for(let [id,w] of [...wins])if(w.xid&&!live.includes(w.xid)){w.el.remove();wins.delete(id);records.delete(id)}
@@ -791,7 +948,9 @@ window.shell={
  if(g.aspect!==cw/ch){
  const [W,H]=bounds();
  g.aspect=cw/ch;
- if(!g.touched){
+ // Decoration removal can change 240x309 to 240x308. Only a new window
+ // receives a default box. Fit later aspect changes into its existing box.
+ if(firstViewport&&!g.touched){
     let width=W*.832,height=H*.916;
     if(dialog){width=Math.min(width,Math.max(326,cw*1.55));height=Math.min(height,Math.max(180,ch*1.55+metric('--cap')+8))}
     g.rect=[(W-width)/2,(H-height)/2,width,height];
@@ -799,7 +958,13 @@ window.shell={
  }
  refreshGuest();
  if(topId&&!wins.has(topId))next();
- if(changed&&!g.el.hidden){bring(active);if(!dialog&&last&&!last.dialog&&live.includes(last.xid)&&!last.el.hidden&&!last.touched&&!g.touched&&!mobile())tile()}
+ if(changed&&!g.el.hidden&&!background){
+    bring(active);
+    // X input focus changes also report a viewport. Only auto-arrange new
+    // foreground clients, and never rearrange a third, hand-positioned window.
+    if(firstViewport&&!dialog&&last&&!last.dialog&&live.includes(last.xid)&&!last.el.hidden&&!mobile()&&
+       ![...wins.values()].some(w=>w.xid&&!w.dialog&&!w.el.hidden&&(w.touched||w.moving||w.endDrag||w.max)))tile()
+ }
  place(g);
  if(!g.el.hidden&&topId!==active)shell.repaint(xid)
  },
@@ -811,15 +976,17 @@ window.shell={
  shell.controls(o.system);if(wins.has('computer'))explorer.refresh();frame();
  },
  library(rows){
- for(let a of apps)records.delete(a.id);
- apps=rows;for(let a of apps){
+ // Keep stable identities for existing shortcuts. Never turn a scan into a desktop pin.
+ for(let a of discovered)records.delete(a.id);
+ discovered=rows;
+ apps=rows.filter(a=>!a.auxiliary);for(let a of rows){
  let n=a.name.toLowerCase(),icon=n.includes('7-zip')?'archive':n.includes('notepad')?'notepad':n.includes('powder')?'powder':n.includes('armagetron')?'arena':n.includes('lix')?'games':n.includes('jpeg')?'wallpaper':'app';
  register(a.id,a.name,icon,a.detail,'run')}
- desktop();window.macShell?.catalogChanged();refreshGuest();for(let k of ['library','games','store'])redraw(k)
+ desktop();window.macShell?.catalogChanged();window.win11?.catalogChanged();refreshGuest();for(let k of ['library','games','store'])redraw(k)
  },
- status(s){hint(s,/added to Library/.test(s)?3500:7000);if(/added to Library/.test(s))open('library')},
+ status(s){deskJobs.status(s)},
  restore,unfull(){let w=wins.get(active);if(w){w.el.classList.remove('full');frame()}},
- back(){if(window.macShell?.back())return;if(workspace.clearFly()||workspace.dismiss())return;if(!menu.hidden||!ctx.hidden)closePop();else if(topId)close(topId);else call('leave')}
+ back(){if(window.deskDialogs?.back())return;if(window.win11?.back()||window.macShell?.back())return;if(workspace.clearFly()||workspace.dismiss())return;if(!menu.hidden||!ctx.hidden)closePop();else if(topId)close(topId);else call('leave')}
 };
 $('start').onclick=start;$('query').oninput=()=>results();$('query').onkeydown=e=>{if(e.key==='Enter')$('results').querySelector('button')?.click()};
 $('power').onclick=()=>open('power');$('peek').onclick=toggleDesktop;$('more').onclick=()=>open('panel');$('time').onclick=()=>open('clock');$('net').onclick=()=>open('wifi');$('volume').onclick=()=>open('volume');

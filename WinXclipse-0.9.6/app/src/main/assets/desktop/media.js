@@ -75,6 +75,7 @@ window.deskIos=(()=>{
    if(data.review){
       report.textContent='This build matches the WinDeck compatibility catalog. Only the selected copy will run.';
       body.append(node('h3','',data.name+'  ·  '+data.app),node('p','','SHA-256  '+data.digest));
+      if(data.profile==='PROGRAM_UI_1')body.append(node('p','','This build saves data privately on this device. The bundled copy and matching imports share one log. Notifications and external sharing are unavailable.'));
       const grant=documentName=>{
         if(seq!==data.seq)return;
         request('select',{selection:data.selection,document:documentName});

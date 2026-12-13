@@ -7,7 +7,7 @@ import static local.windeck.ios.MachImage.*;
 /** Classic, absolute Objective-C metadata. Only direct subclasses of the supported roots. */
 final class ObjCTypes {
     static final long OBJECT=0x1000, RESPONDER=0x1002, CONTROLLER=0x1004,
-        STRING=0x1010, NUMBER=0x1011, BUNDLE=0x1012, URL=0x1013, PLAYER=0x1014, NULL=0x1015, CHARSET=0x1016, GESTURE=0x1017, BAR=0x1018;
+        STRING=0x1010, NUMBER=0x1011, BUNDLE=0x1012, URL=0x1013, PLAYER=0x1014, NULL=0x1015, CHARSET=0x1016, GESTURE=0x1017, BAR=0x1018, CONFIGURATION=0x1019, COLOR=0x101a;
     static long binding(String name) {
         switch(name) {
             case "_OBJC_CLASS_$_NSObject":return OBJECT;
@@ -24,6 +24,8 @@ final class ObjCTypes {
             case "_OBJC_CLASS_$_NSCharacterSet":return CHARSET;
             case "_OBJC_CLASS_$_UITapGestureRecognizer":return GESTURE;
             case "_OBJC_CLASS_$_UIBarButtonItem":return BAR;
+            case "_OBJC_CLASS_$_UISceneConfiguration":return CONFIGURATION;
+            case "_OBJC_CLASS_$_UIColor":return COLOR;
             default:throw fault("APP_BIND");
         }
     }
@@ -68,7 +70,8 @@ final class ObjCTypes {
         require(parent==OBJECT || parent==RESPONDER || parent==CONTROLLER,"APP_BASE_CLASS");
         require(ptr(meta+8)==(parent==OBJECT?0:parent+1) && ptr(ptr(meta+32)+32)==0,"APP_METACLASS");
         int size=word(ro+8);
-        require(word(ro)==0x184 && word(ro+4)==8 && size>=8 && size<=ObjCHeap.SLOT && (size&7)==0,"APP_IVARS");
+        boolean empty=image.minimum==IOS_SCENE && word(ro)==0x80 && parent==RESPONDER && size==8 && ptr(ro+48)==0;
+        require((word(ro)==0x184 || empty) && word(ro+4)==8 && size>=8 && size<=ObjCHeap.SLOT && (size&7)==0,"APP_IVARS");
         String n=name(ptr(ro+24));
         require(n.matches("[A-Za-z_][A-Za-z_0-9]{0,63}"),"APP_CLASS");
         Kind kind=new Kind(n,cls,parent,size);
@@ -82,11 +85,12 @@ final class ObjCTypes {
             String key=name(sel),type=name(ptr(entry+8));
             require(key.equals(".cxx_destruct") || key.matches("[a-zA-Z_][a-zA-Z0-9_:]{0,95}"),"APP_METHOD_NAME");
             switch(type) {
+                case "@40@0:8@16@24@32":case "v40@0:8@16@24@32":
                 case "v16@0:8":case "@16@0:8":case "v24@0:8@16":
                 case "B32@0:8@16@24":case "v32@0:8@16@24":case "v32@0:8q16@24":
                 case "B24@0:8@16":case "@32@0:8@16@24":case "v32@0:8q16d24":
                 case "B48@0:8@16{_NSRange=QQ}24@40":break;
-                default:throw fault("APP_METHOD_TYPE");
+                default:require(image.program && ProgramProfile.extraType(type),"APP_METHOD_TYPE");
             }
             image.fetch(pc);
             selectors.put(sel,key);
@@ -96,10 +100,14 @@ final class ObjCTypes {
     }
     ObjCTypes(MachImage img) {
         image=img;
-        require(img.storyProfile && img.platform==2 && img.minimum==((img.chains==0?14:16)<<16) && img.classes>=2 &&
-                img.selectorCount>0 && img.categories==0 && img.symbols.isEmpty() && img.globalBlocks.isEmpty(),"APP_PROFILE");
+        require(img.storyProfile && img.platform==2 && ((img.program && img.minimum==(13<<16) && img.chains==0) || img.minimum==((img.chains==0?14:16)<<16) || (img.chains!=0 && img.minimum==IOS_SCENE)) && img.classes>=2 &&
+                img.selectorCount>0 && img.categories==0 && img.symbols.isEmpty() && (img.program ? img.globalBlocks.size()==1 : img.globalBlocks.isEmpty()),"APP_PROFILE");
         for(long addr:img.constantStrings) {
             image.offset(addr,32,1);
+            if(image.program && ptr(addr)==0 && ptr(addr+8)==0x7d0){
+                literals.put(addr,ProgramProfile.literal(image,ptr(addr+16),ptr(addr+24)));
+                continue;
+            }
             require(ptr(addr)==0 && ptr(addr+8)==0x7c8,"APP_CFSTRING");
             String s=name(ptr(addr+16));
             require(s.length()<=128 && s.length()==ptr(addr+24),"APP_CFSTRING_LENGTH");
@@ -114,11 +122,13 @@ final class ObjCTypes {
             "stringByTrimmingCharactersInSet:","isEqualToString:","floatValue","stringByReplacingCharactersInRange:withString:",
             "navigationItem","setRightBarButtonItem:","initWithBarButtonSystemItem:target:action:",
             "setDelegate:","becomeFirstResponder","setConstant:","initWithNibName:bundle:"));
+        if(image.minimum==IOS_SCENE)known.addAll(Arrays.asList("role","initWithName:sessionRole:","setKeyboardType:",
+                "whiteColor","layer","setBorderColor:","setBorderWidth:","resignFirstResponder","value"));
         for(Kind kind:classes.values())known.addAll(kind.methods.keySet());
         for(int i=0;i<img.selectorCount;i++) {
             long a=ptr(img.selectors+8*i);
             String key=name(a);
-            require(known.contains(key),"APP_SELECTOR");
+            require(known.contains(key) || (img.program && key.matches("[A-Za-z_][A-Za-z_0-9:]{0,95}")),"APP_SELECTOR");
             selectors.put(a,key);
         }
     }

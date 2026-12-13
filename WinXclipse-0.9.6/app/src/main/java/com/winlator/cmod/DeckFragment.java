@@ -116,7 +116,7 @@ public class DeckFragment extends Fragment {
     });
     int d(int i){return Math.round(getResources().getDisplayMetrics().density*i);}
     MainActivity a(){return (MainActivity)requireActivity();}
-    SharedPreferences settings(){return DeckEngine.prefs(a());}
+    SharedPreferences settings(){return DeskWorkspace.prefs(a());}
     GradientDrawable box(int bg,int radius){
         GradientDrawable g=new GradientDrawable();g.setColor(bg);g.setCornerRadius(d(radius));return g;
     }
@@ -262,6 +262,19 @@ public class DeckFragment extends Fragment {
         super.onDestroyView();scan++;feed=null;library=null;message=null;profileLabel=null;
     }
     private boolean cancelled;
+    private boolean awaitingWindows;
+    boolean awaitingWindows(){return awaitingWindows;}
+    void requestWindows(java.util.function.Consumer<Boolean> callback){
+        awaitingWindows=true;
+        a().requestWindows(this,ok->{
+            awaitingWindows=false;
+            if(!isAdded()||frame==null)return;
+            if(cancelled){cancelledOpenFinished();return;}
+            if(!isResumed()){cancelOpen();return;}
+            if(web!=null)web.state();
+            callback.accept(ok);
+        });
+    }
     void beginOpening(String target) {
         cancelled=false;
         if(web!=null&&shellActive())web.prepare(target);
@@ -272,6 +285,9 @@ public class DeckFragment extends Fragment {
         if(web!=null&&shellActive())web.stage(text);else status(text);
     }
     boolean openCancelled(){return cancelled;}
+    void cancelledOpenFinished(){
+        if(web!=null&&!web.borrowed())web.cancelledOpenFinished(isResumed()&&shellActive());
+    }
     void cancelOpen(){
         cancelled=true;
         if(web!=null)web.resetLaunch();
@@ -288,12 +304,11 @@ public class DeckFragment extends Fragment {
         int chosen=settings().getInt("profile",0);
         if(profileLabel!=null)profileLabel.setText((chosen==0?"Auto · ":"")+DeckEngine.names[DeckEngine.effective(a(),chosen)]+"   ▾");
         if(web!=null)web.state();
-        if(!loading)status(a().deckReady?"":"Preparing runtime…");
-        if(!a().deckReady)return;
+        if(!loading&&!awaitingWindows&&!DeckEngine.busy.get())status("");
         int token=++scan;
         MainActivity owner=a();
         DeskHome landing=home;
-        DeckEngine.work.execute(()->{
+        DeskWorkers.CATALOG.execute(()->{
             DeskApps index=new DeskApps(owner);
             DeskCatalog programs=new DeskCatalog(index);
             DeskHomeModel snapshot=landing==null?null:DeskHome.load(owner,programs);
@@ -328,8 +343,7 @@ public class DeckFragment extends Fragment {
         return f.getName();
     }
     void run(String target){
-        if(loading||DeckEngine.busy.get())return;
-        if(!a().deckReady){status("Finishing setup. Reopen WinDeck if installation failed.");return;}
+        if(loading||awaitingWindows||DeckEngine.busy.get())return;
         if(ishost()){
             new AlertDialog.Builder(a(),androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert).setTitle("ARM64 hardware required").setMessage("This Android virtual device can manage your library. Open games on an ARM64 Android phone or tablet.").setPositiveButton("OK",null).show();return;
         }
@@ -367,7 +381,7 @@ public class DeckFragment extends Fragment {
     }
     void offer(String key,String title,String repo,String version){
         if(loading)return;
-        if(new File(DeckEngine.library(a()),title).isDirectory()){
+        if(new File(DeskWorkspace.library(a()),title).isDirectory()){
             selectPage(0);status(title+" is in your library.");return;
         }
         new AlertDialog.Builder(a(),androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert).setTitle("Download "+title+"?")
@@ -384,7 +398,7 @@ public class DeckFragment extends Fragment {
     void install(Uri input,String key){
         if(loading)return;
         MainActivity owner=a();loading=true;status("Preparing…");
-        DeckEngine.work.execute(()->{
+        DeskWorkers.FILES.execute(()->{
             try{
                 File f=DeckFiles.install(owner,input,key,s->owner.runOnUiThread(()->status(s)));
                 owner.runOnUiThread(()->{loading=false;if(!isAdded())return;selectPage(0);refresh();status(f.getName()+" added to Library.");});
@@ -394,7 +408,7 @@ public class DeckFragment extends Fragment {
         });
     }
     String read(String name){
-        try{File f=new File(DeckEngine.library(a()),name);
+        try{File f=new File(DeskWorkspace.library(a()),name);
             if(f.isFile()&&f.length()<32768&&!Files.isSymbolicLink(f.toPath()))return new String(Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8);
         }catch(Exception ignored){}
         return "No result yet.\n";

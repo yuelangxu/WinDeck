@@ -56,7 +56,7 @@ final class GuestPane extends ImageView implements ServiceConnection {
         if(getDrawable()!=null)setVisibility(VISIBLE);
     }
     @Override public void onServiceConnected(ComponentName name,IBinder binder){
-        if(!closed){service=binder;enqueue(GuestApkService.START,0,0,0);}
+        if(!closed){service=binder;enqueue(guest.multi?GuestApkService.START_PARTS:GuestApkService.START,0,0,0);}
     }
     @Override public void onServiceDisconnected(ComponentName name){error("The guest process exited.");}
     @Override public void onBindingDied(ComponentName name){error("Isolated session expired.");}
@@ -93,11 +93,16 @@ final class GuestPane extends ImageView implements ServiceConnection {
             if(closed)return;
             Parcel req=Parcel.obtain(),resp=Parcel.obtain();
             ParcelFileDescriptor apk=null;
+            ParcelFileDescriptor[] set=null;
+            boolean start=code==GuestApkService.START || code==GuestApkService.START_PARTS;
             try{
                 req.writeInterfaceToken(GuestApkService.DESCRIPTOR);
-                if(code==GuestApkService.START){
-                    apk=ParcelFileDescriptor.open(guest.file,ParcelFileDescriptor.MODE_READ_ONLY);
-                    req.writeFileDescriptor(apk.getFileDescriptor());
+                if(start){
+                    if(code==GuestApkService.START_PARTS)set=GuestResourceSet.write(req,guest);
+                    else{
+                        apk=ParcelFileDescriptor.open(guest.file,ParcelFileDescriptor.MODE_READ_ONLY);
+                        req.writeFileDescriptor(apk.getFileDescriptor());
+                    }
                     req.writeString(guest.pkg);req.writeString(guest.launcher);req.writeInt(W);req.writeInt(H);
                 }else{
                     req.writeInt(action);req.writeFloat(x);req.writeFloat(y);req.writeLong(time);
@@ -114,7 +119,7 @@ final class GuestPane extends ImageView implements ServiceConnection {
                 resp.readByteArray(pixels);
                 Bitmap bitmap=Bitmap.createBitmap(W,H,Bitmap.Config.RGB_565);
                 bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(pixels));
-                if(code==GuestApkService.START)Log.i("WinDeckGuest","Ready "+guest.pkg+" uid="+uid+" host="+android.os.Process.myUid()+" 512x336");
+                if(start)Log.i("WinDeckGuest","Ready "+guest.pkg+" uid="+uid+" host="+android.os.Process.myUid()+" 512x336");
                 main.post(()->{
                     if(closed){bitmap.recycle();return;}
                     main.removeCallbacks(timeout);
@@ -125,7 +130,7 @@ final class GuestPane extends ImageView implements ServiceConnection {
                 String problem=e instanceof IOException && e.getMessage()!=null?e.getMessage():"Guest connection closed.";
                 main.post(()->error(problem));
             }finally{
-                req.recycle();resp.recycle();
+                req.recycle();resp.recycle();GuestResourceSet.release(set);
                 if(apk!=null)try{apk.close();}catch(IOException ignored){}
             }
         });}catch(RejectedExecutionException e){error("Too many pending guest inputs.");}

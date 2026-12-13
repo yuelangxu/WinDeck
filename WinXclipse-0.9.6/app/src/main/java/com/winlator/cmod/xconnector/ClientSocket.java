@@ -1,7 +1,5 @@
 package com.winlator.cmod.xconnector;
 
-import android.util.Log;
-
 import androidx.annotation.Keep;
 
 import java.io.IOException;
@@ -47,11 +45,14 @@ public class ClientSocket {
     }
 
     public void write(ByteBuffer data) throws IOException {
-        int bytesWritten = write(fd, data, data.limit());
-        if (bytesWritten >= 0) {
-            data.position(bytesWritten);
-        }
-        else Log.d("ClientSocket", "Failed to write data.");
+        int offset = data.position();
+        int length = data.remaining();
+        if (length == 0) return;
+        // JNI writes from the base address of its direct buffer. A short
+        // write must continue at the unsent suffix, never at byte zero.
+        int n = write(fd, offset == 0 ? data : data.slice(), length);
+        if (n <= 0 || n > length) throw new IOException("Failed to write to client socket.");
+        data.position(offset + n);
     }
 
     public int recvAncillaryMsg(ByteBuffer data) throws IOException {
@@ -68,11 +69,16 @@ public class ClientSocket {
     }
 
     public void sendAncillaryMsg(ByteBuffer data, int ancillaryFd) throws IOException {
-        int bytesSent = sendAncillaryMsg(fd, data, data.limit(), ancillaryFd);
-        if (bytesSent >= 0) {
-            data.position(bytesSent);
-        }
-        else throw new IOException("Failed to send ancillary messages.");
+        int offset = data.position();
+        int length = data.remaining();
+        if (length == 0) throw new IOException("An fd requires accompanying data.");
+        int n = sendAncillaryMsg(fd, offset == 0 ? data : data.slice(), length, ancillaryFd);
+        if (n <= 0 || n > length) throw new IOException("Failed to send ancillary message.");
+        data.position(offset + n);
+    }
+
+    void releasePendingFds() {
+        while (!ancillaryFds.isEmpty()) XConnectorEpoll.closeFd(ancillaryFds.removeFirst());
     }
 
     private native int read(int fd, ByteBuffer data, int offset, int length);

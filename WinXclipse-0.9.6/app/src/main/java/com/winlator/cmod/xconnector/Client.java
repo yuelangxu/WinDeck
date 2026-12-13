@@ -9,10 +9,11 @@ public class Client {
     private final XConnectorEpoll connector;
     private XInputStream inputStream;
     private XOutputStream outputStream;
-    private Object tag;
+    private volatile Object tag;
     protected Thread pollThread;
     protected int shutdownFd;
-    protected boolean connected;
+    protected volatile boolean connected;
+    boolean closing; // guarded by the connector client table
 
     public Client(XConnectorEpoll connector, ClientSocket clientSocket) {
         this.connector = connector;

@@ -14,8 +14,9 @@ import java.nio.file.LinkOption;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** A single style transaction per Wine window, never part of the render loop. */
+/** One initial style request per Wine window and at most one retry after a lost foreground. */
 final class DeskChrome {
+    private static final int ERROR_NOT_FOUND=1168;
     private final DeskHost host;
     private final ConcurrentHashMap<Integer,Entry> entries=new ConcurrentHashMap<>();
     private boolean whole;
@@ -46,7 +47,8 @@ final class DeskChrome {
         final Window window;
         final long handle;
         final int expectedW,expectedH;
-        volatile boolean bare,pending;
+        volatile boolean bare,pending,retryOnMeasure;
+        boolean retried;
         Entry(Window w,long hwnd,WineFrame frame) {
             window=w; handle=hwnd;
             expectedW=w.getWidth()-frame.side*2;
@@ -74,7 +76,14 @@ final class DeskChrome {
         long handle=hwnd(w);
         if(handle==0)return;
         Entry old=entries.get(w.id);
-        if(old!=null && old.window==w && old.handle==handle)return;
+        if(old!=null && old.window==w && old.handle==handle){
+            // Only a measured foreground candidate may consume the single retry.
+            if(old.retryOnMeasure && !old.pending && !old.bare){
+                old.retryOnMeasure=false;
+                host.post(()->send(old,false));
+            }
+            return;
+        }
         for(Entry e:entries.values())if(server.windowManager.getWindow(e.window.id)!=e.window)
             entries.remove(e.window.id,e);
         if(entries.size()>=64)return;
@@ -109,7 +118,7 @@ final class DeskChrome {
         if(!host.activity.getWinHandler().execFile(WineFrameReply.EXE,args))return;
         e.pending=true;
         Log.i("DeskChrome","request xid="+e.window.id+" hwnd="+e.handle+" restore="+restore);
-        File dir=new File(DeckEngine.library(host.activity),".launch");
+        File dir=new File(DeskWorkspace.library(host.activity),".launch");
         File file=new File(dir,nonce+".frame");
         // Bound the wait and leave the UI, X11 and shared file I/O queues free.
         new Thread(()->{
@@ -139,6 +148,16 @@ final class DeskChrome {
                 " error="+result.error+" "+result.before+" -> "+result.after));
         if(ok)e.bare=!restore;
         e.pending=false;
+        // A fast foreground switch may have invalidated the helper's first style request.
+        // Recheck via the normal foreground scan. Never change a background window here.
+        if(!restore && !whole && !e.retried && result!=null && result.error==ERROR_NOT_FOUND){
+            e.retried=true;
+            host.postDelayed(()->{
+                if(entries.get(e.window.id)!=e || whole || e.pending || e.bare)return;
+                e.retryOnMeasure=true;
+                host.scheduleFrame();
+            },350);
+        }
         if(ok && e.bare && whole)send(e,true);
         if(ok && !e.bare && !whole)entries.remove(e.window.id,e);
         host.dirtyWindow(e.window.id);

@@ -21,6 +21,8 @@
         android:required="false" />
 
     <!-- Permissions (unique, no duplicates) -->
+    <permission android:name="local.windeck.mobile.permission.REVIEW_AEXE" android:protectionLevel="signature" />
+    <uses-permission android:name="local.windeck.mobile.permission.REVIEW_AEXE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
@@ -40,6 +42,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <queries>
+        <package android:name="local.windeck.consent35" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -64,6 +67,14 @@
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         tools:ignore="DataExtractionRules,GoogleAppIndexingWarning">
+
+
+        <activity android:name="com.winlator.cmod.aexe.ConsentRelay" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode" />
+        <service android:name="com.winlator.cmod.aexe.AexeSandbox"
+            android:exported="false" android:isolatedProcess="true" android:process=":aexe_unpack" />
+        <receiver android:name="com.winlator.cmod.aexe.AexeResult" android:exported="false" />
 
         <!-- Main activity -->
         <activity
@@ -205,6 +216,10 @@
             android:name="android.allow_multiple_resumed_activities"
             android:value="true" />
 
+        <service
+            android:name="com.winlator.cmod.DeskBackgroundService"
+            android:stopWithTask="true"
+            android:exported="false" />
         <service
             android:name="com.winlator.cmod.steam.SteamDownloadService"
             android:exported="false" />

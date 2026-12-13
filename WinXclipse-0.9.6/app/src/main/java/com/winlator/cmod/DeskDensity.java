@@ -39,7 +39,7 @@ final class DeskDensity {
         }catch(IOException|RuntimeException e){return -1;}
     }
     static int apply(Context c,int width,int height){
-        SharedPreferences prefs=DeckEngine.prefs(c);
+        SharedPreferences prefs=DeskWorkspace.prefs(c);
         int requested=prefs.getInt("wineDpi",0);
         int before=existing(c);
         if(requested==0){

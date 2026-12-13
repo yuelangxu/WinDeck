@@ -1,0 +1,1015 @@
+{
+  "icons/calc.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "icons/hydration.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "icons/meter.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "icons/rating.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "icons/receipt.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "icons/tables.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "icons/thermometer.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "icons/timer.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "sounds/themes/11-back.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-bg.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-boot.ogg": {
+    "kind": "audio",
+    "seconds": 2.2
+  },
+  "sounds/themes/11-calendar.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-fg.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-focus.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-hide.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-invoke.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-move.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-next.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-notify.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/11-show.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/2k-boot.ogg": {
+    "kind": "audio",
+    "seconds": 2.2
+  },
+  "sounds/themes/2k-exit.ogg": {
+    "kind": "audio",
+    "seconds": 0.8
+  },
+  "sounds/themes/7-balloon.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-boot.ogg": {
+    "kind": "audio",
+    "seconds": 2.2
+  },
+  "sounds/themes/7-click.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-command.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-default.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-exclaim.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-exit.ogg": {
+    "kind": "audio",
+    "seconds": 0.8
+  },
+  "sounds/themes/7-logon.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-min.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-notify.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-print.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-recycle.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-restore.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-stop.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/7-thud.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/95-boot.ogg": {
+    "kind": "audio",
+    "seconds": 2.2
+  },
+  "sounds/themes/95-chimes.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/95-chord.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/95-chordtap.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/95-ding.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/95-dingtap.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/95-tada.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-boot.ogg": {
+    "kind": "audio",
+    "seconds": 2.2
+  },
+  "sounds/themes/98-chimes.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-chord.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-click.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-ding.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-dingtap.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-exit.ogg": {
+    "kind": "audio",
+    "seconds": 0.8
+  },
+  "sounds/themes/98-notify.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-recycle.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-tada.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/98-thud.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-basso.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-boot.ogg": {
+    "kind": "audio",
+    "seconds": 2.2
+  },
+  "sounds/themes/m-bottle.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-down.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-empty.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-frog.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-funk.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-glass.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-hero.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-off.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-old.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-on.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-ping.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-poof.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-pop.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-purr.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-received.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-sosumi.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-submarine.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-tick.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-tink.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-trash.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-up.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/m-volume.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/osx-basso.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/osx-bottle.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/osx-funk.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/osx-glass.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/osx-pop.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/osx-sosumi.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/osx-tink.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-balloon.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-boot.ogg": {
+    "kind": "audio",
+    "seconds": 2.2
+  },
+  "sounds/themes/xp-command.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-critical.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-default.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-ding.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-exclaim.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-exit.ogg": {
+    "kind": "audio",
+    "seconds": 0.8
+  },
+  "sounds/themes/xp-logon.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-min.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-notify.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-print.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-recycle.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-restore.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-start.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "sounds/themes/xp-thud.ogg": {
+    "kind": "audio",
+    "seconds": 0.25
+  },
+  "win11/android.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/app.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/apps.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/archive.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/ask.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/audio-file.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/battery-charged.png": {
+    "height": 32,
+    "kind": "image",
+    "width": 32
+  },
+  "win11/bloom-dark.jpg": {
+    "height": 1200,
+    "kind": "image",
+    "width": 1920
+  },
+  "win11/bloom.jpg": {
+    "height": 1200,
+    "kind": "image",
+    "width": 1920
+  },
+  "win11/browser.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/calendar.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/computer.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/desktop.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/disk.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/documents.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/downloads.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/drive-c.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/explorer.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/file.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/folder.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/gamepad.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/games.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/help.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/home.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/ic-add.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-apps.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-arrow-clockwise.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-arrow-download.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-arrow-left.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-arrow-right.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-arrow-sort.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-arrow-undo.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-arrow-up.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-battery-6.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-battery-9.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-battery-charge.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-bluetooth.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-brightness-high.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-calendar.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-checkmark.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-chevron-down.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-chevron-left.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-chevron-right.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-chevron-up.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-clipboard-paste.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-copy.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-cut.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-delete.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-desktop.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-dismiss.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-document-add.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-edit.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-folder-add.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-folder.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-globe.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-grid.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-home.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-info.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-list.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-more-horizontal.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-navigation.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-pin-off.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-pin.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-power.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-rename.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-search.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-settings.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-speaker-1.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-speaker-2.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-speaker-mute.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-square-multiple.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-square.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-subtract.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-tab.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-weather-sunny.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-wifi-1.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-window-multiple.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/ic-window.svg": {
+    "height": "20",
+    "kind": "svg",
+    "viewBox": "0 0 20 20",
+    "width": "20"
+  },
+  "win11/image-file.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/information.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/lab.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/library.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/music.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/notepad.png": {
+    "height": 96,
+    "kind": "image",
+    "width": 96
+  },
+  "win11/pdf.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/performance.svg": {
+    "height": "32",
+    "kind": "svg",
+    "viewBox": "0 0 32 32",
+    "width": "32"
+  },
+  "win11/photos.png": {
+    "height": 96,
+    "kind": "image",
+    "width": 96
+  },
+  "win11/pictures.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/puzzle.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/recycle.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/recycleFull.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/run.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/settings.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/shelf.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/store.png": {
+    "height": 96,
+    "kind": "image",
+    "width": 96
+  },
+  "win11/system-battery.png": {
+    "height": 192,
+    "kind": "image",
+    "width": 880
+  },
+  "win11/taskmgr.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/terminal.png": {
+    "height": 96,
+    "kind": "image",
+    "width": 96
+  },
+  "win11/text.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/tips.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/toolbox.svg": {
+    "height": "32",
+    "kind": "svg",
+    "viewBox": "0 0 32 32",
+    "width": "32"
+  },
+  "win11/user.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/video-file.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/video.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  },
+  "win11/wallpaper.svg": {
+    "height": "48",
+    "kind": "svg",
+    "viewBox": "0 0 48 48",
+    "width": "48"
+  },
+  "win11/warn.png": {
+    "height": 256,
+    "kind": "image",
+    "width": 256
+  }
+}

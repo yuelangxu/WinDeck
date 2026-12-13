@@ -24,6 +24,7 @@ class DeskSurface extends FrameLayout {
         final RectF r;
         final boolean maximized;
         final int[] sheet;
+        final DeskFocusTap.Face wine;
         boolean title(float x,float y){
             return sheet!=null&&!maximized&&x>=r.left+sheet[1]&&x<r.right-sheet[2]&&y>=r.top&&y<r.top+sheet[4];
         }
@@ -40,6 +41,9 @@ class DeskSurface extends FrameLayout {
                     sheet[n]=value;
                 }
             }else sheet=null;
+            wine=meta!=null&&meta.length()==9?new DeskFocusTap.Face(
+                meta.getInt(0),meta.getInt(1),meta.getInt(2),meta.getInt(3),meta.getInt(4),
+                meta.getInt(5),meta.getInt(6),meta.getInt(7),meta.getInt(8)==1):null;
         }
     }
 
@@ -54,6 +58,16 @@ class DeskSurface extends FrameLayout {
             for(int i=1;i<all.length();i++)frames.add(new Frame(all.getJSONArray(i)));
             if(!frames.isEmpty())snapshot.sync(frames.get(0));
         }catch(JSONException ex){frames.clear();}
+        inputFramesChanged();
+    }
+    void inputFramesChanged() {}
+    final DeskFocusTap.Face topWine(){
+        return frames.isEmpty()?null:frames.get(0).wine;
+    }
+    final DeskFocusTap.Face winePreviewAt(float x,float y,boolean mouse){
+        Frame f=at(x,y,(mouse?3:6)*unit);
+        if(f==null||f==frames.get(0)||border(f,x,y,(mouse?6:7)*unit)!=0)return null;
+        return f.wine;
     }
 
     private Frame at(float x,float y,float pad){

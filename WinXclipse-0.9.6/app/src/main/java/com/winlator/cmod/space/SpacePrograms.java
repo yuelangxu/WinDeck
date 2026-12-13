@@ -13,6 +13,7 @@ public final class SpacePrograms {
     private static final Pattern PACKAGE=Pattern.compile("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+");
     private static final Pattern SHA=Pattern.compile("[a-f0-9]{64}");
     private SpacePrograms(){}
+    public static boolean initialSize(boolean guest,int w,int h){return guest?w==1152&&h==720:w==1280&&h==800;}
     public static boolean signer(String value){return value!=null&&SHA.matcher(value).matches();}
     public static boolean safe(String pkg){
         if(pkg==null||pkg.length()>240||!PACKAGE.matcher(pkg).matches())return false;

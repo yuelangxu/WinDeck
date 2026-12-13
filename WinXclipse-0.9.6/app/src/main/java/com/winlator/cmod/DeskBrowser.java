@@ -46,7 +46,6 @@ final class DeskBrowser extends FrameLayout {
     private volatile Activity activity;
     private final DeskWeb desktop;
     void useActivity(Activity a){
-        if(dialog!=null && dialog.isShowing())dialog.dismiss();
         activity=a;
     }
     private WebView web;
@@ -63,7 +62,6 @@ final class DeskBrowser extends FrameLayout {
     private int mode=HOME, previous=HOME;
     private boolean busy, downloading;
     private volatile boolean disposed, cancelled;
-    private AlertDialog dialog;
     private static final Pattern CHROME_VERSION=Pattern.compile("Chrome/([0-9]+(?:[.][0-9]+){3})");
 
     DeskBrowser(Activity activity,DeskWeb desktop) {
@@ -197,7 +195,7 @@ final class DeskBrowser extends FrameLayout {
                 if(add&&index==0){
                     if(p.contains(url))p.edit().remove(url).apply();
                     else if(links.size()<128)p.edit().putBoolean(url,true).apply();
-                    else toast("Remove a favorite first.");
+                    else warn("Remove a favorite first.");
                     return;
                 }
                 int i=index-(add?1:0);
@@ -230,7 +228,7 @@ final class DeskBrowser extends FrameLayout {
         }
     }
     private void newTab(){
-        if(tabs.size()>=4){toast("Close a tab first. Four tabs are available.");return;}
+        if(tabs.size()>=4){warn("Close a tab first. Four tabs are available.");return;}
         if(web!=null){web.setVisibility(GONE);web.onPause();}
         web=new WebView(activity);tabs.add(web);
         pages.addView(web,new LayoutParams(-1,-1,Gravity.LEFT|Gravity.TOP));configureWeb();home();
@@ -241,7 +239,7 @@ final class DeskBrowser extends FrameLayout {
         web=target;web.onResume();panel(web.getUrl()==null?HOME:PAGE);
     }
     private void disposeTab(WebView page){
-        page.stopLoading();page.setDownloadListener(null);page.setWebChromeClient(null);
+        page.stopLoading();page.setDownloadListener(null);page.setOnLongClickListener(null);page.setWebChromeClient(null);
         page.setWebViewClient(new WebViewClient());pages.removeView(page);page.destroy();
     }
     private void closeTab(WebView target){
@@ -366,7 +364,6 @@ final class DeskBrowser extends FrameLayout {
         if(disposed)return;
         disposed=true;
         cancelled=true;
-        if(dialog!=null)dialog.dismiss();
         main.removeCallbacksAndMessages(null);
         for(WebView page:tabs)disposeTab(page);
         tabs.clear();images.clear();
@@ -386,8 +383,8 @@ final class DeskBrowser extends FrameLayout {
         drawTabs();
         progress.setVisibility(mode==PAGE && web.getProgress()<100?VISIBLE:INVISIBLE);
     }
-    private void toast(String t){
-        if(!disposed && !activity.isFinishing())Toast.makeText(activity,t,Toast.LENGTH_SHORT).show();
+    private void warn(String t){
+        if(!disposed && !activity.isFinishing())desktop.notice("Internet Explorer",t);
     }
     private void navigate(String raw){
         String input=raw.trim();
@@ -396,13 +393,13 @@ final class DeskBrowser extends FrameLayout {
         if(input.regionMatches(true,0,"http://",0,7)) input="https://"+input.substring(7);
         else if(!input.regionMatches(true,0,"https://",0,8)){
             if(input.matches("(?i)^[a-z][a-z0-9+.\\-]*:.*") && !input.matches("^[^/ ]+\\.[^/ ]+:\\d+(/.*)?$")){
-                toast("Only HTTPS links are supported."); return;
+                warn("Only HTTPS links are supported."); return;
             }
             if(input.matches("[^\\s/]+\\.[^\\s/]+(/\\S*)?"))input="https://"+input;
             else input="https://www.bing.com/search?q="+Uri.encode(input);
         }
-        if(!secure(input)){toast("Enter a valid HTTPS address.");return;}
-        if(installable(Uri.parse(input).getLastPathSegment())){
+        if(!secure(input)){warn("Enter a valid HTTPS address.");return;}
+        if(downloadLink(Uri.parse(input).getLastPathSegment())){
             confirm(input,null,null,-1);
             return;
         }
@@ -486,7 +483,7 @@ final class DeskBrowser extends FrameLayout {
                 String url=r.getUrl().toString();
                 if(!secure(url))return true;
                 if(w==web && isShown() && mode==PAGE && r.isForMainFrame() && r.hasGesture()
-                        && "GET".equalsIgnoreCase(r.getMethod()) && installable(r.getUrl().getLastPathSegment())){
+                        && "GET".equalsIgnoreCase(r.getMethod()) && downloadLink(r.getUrl().getLastPathSegment())){
                     confirm(url,null,null,-1);
                     return true;
                 }
@@ -501,7 +498,7 @@ final class DeskBrowser extends FrameLayout {
             @Override public void onPageStarted(WebView w,String url,Bitmap icon){update();}
             @Override public void onPageFinished(WebView w,String url){update();}
             @Override public void onReceivedSslError(WebView w,SslErrorHandler h,android.net.http.SslError e){
-                h.cancel(); toast("The site's certificate could not be verified.");
+                h.cancel(); warn("The site's certificate could not be verified.");
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
@@ -520,42 +517,28 @@ final class DeskBrowser extends FrameLayout {
             }
         });
         final WebView source=web;
+        web.setOnLongClickListener(v->{
+            if(web!=source||mode!=PAGE||!isShown()||disposed)return false;
+            WebView.HitTestResult hit=source.getHitTestResult();
+            if(hit==null)return false;
+            int type=hit.getType();
+            if(type!=WebView.HitTestResult.SRC_ANCHOR_TYPE&&type!=WebView.HitTestResult.IMAGE_TYPE
+                    &&type!=WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)return false;
+            String url=hit.getExtra();
+            if(url==null||!secure(url))return false;
+            confirm(url,null,null,-1);
+            return true;
+        });
         web.setDownloadListener((url,ua,disposition,mime,size)->{
             if(web==source && mode==PAGE && isShown())confirm(url,disposition,mime,size);
         });
     }
 
-    private static boolean program(String name){
-        if(name==null)return false;
-        String n=name.toLowerCase(Locale.ROOT);
-        return n.endsWith(".exe")||n.endsWith(".msi")||n.endsWith(".apk");
-    }
-    private static boolean installable(String name){
-        return program(name)||(name!=null&&name.toLowerCase(Locale.ROOT).matches(".*[.](zip|ipa|ogg|mp3|wav|jpg|png|webp|flac)"));
+    private static boolean downloadLink(String name){
+        return DeskRuntimeRegistry.directDownload(name);
     }
     private static String filename(String url,String disposition,String mime){
-        String path=Uri.parse(url).getLastPathSegment();
-        String suggestion=URLUtil.guessFileName(url,disposition,mime);
-        // On pre-Android 15, guessFileName can turn a generic octet-stream
-        // response into a .bin, even if the download is a Windows installer.
-        if(disposition!=null){
-            Matcher encoded=Pattern.compile("(?i)(?:^|;)\\s*filename\\*\\s*=\\s*UTF-8'[^']*'([^;]+)").matcher(disposition);
-            Matcher plain=Pattern.compile("(?i)(?:^|;)\\s*filename\\s*=\\s*(?:\"([^\"]+)\"|([^;]+))").matcher(disposition);
-            if(encoded.find())suggestion=Uri.decode(encoded.group(1).trim());
-            else if(plain.find())suggestion=plain.group(1)!=null?plain.group(1):plain.group(2).trim();
-        }
-        if(!installable(suggestion) && installable(path))suggestion=path;
-        String name=suggestion.replaceAll("[^\\p{L}\\p{M}\\p{N} _.+\\-\\[\\]]","_")
-                .replaceAll("^[ .-]+|[ .]+$","");
-        int idx=name.lastIndexOf('.');
-        String ext=idx>0 && name.length()-idx<=12?name.substring(idx):"";
-        String stem=name.substring(0,name.length()-ext.length());
-        if(stem.length()>60)stem=stem.substring(0,60);
-        stem=stem.replaceAll("[ .]+$","");
-        if(stem.isEmpty())stem="Download";
-        if(stem.matches("(?i)(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(\\..*)?")
-                ||stem.matches("(?i)Android|System Volume Information"))stem="_"+stem;
-        return stem+ext;
+        return DeskDownload.filename(Uri.parse(url).getLastPathSegment(),disposition,URLUtil.guessFileName(url,disposition,mime));
     }
     private static File available(File dir,String name)throws IOException{
         int i=name.lastIndexOf('.');
@@ -568,23 +551,21 @@ final class DeskBrowser extends FrameLayout {
     }
     private String size(long bytes){return Formatter.formatShortFileSize(activity,bytes);}
     private void confirm(String url,String disposition,String mime,long length){
-        if(disposed || activity.isFinishing() || (dialog!=null && dialog.isShowing()))return;
-        if(!secure(url)){toast("Only HTTPS downloads are supported.");return;}
-        if(busy){toast("Another transfer is in progress.");showDownloads();return;}
-        if(length>MAX_BYTES){toast("The download exceeds 12 GB.");return;}
+        if(disposed||activity.isFinishing())return;
+        if(!secure(url)){warn("Only HTTPS downloads are supported.");return;}
+        if(busy){warn("Another transfer is in progress.");showDownloads();return;}
+        if(length>MAX_BYTES){warn("The download exceeds 12 GB.");return;}
         String name=filename(url,disposition,mime);
         String userAgent=web.getSettings().getUserAgentString();
         String origin=mode==PAGE?web.getUrl():null;
-        dialog=new AlertDialog.Builder(activity).setTitle("Save to WinDeck Downloads?")
-                .setMessage(name+(length>0?"  ·  "+size(length):"")+"\n"+URI.create(url).getHost()+
-                        "\n\nOnly save files from sources you trust. Programs will not run automatically.")
-                .setNegativeButton("Cancel",null)
-                .setPositiveButton("Save",(d,w)->{
-                    if(busy||disposed)return;
-                    busy=downloading=true;cancelled=false;
-                    statusText("Connecting…");showDownloads();
-                    network.execute(()->download(url,userAgent,name,origin));
-                }).show();
+        WebView tab=web;
+        desktop.ask("Save to Downloads?",name+(length>0?"  ·  "+size(length):"")+"\n"+
+                Uri.parse(url).getHost()+"\n\nOnly save files from sources you trust. You can choose how to open the file after it downloads.","Save",()->{
+            if(busy||disposed||tab!=web||activity.isFinishing())return;
+            busy=downloading=true;cancelled=false;
+            statusText("Connecting…");showDownloads();
+            network.execute(()->download(url,userAgent,name,origin));
+        });
     }
     private void statusText(String text){
         status.setText(text);
@@ -601,7 +582,7 @@ final class DeskBrowser extends FrameLayout {
             busy=downloading=cancelled=false;
             statusText(message);
             if(mode==DOWNLOADS)listFiles();
-            else toast(message);
+            else warn(message);
             if(filesChanged)desktop.downloadsChanged();
         });
     }
@@ -650,7 +631,7 @@ final class DeskBrowser extends FrameLayout {
             long limit=Math.min(MAX_BYTES,space);
             if(expected>MAX_BYTES)throw new IOException("The download exceeds 12 GB.");
             if(expected>space)throw new IOException("Insufficient free space.");
-            if(installable(name)&&conn.getContentType()!=null &&
+            if(downloadLink(name)&&conn.getContentType()!=null &&
                     conn.getContentType().toLowerCase(Locale.ROOT).startsWith("text/html"))
                 throw new IOException("This link returned a web page instead of a file.");
             if(!folder.equals(DeskStorage.downloads(activity)))throw new IOException("Downloads storage changed.");
@@ -722,16 +703,14 @@ final class DeskBrowser extends FrameLayout {
             LinearLayout actions=row();
             actions.setPadding(0,dp(7),0,0);
             scroll.addView(actions);item.addView(scroll,-1,-2);
-            if(program(name))actions.addView(button("Run",()->runFile(file)));
+            actions.addView(button("Open",()->openFile(file,false)));
+            actions.addView(button("Open with…",()->openFile(file,true)));
             actions.addView(button("Show in folder",desktop::openDownloads));
             if(Build.VERSION.SDK_INT>=29 || activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED)
                 actions.addView(button("Copy to Android Downloads",()->exportFile(file)));
             actions.addView(button("Delete",()->{
                 if(busy||disposed)return;
-                dialog=new AlertDialog.Builder(activity).setTitle("Delete this download?")
-                        .setMessage(name+"\n\nThis deletes the copy in WinDeck Downloads.")
-                        .setNegativeButton("Cancel",null)
-                        .setPositiveButton("Delete",(d,w)->{
+                desktop.ask("Delete this download?",name+"\n\nThis deletes the copy in Downloads.","Delete",()->{
                             if(disposed||busy)return;
                             try{check(file);}catch(IOException|SecurityException unavailable){
                                 statusText("This download is no longer available.");listFiles();return;
@@ -742,7 +721,7 @@ final class DeskBrowser extends FrameLayout {
                                 desktop.downloadsChanged();
                             }else statusText("Could not delete this download.");
                             listFiles();
-                        }).show();
+                        });
             }));
             for(int i=0;i<actions.getChildCount();i++){
                 View v=actions.getChildAt(i);
@@ -751,11 +730,11 @@ final class DeskBrowser extends FrameLayout {
             }
         }
     }
-    private void runFile(File file){
+    private void openFile(File file,boolean choose){
         if(disposed||busy)return;
         try{
             check(file);
-            if(program(file.getName()))desktop.runDownload(file.getName());
+            desktop.openDownload(file.getName(),choose);
         }catch(IOException|SecurityException gone){
             statusText("This download is no longer available.");
             listFiles();

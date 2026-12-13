@@ -1,0 +1,144 @@
+{
+  "libSDL2.so": {
+    "changedImports": {},
+    "exportHash": "1eeaeee78bff3a800cd10448a578967cda2b45a27cd132d067db8bdeeb0b9d3e",
+    "exports": 1284,
+    "needs": [
+      "libm.so",
+      "libOpenSLES.so",
+      "libdl.so",
+      "liblog.so",
+      "libandroid.so",
+      "libGLESv1_CM.so",
+      "libGLESv2.so",
+      "libc.so"
+    ],
+    "requiredHash": "4622ef1b57dd7cb684f57e39b3196d336ce3a20a86ed43bc20d478349f84d157",
+    "sourceSha256": "34a7a26aa4b3138f1e4fc32776e1e65ccd53a37d06978f8f9be7846759cde168",
+    "weakHash": "6a88a3ab0444f9a0392e3db2fc9d8a50e07ae3629312b3ab27502dd426134808"
+  },
+  "libVkLayer_PerfCache.so": {
+    "changedImports": {},
+    "exportHash": "11b032ab5e8c2f5f697b301f76f6bd69c3ba34c28cd382fc7520374c2b92a2c4",
+    "exports": 2021,
+    "needs": [
+      "liblog.so",
+      "libdl.so",
+      "libm.so",
+      "libc.so"
+    ],
+    "requiredHash": "50073f8ac29d5c3c69696303b65d82cb736a9b3d498c15747db58cd6045df92a",
+    "sourceSha256": "5f77c0dfaf52a1ecbfd68a44a66414302ef3184ba9799ae1a2f79f3f60fbaa0c",
+    "weakHash": "6a88a3ab0444f9a0392e3db2fc9d8a50e07ae3629312b3ab27502dd426134808"
+  },
+  "libevshim.so": {
+    "changedImports": {},
+    "exportHash": "3531d988f6f6aad0a0b02495117da584b5672e15883ca4727467e24acbb5b3dc",
+    "exports": 5,
+    "needs": [
+      "libSDL2.so",
+      "liblog.so",
+      "libdl.so",
+      "libm.so",
+      "libc.so"
+    ],
+    "requiredHash": "0089e3bdf1a8ebd2460481b598f43056d886eb57b128a2202b6a3ffb03030cad",
+    "sourceSha256": "d173fe71f18dc021bb4414d795fbe4cbb929c995a28af08f03d5514aa83d80bb",
+    "weakHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "libfakeinput.so": {
+    "changedImports": {
+      "required": {
+        "added": [
+          "__memcpy_chk@LIBC",
+          "__memset_chk@LIBC",
+          "__poll_chk@LIBC",
+          "__sendto_chk@LIBC_O",
+          "__strcpy_chk@LIBC",
+          "__strlen_chk@LIBC",
+          "__strrchr_chk@LIBC",
+          "calloc@LIBC",
+          "fputs@LIBC"
+        ],
+        "removed": [
+          "strcpy@LIBC"
+        ]
+      },
+      "weak": {
+        "added": [
+          "memfd_create"
+        ],
+        "removed": []
+      }
+    },
+    "exportHash": "82cc0853d16cfc3a44b32551de2fac58918f0b3882c16cdb4ba6fadf78f1d854",
+    "exports": 1928,
+    "needs": [
+      "liblog.so",
+      "libdl.so",
+      "libm.so",
+      "libc.so"
+    ],
+    "requiredHash": "4ec86e6784066c148ff57b2e5b68ee24239f114a89a94098a2b3139284b6766e",
+    "sourceSha256": "05702c842b62b41ce3ef12965298dedeb1fcc8b2a81ee07c222207a00cf8f7e3",
+    "weakHash": "6a88a3ab0444f9a0392e3db2fc9d8a50e07ae3629312b3ab27502dd426134808"
+  },
+  "libpatchelf.so": {
+    "changedImports": {},
+    "exportHash": "5c5090a2502780b40e85ceee5813f39f75080ca2a803e8e3c3b4cdcc538340ae",
+    "exports": 2715,
+    "needs": [
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "requiredHash": "91755662225bc2d9a72041cdb8c09f6837158a26b3b69ae0cec8e8bc1cdce310",
+    "sourceSha256": "d916f0add893435ebda90befeff00a9bacce560668c778c7bf752bc3b06d3aeb",
+    "weakHash": "6a88a3ab0444f9a0392e3db2fc9d8a50e07ae3629312b3ab27502dd426134808"
+  },
+  "libwinx_displayx_layer.so": {
+    "changedImports": {},
+    "exportHash": "6d58ce266a20b26a1dc71fe2ff5fac97f120e88c9586b1c6b4112a58e5df27b2",
+    "exports": 687,
+    "needs": [
+      "libandroid.so",
+      "liblog.so",
+      "libdl.so",
+      "libm.so",
+      "libc.so"
+    ],
+    "requiredHash": "8e1e9463c6fbae17c9d1d18f52fd3a29db1e38b1b420343466a338b76fa65f7b",
+    "sourceSha256": "cf9b19b66aa67bd426ec95854d7d31add8a701207f7a262debedde2a70d06221",
+    "weakHash": "6a88a3ab0444f9a0392e3db2fc9d8a50e07ae3629312b3ab27502dd426134808"
+  },
+  "libwinx_memory.so": {
+    "changedImports": {},
+    "exportHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "exports": 0,
+    "needs": [
+      "liblog.so",
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "requiredHash": "ef04e43b61ff483d594270894fda848c47104982631c45cdb8839255a6a5bdf9",
+    "sourceSha256": "6a2304c424233cf12e524b069ac59269197496341b767f7206797a4f13fb9df3",
+    "weakHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "libwinx_vulkan.so": {
+    "changedImports": {},
+    "exportHash": "309d616af387d56ca492dc94922a77424753c88bcbbf53456099ca954f16744a",
+    "exports": 1113,
+    "needs": [
+      "libvulkan.so",
+      "libandroid.so",
+      "liblog.so",
+      "libdl.so",
+      "libm.so",
+      "libc.so"
+    ],
+    "requiredHash": "f2f32fbe893ff5227dceec3df98711f0694f9619e9f7de61ef504e1a450ea2b2",
+    "sourceSha256": "46cc70293dbfbd0819cf5b439acb73af6f9ce10b475c1670ff835434ee77f171",
+    "weakHash": "58d4c8444e1090e207e43a8f6b00c52ca4e41de22091807a841353b08e916054"
+  }
+}

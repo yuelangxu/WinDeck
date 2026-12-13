@@ -45,6 +45,12 @@ final class LabIosProgram {
     /** Copy a small, exact iOS bundle tree into private storage for the selection review. */
     static local.windeck.ios.DeckPreflight reviewApp(DeskStorage store,File cache,String path,
             local.windeck.ios.DeckCatalog policy)throws IOException {
+        return reviewSnapshot(store,cache,path,app->local.windeck.ios.DeckPreflight.inspectApp(app,policy));
+    }
+    interface Review {
+        local.windeck.ios.DeckPreflight inspect(Path app) throws IOException;
+    }
+    static local.windeck.ios.DeckPreflight reviewSnapshot(DeskStorage store,File cache,String path,Review review)throws IOException {
         String name=path.substring(path.lastIndexOf('/')+1);
         if(!name.matches("[a-zA-Z][a-zA-Z0-9_-]{0,47}[.]app"))throw new IOException("Name");
         String executable=name.substring(0,name.length()-4);
@@ -68,7 +74,7 @@ final class LabIosProgram {
                 Files.createDirectory(lproj);
                 snapshot(store.mediaFile(path+"/Base.lproj/Main.storyboard"),layout,DeckBundle.MAX_STORYBOARD_BYTES);
             }
-            return local.windeck.ios.DeckPreflight.inspectApp(app,policy);
+            return review.inspect(app);
         }finally{
             for(Path p:new Path[]{layout,lproj,code,info,app,tmp})Files.deleteIfExists(p);
         }

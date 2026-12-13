@@ -165,7 +165,7 @@ final class GuestApkRuntime {
         context.getResources().addLoaders(loader);
     }
 
-    void launch(Context service, ParcelFileDescriptor file, String pkg, String name, int w, int h)
+    void launch(Context service, ParcelFileDescriptor file, String pkg, String name, int w, int h, GuestSplitInputs parts)
             throws Exception {
         if (!Process.isIsolated()) throw new SecurityException("Not isolated");
         if (pkg == null || pkg.length() > 255 || !pkg.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+") ||
@@ -175,17 +175,28 @@ final class GuestApkRuntime {
         width = w;
         height = h;
 
-        stage = "DEX read";
-        ByteBuffer classes = dex(file);
+        ByteBuffer classes;
+        if(parts!=null){
+            stage="resource APK verification";
+            classes=parts.verify(pkg);
+        }else{
+            stage = "DEX read";
+            classes = dex(file);
+        }
         stage = "class loading";
-        ClassLoader loader = GuestViewAdapter.load(classes);
+        ClassLoader loader = parts==null ? GuestViewAdapter.load(classes) : GuestViewAdapter.load(classes,true);
         Class<? extends Activity> type = Class.forName(name, false, loader).asSubclass(GuestActivity.class);
         if (type.getClassLoader() != loader) throw new SecurityException("Not a guest class");
 
         stage = "resources";
         Context base = service.createConfigurationContext(new Configuration());
-        if (resources && Build.VERSION.SDK_INT >= 30) resources(base, file);
-        file.close();
+        if(parts!=null){
+            parts.attach(base);
+            parts.close();
+        }else{
+            if (resources && Build.VERSION.SDK_INT >= 30) resources(base, file);
+            file.close();
+        }
         GuestContext context = new GuestContext(base, loader, pkg);
         stage = "application";
         context.app = Instrumentation.newApplication(Application.class, context);

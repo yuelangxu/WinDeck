@@ -1,0 +1,25 @@
+{
+  "repo": "ndubauskas/TipCalculator",
+  "commit": "52bf92ae4df36e3202b63cc2d202bacba2e8c111",
+  "date": "2023-12-04T16:46:31Z",
+  "license": "MIT",
+  "retrieved": "2026-12-12",
+  "project": {
+    "git": "446f94317cb1525a92f4e0b5dc6c2a5ed51b7222",
+    "deployment": "16.4",
+    "version": "1.0",
+    "build": 1
+  },
+  "files": {
+    "LICENSE": "711fa09b7f8d6f5d5a58dd3496d8c0ea34451afb",
+    "TipCalculator/AppDelegate.h": "7d8ad128bf90b59dbf1536a9ef929b5848ef7ad3",
+    "TipCalculator/AppDelegate.m": "758b273517c1b51d3115752ac667ebb3c6429d6f",
+    "TipCalculator/SceneDelegate.h": "cc62dc4e833b77ec1bbd8142b5878c373b5de3e6",
+    "TipCalculator/SceneDelegate.m": "3b969fa492b0fb34a1e9b5624ddaa211e8402b4d",
+    "TipCalculator/ViewController.h": "d89b1f177230b95c8edd9d054f52cab0ec566609",
+    "TipCalculator/ViewController.m": "c2831f2774f2c2373342532a02cae808e2045f2c",
+    "TipCalculator/main.m": "10ef48608200bc26e12fb5adcab817dcc89971c8",
+    "TipCalculator/Info.plist": "81ed29b76cfbe2a2a82ddd0448491c41d7839480",
+    "TipCalculator/Base.lproj/Main.storyboard": "1b1e0034feddc25bd23acac9885eca1e838f0f29"
+  }
+}

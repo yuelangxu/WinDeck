@@ -1,0 +1,141 @@
+/* Optional local panels. Only magnify the inner document when place() has
+   already scaled it. Never override the client zoom, guest or surface size. */
+#windows .win.narrow:not(.guest) > .client[style*="zoom:"] > :is(.fx,.cp,.page:has(> .ribbon + .list)) {
+  zoom:1.5;
+  min-width:0;
+}
+#windows .win.tiny:not(.guest) > .client[style*="zoom:"] > :is(.fx,.cp,.page:has(> .ribbon + .list)) {zoom:1.9}
+#windows .win.narrow > .client[style*="zoom:"] > :is(.fx,.cp) {container-type:size}
+
+#windows .win.narrow > .client[style*="zoom:"]:has(> .fx,> .cp,> .page > .ribbon + .list) {container:local-panel / inline-size}
+@container local-panel (min-width:466px) {
+  #windows .win.narrow:not(.guest) > .client[style*="zoom:"] > :is(.fx,.cp,.page:has(> .ribbon + .list)) {zoom:2.2}
+}
+@container local-panel (min-width:570px) {
+  #windows .win.narrow:not(.guest) > .client[style*="zoom:"] > :is(.fx,.cp,.page:has(> .ribbon + .list)) {zoom:2.65}
+}
+
+/* Leave the real document list scrollable, even in a one-row window. */
+#windows .win.narrow .fx .fx-row .fx-name {min-width:0}
+#windows .win.narrow .fx :is(.fx-rows,.fx-nav,.fx-find,.fx-location,.fx-path) {min-width:0}
+#windows .win.narrow .fx :is(.fx-nav,.xp-tools,.xp-menuline,.fx-bar) {scrollbar-width:none}
+#windows .win.narrow .fx .fx-nav {gap:2px;padding-inline:2px}
+#windows .win.narrow .fx .fx-nav .fx-find {min-width:0}
+#windows .win.narrow .fx .fx-nav .fx-search {min-width:0;width:100%}
+#windows .win.narrow .fx .fx-nav .fx-location {flex:1 1 0;min-width:0}
+#windows .win.narrow .fx .fx-nav .fx-address {min-width:0;width:100%}
+#windows .win.narrow .fx .fx-nav .fx-path {overflow-x:auto;scrollbar-width:none}
+@container explorer (max-height:175px) {
+  #windows .win.narrow .fx > .fx-footer:not(:has(button:not([hidden]))) {display:none}
+  #windows .win.narrow .fx .fx-rows .fx-section {display:none}
+  #windows .win.narrow .fx .fx-rows {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    padding:1px;
+    gap:1px;
+  }
+  #windows .win.narrow .fx .fx-rows .fx-row {
+    display:flex;
+    align-items:center;
+    flex-direction:row;
+    justify-content:flex-start;
+    margin:0;
+    min-height:0;
+    width:100%;
+    height:36px;
+    padding:1px 3px;
+  }
+  #windows .win.narrow .fx .fx-rows .fx-row > :not(.fx-name) {display:none}
+  #windows .win.narrow .fx .fx-rows .fx-row > .fx-name {
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    align-self:center;
+    gap:6px;
+    padding:0 3px;
+    font-size:15px;
+    line-height:1.2;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  #windows .win.narrow .fx .fx-rows .fx-row .fx-name > img {
+    width:25px;height:25px;position:static;flex:none;margin:0;
+  }
+  #windows .win.narrow .fx .fx-head {display:none}
+  #windows .win.narrow .fx .xp-menuline {min-height:0;height:23px}
+  #windows .win.narrow .fx .xp-menuline button {height:22px}
+  #windows .win.narrow .fx .fx-bar {min-height:0;height:26px;padding-block:0}
+  #windows .win.narrow .fx .fx-bar button {min-height:0;height:25px}
+  #windows .win.narrow .fx .xp-tools {padding:1px 2px;min-height:0;height:30px}
+  #windows .win.narrow .fx .xp-tools .xp-tool {width:31px;min-width:31px;height:28px;padding:0 2px}
+  #windows .win.narrow .fx .xp-tools .xp-tool span {display:none}
+  #windows .win.narrow .fx .fx-nav {height:32px;min-height:0;padding-block:1px}
+}
+@container explorer (max-height:128px) {
+  #windows .win.narrow .fx .xp-menuline {display:none}
+  body.wd-mac #windows .win.narrow .fx > .fx-nav:not(:focus-within) {display:none}
+}
+@container explorer (max-height:95px) {
+  #windows .win.narrow .fx .fx-bar {display:none}
+  #windows .win.narrow .fx .fx-rows .fx-row {height:32px}
+  body.xp #windows .win.narrow .fx > .fx-nav:not(:focus-within) {display:none}
+}
+@container explorer (max-height:55px) {
+  #windows .win.narrow .fx .fx-rows .fx-row {height:29px}
+}
+/* Finder's controls stay on their own toolbar row when the client is scaled. */
+body.wd-mac #windows .win.glass.narrow.mac-finder .client[style*="zoom:"] .fx .mac-finder-bar {gap:2px;padding-inline:2px}
+body.wd-mac #windows .win.narrow.mac-finder .client[style*="zoom:"] .mac-finder-bar .mac-glyph {width:26px}
+body.wd-mac #windows .win.narrow.mac-finder .client[style*="zoom:"] .fx:not(.mac-finding) .mac-finder-bar .mac-nav-group {display:flex}
+body.wd-mac #windows .win.narrow.mac-finder .client[style*="zoom:"] .fx:not(.mac-finding) .mac-finder-bar :is(.mac-mini-search,.mac-side-toggle) {display:flex}
+
+/* Settings retains search and every category and link, including Wallpaper. */
+#windows .win.narrow .cp :is(.cp-nav,.cp-path,.cp-search,.cp-grid,.cp-category,.cp-main,.cp-main > span) {min-width:0}
+#windows .win.narrow .cp .cp-nav {gap:1px;height:34px;min-height:0;padding:2px}
+#windows .win.narrow .cp .cp-search {flex:1 1 36%;padding-inline:3px}
+#windows .win.narrow .cp .cp-path {flex:1 1 42%}
+#windows .win.narrow .cp .cp-grid {grid-template-columns:minmax(0,1fr);gap:3px}
+#windows .win.narrow .cp .cp-overview {padding:3px}
+#windows .win.narrow .cp .cp-heading {margin:0 2px 3px;justify-content:flex-end}
+#windows .win.narrow .cp .cp-heading h2 {display:none}
+#windows .win.narrow .cp .cp-category {--art:29px;--pad:5px;margin:0;padding:2px}
+#windows .win.narrow .cp .cp-category .cp-main {padding:3px;gap:5px;flex-direction:row}
+#windows .win.narrow .cp .cp-category .cp-main strong {white-space:normal;overflow-wrap:anywhere;font-size:14px}
+#windows .win.narrow .cp .cp-main > span > span {display:none}
+#windows .win.narrow .cp .cp-sub {display:block;white-space:normal;overflow-wrap:anywhere;max-width:100%;padding:3px;margin:0 0 0 3px}
+@container control (max-height:130px) {
+  #windows .win.narrow .cp .cp-overview {display:flex;flex-direction:column}
+  #windows .win.narrow .cp .cp-heading {order:1}
+}
+
+/* Android Apps has the only page with a direct ribbon followed by an app list.
+   Preserve the three real links, in a scrollable strip above the application rows. */
+#windows .win > .client[style*="zoom:"] > .page:has(> .ribbon + .list) {
+  padding:2px;
+  min-width:0;
+  max-width:100%;
+  display:flex;
+  flex-direction:column;
+}
+#windows .win > .client[style*="zoom:"] > .page:has(> .ribbon + .list) > h2 {display:none}
+#windows .win > .client[style*="zoom:"] > .page:has(> .ribbon + .list) > p {order:2;padding-inline:4px}
+#windows .win > .client[style*="zoom:"] > .page:has(> .ribbon + .list) > .ribbon {
+  flex-flow:row nowrap;
+  gap:0;
+  max-width:100%;
+  padding:1px;
+  margin:0;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+#windows .win > .client[style*="zoom:"] > .page:has(> .ribbon + .list) > .ribbon button {flex:none;padding-inline:6px;white-space:nowrap}
+#windows .win > .client[style*="zoom:"] > .page > .ribbon + .list {grid-template-columns:minmax(0,1fr);padding:1px;gap:1px;margin:0}
+#windows .win > .client[style*="zoom:"] > .page > .ribbon + .list > .item {gap:6px;min-height:44px;min-width:0;padding:2px 5px}
+#windows .win > .client[style*="zoom:"] > .page > .ribbon + .list > .item img {width:32px;height:32px;flex:none}
+#windows .win > .client[style*="zoom:"] > .page > .ribbon + .list > .item span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Finder already collapses its sidebar at this width. Match the existing
+   content margin in the scaled toolbar too, including the search field. */
+@container explorer (max-width:589px) {
+  body.wd-mac:not([data-mac-style=leopard]) #windows .win.glass.mac-finder > .client[style*="zoom:"] .fx .mac-finder-bar {margin-left:0}
+}

@@ -79,6 +79,9 @@ public class WinHandler {
     private final List<Integer> gamepadClients = new CopyOnWriteArrayList<>();
 
     private volatile boolean initReceived;
+    private volatile Runnable launchReady;
+    public void setLaunchReadyListener(Runnable callback){launchReady=callback;}
+    public boolean canLaunch(){return running && initReceived;}
     private volatile boolean running;
     private boolean stopped; // guarded by actions
     private byte inputType = DEFAULT_INPUT_TYPE;
@@ -795,6 +798,7 @@ public class WinHandler {
     private void handleRequest(byte requestCode, final int port) {
         switch (requestCode) {
             case RequestCodes.INIT: {
+                Log.i("DeskStartup","initPacket t="+android.os.SystemClock.elapsedRealtime());
                 preferences = PreferenceManager.getDefaultSharedPreferences(activity.getBaseContext());
 
                 // Input/gyro prefs
@@ -824,6 +828,9 @@ public class WinHandler {
 
                 initReceived = true;
                 actions.notifyAll();
+                Log.i("DeskStartup","initReady t="+android.os.SystemClock.elapsedRealtime());
+                Runnable notifyReady=launchReady;
+                if(notifyReady!=null)activity.runOnUiThread(notifyReady);
                 break;
             }
 
@@ -1531,6 +1538,10 @@ public class WinHandler {
 
     /** Structured launch. Callers supply an unquoted filename and raw parameters. */
     public boolean execFile(String filename, String parameters) {
+        return execFile(filename,parameters,null,null);
+    }
+    // Evaluate on the sender just before EXEC. A retired launch must not escape later.
+    public boolean execFile(String filename,String parameters,java.util.function.BooleanSupplier live,Runnable failed){
         final byte[] filenameBytes = nameBytes(filename, EXEC_BYTES);
         if (filenameBytes == null || filename.indexOf('"') >= 0 || filename.indexOf('\t') >= 0
                 || !validText(parameters, EXEC_BYTES - filenameBytes.length)) return false;
@@ -1538,13 +1549,14 @@ public class WinHandler {
         int size = filenameBytes.length + parametersBytes.length;
         if (size > EXEC_BYTES) return false;
         return addAction(() -> {
+            if(live!=null&&!live.getAsBoolean())return;
             sendData.put(RequestCodes.EXEC);
             sendData.putInt(size + 8);
             sendData.putInt(filenameBytes.length);
             sendData.putInt(parametersBytes.length);
             sendData.put(filenameBytes);
             sendData.put(parametersBytes);
-            sendPacket(CLIENT_PORT);
+            if(!sendPacket(CLIENT_PORT)&&failed!=null)failed.run();
         });
     }
 

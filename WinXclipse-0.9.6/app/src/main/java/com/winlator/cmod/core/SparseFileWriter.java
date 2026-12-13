@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
+import java.util.Arrays;
 
 /** Copies all logical bytes, seeking over zero blocks instead of writing them. */
 public final class SparseFileWriter {
@@ -27,7 +28,9 @@ public final class SparseFileWriter {
         output.truncate(0);
         output.position(0);
         byte[] buffer = new byte[StreamUtils.BUFFER_SIZE];
+        byte[] zeros = new byte[buffer.length];
         ByteBuffer block = ByteBuffer.wrap(buffer);
+        boolean pendingHole = false;
         long copied = 0, written = 0;
         while (copied < size) {
             int amount = (int)Math.min(buffer.length, size - copied);
@@ -43,8 +46,17 @@ public final class SparseFileWriter {
             }
             block.clear();
             block.limit(amount);
-            if (allZero(block, amount)) output.position(copied + amount);
-            else written += writeFully(output, block);
+            // Ignore stale bytes past the end of the final, partial block.
+            if (amount == buffer.length ? Arrays.equals(buffer, zeros) : allZero(block, amount)) {
+                pendingHole = true;
+            } else {
+                // A run of adjacent zero blocks needs just one seek before the next write.
+                if (pendingHole) {
+                    output.position(copied);
+                    pendingHole = false;
+                }
+                written += writeFully(output, block);
+            }
             copied += amount;
         }
         // Seeking alone does not extend a file. Materialize its final byte if

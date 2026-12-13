@@ -242,7 +242,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
     private final EnvVars envVars = new EnvVars();
     private boolean firstTimeBoot = false;
     private static final String CONTAINER_COMMON_ASSET_REVISION = "public-173";
-    private static final String PULSEAUDIO_ASSET_REVISION = "1";
+    private static final String PULSEAUDIO_ASSET_REVISION = "public-174";
     private SharedPreferences preferences;
     private OnExtractFileListener onExtractFileListener;
     private WinHandler winHandler;
@@ -276,11 +276,53 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
     // appears. Five seconds was short enough to tear down valid Proton launch
     // chains during that hand-off, so only close after a sustained idle gap.
     private static final long SHORTCUT_IDLE_CLOSE_DELAY_MS = 30000L;
-    // Backstop para launch que nunca gera processo (stub travado, path obsoleto):
-    // sem app por 2 min apos o start.exe aparecer, fecha em vez de prender a sessao.
+    // Measured from launch, even if start.exe is not seen until much later.
     private static final long SHORTCUT_NEVER_STARTED_CLOSE_DELAY_MS = 120000L;
+    private static final long SHORTCUT_LATE_DESKTOP_GRACE_MS = 30000L;
+    private final java.util.concurrent.atomic.AtomicLong firstShortcutDesktopMs =
+            new java.util.concurrent.atomic.AtomicLong(-1L);
+
+    // Only the first top-level Explorer map before the original deadline can
+    // extend the wait. Even a stream of new Explorer windows cannot renew it.
+    private static boolean shortcutStartExpired(long now, long launched, long mapped) {
+        if (now - launched < SHORTCUT_NEVER_STARTED_CLOSE_DELAY_MS) return false;
+        return mapped < launched || mapped - launched >= SHORTCUT_NEVER_STARTED_CLOSE_DELAY_MS
+                || now - mapped >= SHORTCUT_LATE_DESKTOP_GRACE_MS;
+    }
     private volatile boolean launchedAsShortcut;
     private volatile long shortcutLaunchMs;
+    private volatile long shortcutBudgetStart;
+    private final DeskActiveClock shortcutClock = new DeskActiveClock(android.os.SystemClock::elapsedRealtime);
+
+    // Pause the launch timers with the actual session, not with Activity
+    // visibility. Timed background mode and picture-in-picture keep running.
+    long activeWineTime() { return shortcutClock.now(); }
+
+    private void pauseWineSession() {
+        shortcutClock.pause();
+        if (launchedAsShortcut) sidebarHandler.removeCallbacks(shortcutExitProbe);
+        if (deskHost != null) {
+            deskHost.web.launches.suspend(true);
+            deskHost.launchClockChanged(true);
+        }
+        wineSession.pause();
+    }
+
+    private void resumeWineSession() {
+        wineSession.resume();
+        boolean wasPaused = shortcutClock.paused();
+        shortcutClock.resume();
+        if (sessionEnding()) return;
+        if (wasPaused && launchedAsShortcut) {
+            sidebarHandler.removeCallbacks(shortcutExitProbe);
+            sidebarHandler.postDelayed(shortcutExitProbe, 500L);
+        }
+        if (deskHost != null) {
+            deskHost.web.launches.suspend(false);
+            deskHost.launchClockChanged(false);
+        }
+    }
+
     private volatile boolean sawStartExe;
     private volatile boolean automaticLifecycleClose;
     private volatile String lifecycleCloseReason = "";
@@ -296,6 +338,42 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
     PreloaderDialog preloaderDialog = null;
     private Runnable configChangedCallback = null;
     private boolean isPaused = false;
+    // The native dialog is the only place that can authorize a new background interval.
+    private DeskBackground background;
+    void showBackgroundSession(){
+        if(background!=null && !sessionEnding() && hasWindowFocus())background.show();
+    }
+
+    private DeskBackground.Window timedWindow(){
+        return new DeskBackground.Window(){
+            public boolean alive(){return wineSession!=null && environment!=null && !sessionEnding();}
+            public boolean paused(){return isPaused;}
+            public void pause(boolean manual){
+                if(!alive())return;
+                if(manual){
+                    isPaused=true;
+                    if(sidebarPauseButton!=null)sidebarPauseButton.setImageResource(R.drawable.icon_play);
+                    releasePointerCaptureIfNeeded("background pause");
+                    if(measurementButton!=null)measurementButton.setSessionActive(pointerActivityResumed,true);
+                }
+                if(!pointerActivityResumed && environment!=null)environment.onPause();
+                pauseWineSession();
+            }
+            public void resume(){
+                if(!alive())return;
+                if(isPaused){
+                    isPaused=false;
+                    if(sidebarPauseButton!=null)sidebarPauseButton.setImageResource(R.drawable.icon_pause);
+                    if(pointerActivityResumed)ensurePointerCapture("background resume");
+                    if(measurementButton!=null)measurementButton.setSessionActive(pointerActivityResumed,false);
+                }
+                if(environment!=null)environment.onResume();
+                resumeWineSession();
+            }
+            public void sample(String phase){}
+        };
+    }
+
     private boolean isRelativeMouseMovement;
     private InlineTaskManagerPanel inlineTaskManagerPanel;
     private final Handler sidebarHandler = new Handler(Looper.getMainLooper());
@@ -316,16 +394,68 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
                 else if(deskHost!=null)finishSession();
                 return;
             }
-            boolean hasApplication = false;
-            boolean startSeen = false;
-            for (String process : ProcessHelper.listRunningWineProcessNames()) {
-                String name = process == null ? "" : process.toLowerCase(Locale.US).trim();
-                if (name.isEmpty()) continue;
-                if (name.equals("start.exe")) startSeen = true;
-                if (!isBaseWineProcess(name)) hasApplication = true;
-            }
+            if (shortcutClock.paused()) return;
+            if (scanning) { rescan = true; return; }
+            scanning = true;
+            // Share the session worker with setup/teardown. Only one scan can be outstanding.
+            SESSION_IO.execute(() -> {
+                if (sessionEnding()) return;
+                try {
+                    boolean hasApplication = false;
+                    boolean startSeen = false;
+                    long sample=android.os.SystemClock.elapsedRealtime();
+                    boolean trace=deskHost!=null&&deckWindowPending&&shortcutLaunchMs>0
+                            &&sample-shortcutLaunchMs<30000L;
+                    int mask=0;
+                    for (String process : ProcessHelper.listRunningWineProcessNames()) {
+                        String name = process == null ? "" : process.toLowerCase(Locale.US).trim();
+                        if (name.isEmpty()) continue;
+                        if(trace)switch(name){
+                            case "wineserver": case "wineserver64": mask|=1;break;
+                            case "wineboot.exe": mask|=2;break;
+                            case "services.exe": mask|=4;break;
+                            case "winedevice.exe": mask|=8;break;
+                            case "explorer.exe": mask|=16;break;
+                            case "winhandler.exe": mask|=32;break;
+                            case "rpcss.exe": mask|=64;break;
+                            case "plugplay.exe": mask|=128;break;
+                        }
+                        if (name.equals("start.exe")) startSeen = true;
+                        if (!isBaseWineProcess(name)) hasApplication = true;
+                    }
+                    // Reuse the existing sample. Never log user executable names or paths.
+                    if(trace&&!sessionEnding()){
+                        if(hasApplication)mask|=256;
+                        if(mask!=lastMask){
+                            lastMask=mask;
+                            Log.i("DeskStartup","boot t="+sample+" mask="+mask+" scanMs="+
+                                    (android.os.SystemClock.elapsedRealtime()-sample));
+                        }
+                    }
+                    boolean app = hasApplication, stub = startSeen;
+                    sidebarHandler.post(() -> accept(app, stub));
+                } catch (RuntimeException inaccessible) {
+                    // Inconclusive is not an idle sample.
+                    sidebarHandler.post(() -> {
+                        scanning = rescan = false;
+                        if (!sessionEnding()) {
+                            shortcutIdleSinceMs = 0L;
+                            sidebarHandler.postDelayed(this, 500L);
+                        }
+                    });
+                }
+            });
+        }
+
+        private int lastMask=-1; // SESSION_IO only
+        private boolean scanning, rescan;
+        private void accept(boolean hasApplication, boolean startSeen) {
+            scanning = false;
+            if (sessionEnding()) return;
+            if (rescan) { rescan = false; run(); return; }
             if (startSeen) sawStartExe = true;
-            long now = android.os.SystemClock.elapsedRealtime();
+            if (shortcutClock.paused()) return;
+            long now = shortcutClock.now();
             if (hasApplication || (deskHost!=null && deskHost.hasGuestWork())) {
                 sawShortcutProcess = true;
                 observedShortcutApplication = true;
@@ -345,9 +475,9 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
                 }
             }
             else if (launchedAsShortcut && sawStartExe
-                    && now - shortcutLaunchMs >= SHORTCUT_NEVER_STARTED_CLOSE_DELAY_MS) {
+                    && shortcutStartExpired(now, shortcutBudgetStart, firstShortcutDesktopMs.get())) {
                 automaticLifecycleClose = true;
-                lifecycleCloseReason = "The game did not start; launcher stub finished without an application process within 2 minutes.";
+                lifecycleCloseReason = "No application process was detected before the shortcut launch deadline.";
                 Log.i("WineLifecycle", lifecycleCloseReason);
                 finishSession();
                 return;
@@ -523,6 +653,8 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
             return;
         }
         wineSession = new WineSessionSignals();
+        DeskSessionReturn.remember(this);
+        background = new DeskBackground(this,timedWindow());
         // Wine sessions stay landscape but follow either landscape sensor
         // side. This lets the user put the phone's volume buttons above or
         // below without ever rotating the guest desktop into portrait.
@@ -550,6 +682,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
 
         // Initialize the WinHandler after context is set up
         winHandler = new WinHandler(this);
+        if(deskHost!=null)winHandler.setLaunchReadyListener(deskHost::launchReady);
 //        winHandler.initializeController();
         controller = winHandler.getCurrentController();
 
@@ -1019,8 +1152,9 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
                 if (container != null && "1".equals(container.getExtra("deck")) && window.isApplicationWindow()
                         && !("explorer.exe".equalsIgnoreCase(window.getClassName())) && deckWindowPending) {
                     deckWindowPending=false;
+                    if(deskHost!=null)deskHost.post(deskHost::launchReady);
                     if(deskHost!=null){deskHost.scheduleFrame();deskHost.postDelayed(deskHost::scheduleFrame,380);}
-                    DeckEngine.prefs(XServerDisplayActivity.this).edit().putBoolean("pending",false).apply();
+                    DeskWorkspace.prefs(XServerDisplayActivity.this).edit().putBoolean("pending",false).apply();
                     Log.i("WinDeck","Application content " + window.getClassName());
                 }
                 if (!winStarted[0] && window.isApplicationWindow()
@@ -1072,6 +1206,12 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
                 if (deskHost!=null && window.getWidth()>24 && window.getHeight()>12)
                     Log.i("DeskFrame","map "+window.getClassName()+" id="+window.id+" app="+window.isApplicationWindow()+" at "+window.getRootX()+","+window.getRootY()+" "+window.getWidth()+"x"+window.getHeight()+" parent="+(window.getParent()==null?-1:window.getParent().id)+" nameLen="+window.getName().length()+DeskHost.windowHints(window));
                 if (!window.isApplicationWindow()) return;
+                if (deskHost != null && launchedAsShortcut && shortcut != null && deckWindowPending
+                        && !sawShortcutProcess && "explorer.exe".equalsIgnoreCase(window.getClassName())
+                        && !window.attributes.isOverrideRedirect() && window.getParent() == xServer.windowManager.rootWindow) {
+                    firstShortcutDesktopMs.compareAndSet(-1L, shortcutClock.now());
+                }
+                if(deskHost!=null)deskHost.launchMapped(window);
 
                 String cpuList64 = container.getCPUList(true);
                 String cpuList32 = container.getCPUListWoW64(true);
@@ -1314,6 +1454,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
     @Override
     public void onResume() {
         super.onResume();
+        if(background!=null)background.foreground();
         if (deskHost != null && deskHost.web.borrowed()) deskHost.web.onResume();
         pointerActivityResumed = true;
         ensurePointerCapture("resume");
@@ -1335,7 +1476,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
             if (xServerView.getRenderer().getLSFGManager().isActive()) {
                 xServerView.getRenderer().startApexChoreographer();
             }
-            environment.onResume();
+            if(!isPaused)environment.onResume();
             // Proactive audio stream check
             ALSAServerComponent alsaComponent = environment.getComponent(ALSAServerComponent.class);
             if (alsaComponent != null) {
@@ -1346,7 +1487,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
         startTime = System.currentTimeMillis();
         handler.removeCallbacks(savePlaytimeRunnable);
         handler.postDelayed(savePlaytimeRunnable, SAVE_INTERVAL_MS);
-        if (!isPaused && !sessionStopped.get() && wineSession != null) wineSession.resume();
+        if (!isPaused && !sessionStopped.get() && wineSession != null) resumeWineSession();
         if (resumeInlineTaskManager && inlineTaskManagerPanel != null) {
             inlineTaskManagerPanel.resume(); resumeInlineTaskManager = false;
         }
@@ -1382,19 +1523,21 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
             sensorManager.unregisterListener(gyroListener);
         }
 
+        // Still release input, sensors and rendering while a timed CPU session is active.
+        boolean keepComputing=background!=null && background.leaving(!isPaused && !sessionEnding() && !isInPictureInPictureMode());
         // Check if we are entering Picture-in-Picture mode
         if (!sessionEnding() && !isInPictureInPictureMode()) {
             // Only pause environment and xServerView if not in PiP mode
             if (environment != null) {
                 xServerView.getRenderer().stopApexChoreographer();
-                environment.onPause();
+                if(!keepComputing)environment.onPause();
                 xServerView.onPause();
             }
         }
 
         savePlaytimeData();
         handler.removeCallbacks(savePlaytimeRunnable);
-        if (!sessionEnding() && !isInPictureInPictureMode() && wineSession != null) wineSession.pause();
+        if (!keepComputing && !sessionEnding() && !isInPictureInPictureMode() && wineSession != null) pauseWineSession();
     }
 
 
@@ -1430,6 +1573,8 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
 
     @Override
     protected void onDestroy() {
+        DeskSessionReturn.forget(this);
+        if(background!=null){background.close();background=null;}
         if (!launchBlockedByContentOperation && requestSessionStop())
             SESSION_IO.execute(this::stopSessionServices);
         if (deskHost != null) deskHost.dispose();
@@ -1474,13 +1619,17 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
     }
 
     private void deckStage(String text) {
-        if (deskHost != null && !sessionEnding()) deskHost.stage(text);
+        if (deskHost != null && !sessionEnding()) {
+            Log.i("DeskStartup","stage t="+android.os.SystemClock.elapsedRealtime()+" "+text);
+            deskHost.stage(text);
+        }
     }
 
     // Never acquire the launcher's process lock on the UI thread. Existing
     // wineboot / Vulkan probes poll this flag while still allowing server cleanup.
     private boolean requestSessionStop() {
         if (!exitRequested.compareAndSet(false, true)) return false;
+        if(background!=null)background.close();
         BionicProgramLauncherComponent launcher = bionicLauncher;
         if (launcher != null) launcher.requestStop();
         return true;
@@ -1501,7 +1650,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
         }
         if (isFinishing() || isDestroyed() || !requestSessionStop()) return;
         if (container != null && "1".equals(container.getExtra("deck")))
-            DeckEngine.prefs(this).edit().putBoolean("pending", false).apply();
+            DeskWorkspace.prefs(this).edit().putBoolean("pending", false).apply();
         sidebarHandler.removeCallbacks(shortcutExitProbe);
         sidebarHandler.removeCallbacks(aggressiveWineTrimProbe);
         if (deskHost != null) deskHost.closing();
@@ -1988,13 +2137,14 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
 
             case R.id.main_menu_pause:
                 if (isPaused) {
-                    wineSession.resume();
+                    resumeWineSession();
                     item.setIcon(R.drawable.icon_pause);
                 } else {
-                    wineSession.pause();
+                    pauseWineSession();
                     item.setIcon(R.drawable.icon_play);
                 }
                 isPaused = !isPaused;
+        if(isPaused && background!=null)background.userPaused();
                 if (isPaused) releasePointerCaptureIfNeeded("manual-pause"); else ensurePointerCapture("manual-resume");
                 drawerLayout.closeDrawers();
                 return true;
@@ -2477,6 +2627,8 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
         );
         if (sessionEnding()) { bionicLauncher.requestStop(); return; }
         bionicLauncher.setStartupFailureCallback(this::showWineStartupFailure);
+        bionicLauncher.setDeckDesktop(deskHost!=null && shortcut==null &&
+                "".equals(getIntent().getStringExtra("deckTarget")));
         bionicLauncher.setDependencyStageCallback(phase -> {
             if (sessionEnding() || "stop".equals(phase) || "wait".equals(phase)) return;
             if ("prefix".equals(phase)) { deckStage("Preparing Windows files…"); return; }
@@ -2679,7 +2831,8 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
             prepared.addComponent(
                     new PulseAudioComponent(
                             UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.PULSE_SERVER_PATH),
-                            audioVolume
+                            audioVolume,
+                            DeskWorkspace.prefs(this).getBoolean("wineAudioFast", false)
                     )
             );
         }
@@ -2729,7 +2882,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
                 if (sessionEnding()) return;
                 // The launcher stub finishing proves only that start.exe ran;
                 // it must not count as observing the actual application. If a
-                // game never appears, the separate two-minute backstop handles
+                // game never appears, the bounded launch deadline handles
                 // the stale shortcut without killing a slow launch after 5s.
                 sawStartExe = true;
                 shortcutIdleSinceMs = 0L;
@@ -2770,6 +2923,8 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
         // session cannot linger forever either.
         launchedAsShortcut = shortcut != null
                 || (getIntent() != null && getIntent().hasExtra("shortcut_path"));
+        firstShortcutDesktopMs.set(-1L);
+        shortcutBudgetStart = shortcutClock.now();
         shortcutLaunchMs = android.os.SystemClock.elapsedRealtime();
         sawStartExe = false;
         if (launchedAsShortcut) {
@@ -3164,6 +3319,7 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
 
         sidebar.findViewById(R.id.BTSidebarHud).setOnClickListener(v -> toggleSidebarHud());
         sidebar.findViewById(R.id.BTSidebarHudMore).setOnClickListener(v -> showHUDConfigDialog());
+        sidebar.findViewById(R.id.BTSidebarBackground).setOnClickListener(v -> showBackgroundSession());
         sidebar.findViewById(R.id.BTSidebarTaskManager).setOnClickListener(v -> openInlineTaskManager());
         sidebar.findViewById(R.id.BTCloseTaskManager).setOnClickListener(v -> {
             if (!sidebarDialogs.isEmpty()) sidebarDialogs.get(sidebarDialogs.size() - 1).cancel();
@@ -4208,13 +4364,14 @@ public class XServerDisplayActivity extends LocalizedActivity implements Navigat
 
     private void toggleSidebarPause() {
         if (isPaused) {
-            wineSession.resume();
+            resumeWineSession();
             sidebarPauseButton.setImageResource(R.drawable.icon_pause);
         } else {
-            wineSession.pause();
+            pauseWineSession();
             sidebarPauseButton.setImageResource(R.drawable.icon_play);
         }
         isPaused = !isPaused;
+        if(isPaused && background!=null)background.userPaused();
         if (isPaused) releasePointerCaptureIfNeeded("manual-pause"); else ensurePointerCapture("manual-resume");
         resetHudFrameBoundaries();
         if (measurementButton != null) measurementButton.setSessionActive(true, isPaused);

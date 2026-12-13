@@ -21,7 +21,7 @@ final class DeskMotion extends View {
     private int id, side, top, bottom, width, height;
     private Bitmap title, pixels;
     private boolean announced;
-    private int moves;
+    private int moves,copies;
     private Runnable fallback;
     private final Runnable waitForTitle = () -> {
         if (id != 0 && !announced) clear(id, true);
@@ -38,7 +38,7 @@ final class DeskMotion extends View {
 
     void arm(Activity owner, int seq, int x, int y, int w, int h, int border, int cap, int foot) {
         reset();
-        if (seq < 1 || owner == null || !web.isShown() || !(web.getParent() instanceof DeskSurface)
+        if (copies>=2 || seq < 1 || owner == null || !web.isShown() || !(web.getParent() instanceof DeskSurface)
                 || w < 64 || h < 64 || border < 0 || border > 72 || cap < 12 || cap > 220
                 || foot < 0 || foot > 72 || 2 * border >= w || cap + foot >= h
                 || x < 0 || y < 0 || w > 4096 || x + (long) w > web.getWidth() + 2
@@ -47,14 +47,18 @@ final class DeskMotion extends View {
         side = border;
         top = cap;
         bottom = foot;
+        Bitmap copy=null;
+        copies++;
         try {
             int[] origin = new int[2];
             web.getLocationInWindow(origin);
             Rect strip = new Rect(x, y, x + w, y + cap);
             strip.offset(origin[0], origin[1]);
-            Bitmap bar = Bitmap.createBitmap(w, cap, Bitmap.Config.ARGB_8888);
+            copy = Bitmap.createBitmap(w, cap, Bitmap.Config.ARGB_8888);
+            final Bitmap bar=copy;
             web.postDelayed(waitForTitle, 100);
             PixelCopy.request(owner.getWindow(), strip, bar, status -> {
+                copies--;
                 if (id != seq || status != PixelCopy.SUCCESS) {
                     bar.recycle();
                     if (id == seq) clear(seq, true);
@@ -65,6 +69,8 @@ final class DeskMotion extends View {
                 ready();
             }, new Handler(Looper.getMainLooper()));
         } catch (RuntimeException | OutOfMemoryError error) {
+            copies--;
+            if(copy!=null)copy.recycle();
             clear(seq, true);
         }
     }

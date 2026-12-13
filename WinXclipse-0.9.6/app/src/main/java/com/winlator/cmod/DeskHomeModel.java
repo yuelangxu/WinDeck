@@ -61,7 +61,7 @@ final class DeskHomeModel {
         int dot=name.lastIndexOf('.');
         String ext=dot<0?"":name.substring(dot+1).toLowerCase(Locale.ROOT);
         switch(ext){
-            case "exe":case "apk":case "aexe":case "msi":case "com":case "wdl":case "deb":
+            case "exe":case "apk":case "xapk":case "apkx":case "apks":case "apkm":case "aexe":case "msi":case "com":case "wdl":case "deb":
             case "ipa":case "pkg":case "dmg":case "appimage":case "macho":case "mach-o":return "app";
             case "zip":case "rar":case "7z":case "tar":case "gz":return "archive";
             case "png":case "gif":case "bmp":case "jpg":case "jpeg":case "webp":return "wallpaper";
@@ -111,8 +111,9 @@ final class DeskHomeModel {
         for(int i=0;i<apps.length();i++){
             JSONObject app=apps.getJSONObject(i);
             String name=app.getString("name"),id=app.getString("id");
-            all.add(register(id,name,programIcon(name),app.optString("detail")));
-            if(i<12)keys.add(id);
+            // Discovery populates Programs. Desktop placement requires a file or an explicit pin.
+            Item program=register(id,name,programIcon(name),app.optString("detail"));
+            if(!app.optBoolean("auxiliary"))all.add(program);
         }
         all.addAll(core);Collections.addAll(all,lab,drivers,configure);
         keys.add("lab");

@@ -26,8 +26,9 @@ final class DeskSheetGeometry {
         this.sw=sw;this.sh=sh;
         this.leftInset=leftInset;this.topInset=topInset;
         insetW=leftInset+rightInset;insetH=topInset+bottomInset;
-        minW=Math.min(sw,Math.max(insetW+1,Math.round(278*unit)));
-        minH=Math.min(sh-minY,Math.max(insetH+1,Math.round(180*unit)));
+        // Same CSS floor for the native preview and final desktop placement.
+        minW=Math.min(sw,Math.max(insetW+1,Math.round(104*unit)));
+        minH=Math.min(sh-minY,Math.max(insetH+1,Math.round(82*unit)));
         startX=x;startY=y;
         centerX=(x+x2)*.5f;centerY=(y+y2)*.5f;
         initial=Math.max(6*unit,(float)Math.hypot(x2-x,y2-y));

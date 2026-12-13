@@ -79,6 +79,8 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
     private Runnable prefixUpdatedCallback;
     private boolean startupMemoryCleanupEnabled;
     private Callback<String> dependencyStageCallback;
+    private boolean deckDesktop;
+    public void setDeckDesktop(boolean desktop){deckDesktop=desktop;}
 
     public void setStartupMemoryCleanupEnabled(boolean enabled) { startupMemoryCleanupEnabled = enabled; }
     public void setDependencyStageCallback(Callback<String> callback) { dependencyStageCallback = callback; }
@@ -691,9 +693,14 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
                     new File(context.getApplicationInfo().nativeLibraryDir, "libwinx_memory.so"));
             envVars.put("WINEPREFIX", prefix.getAbsolutePath());
             envVars.put("WINEARCH", wineInfo.isWin64() ? "win64" : "win32");
-            boolean simpleDesktop = shortcut != null && "1".equals(shortcut.getExtra("deck2d","0"))
-                    && "1".equals(container.getExtra("deck"));
-            if (!stopped && (simpleDesktop || (shortcut!=null && "1".equals(shortcut.getExtra("deckDirect","0")) && "1".equals(container.getExtra("deck")))) && !VulkanRuntimeInstaller.recoveryPending(prefix)) {
+            // The WinDeck Box64 desktop starts wfm.exe through the same
+            // Wine bridge as the desktop launchers. A private vulkaninfo
+            // report is optional. Recovery from an interrupted install isn't.
+            boolean deferProbe="1".equals(container.getExtra("deck")) &&
+                    ((shortcut!=null && ("1".equals(shortcut.getExtra("deck2d","0")) ||
+                                          "1".equals(shortcut.getExtra("deckDirect","0")))) ||
+                     (shortcut==null && deckDesktop && !wineInfo.usesNativeArm64()));
+            if (!stopped && deferProbe && !VulkanRuntimeInstaller.recoveryPending(prefix)) {
                 Log.i("BionicStartup","WinDeck: using Wine bridge, deferred optional VulkanRT probe");
                 if (dependencyStageCallback != null) dependencyStageCallback.call("complete");
             } else if (!stopped) {
@@ -757,6 +764,12 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         synchronized (lock) {
             if (stopped) return -1;
             preparingPrefix = false;
+            boolean deck=container!=null && "1".equals(container.getExtra("deck"));
+            if(deck && !wineInfo.usesNativeArm64())
+                Log.i("DeskStartup",com.winlator.cmod.core.BoxCacheStats.describe(context.getFilesDir(),
+                        envVars.get("HOME"),envVars.has("BOX64_DYNACACHE_FOLDER") || envVars.has("XDG_CACHE_HOME"),
+                        envVars.get("BOX64_DYNACACHE")));
+            if(deck)Log.i("DeskStartup","exec t="+android.os.SystemClock.elapsedRealtime());
             pid = ProcessHelper.exec(command, envVars.toStringArray(), rootDir, (status) -> {
                 synchronized (lock) {
                     pid = -1;
@@ -764,6 +777,7 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
                 if (!stopped && !environment.isWinetricksRunning() && terminationCallback != null)
                     terminationCallback.call(status);
             });
+            if(deck)Log.i("DeskStartup","execReturn t="+android.os.SystemClock.elapsedRealtime()+" started="+(pid!=-1));
             // requestStop() does not contend with process creation. If it won
             // during exec, reclaim the freshly started process immediately.
             if (stopped) { stop(); return -1; }

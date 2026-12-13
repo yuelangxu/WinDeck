@@ -10,8 +10,9 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.MotionEvent;
+import com.winlator.cmod.xserver.Pointer;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 
 import androidx.drawerlayout.widget.DrawerLayout;
 
@@ -34,13 +35,24 @@ final class DeskHost extends DeskSurface {
     private volatile boolean closed;
     private volatile boolean exiting;
     private int x, y, w, h;
+    private final long hintStart;
+    private final Runnable hint=this::waitingHint;
+    private final DeskFocusTap focusTap=new DeskFocusTap();
+    private final java.util.Map<Integer,Integer> viewKeys=new java.util.HashMap<>();
+    private int nextViewKey;
+    private final int touchSlop;
+    private final Runnable expireTap=focusTap::cancel;
+    private final Runnable commitTap=this::tryFocusTap;
+    private boolean showedHint;
 
     DeskHost(XServerDisplayActivity activity) {
         super(activity);
         this.activity = activity;
         flyouts=new DeskFlyouts(this);
         waiting=true;
-        postDelayed(()->{if(active()&&waiting){stage("Still starting. Use the window menu to show the workspace.");}},45000);
+        touchSlop=android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        hintStart=activity.activeWineTime();
+        postDelayed(hint,45000);
         web = DeskWeb.attachTo(this);
         guest = (DrawerLayout) activity.getLayoutInflater().inflate(
                 R.layout.xserver_display_activity, this, false);
@@ -52,8 +64,86 @@ final class DeskHost extends DeskSurface {
         addView(flyouts,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
     }
 
-    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
-        return flyouts.touch(event)||super.dispatchTouchEvent(event);
+    private void waitingHint(){
+        if(showedHint||!waiting||!active())return;
+        long remaining=45000L-(activity.activeWineTime()-hintStart);
+        if(remaining>0){postDelayed(hint,remaining);return;}
+        showedHint=true;
+        stage("Still starting. Use the window menu to show the workspace.");
+    }
+    void launchClockChanged(boolean paused){
+        removeCallbacks(hint);
+        if(paused)cancelFocusTap();
+        else waitingHint();
+    }
+    private void cancelFocusTap(){
+        focusTap.cancel();
+        removeCallbacks(expireTap);removeCallbacks(commitTap);
+    }
+    private void commitIfReady(){
+        if(!focusTap.ready())return;
+        removeCallbacks(commitTap);
+        postOnAnimation(commitTap);
+    }
+    @Override void inputFramesChanged(){commitIfReady();}
+    @Override public void onWindowFocusChanged(boolean hasFocus){
+        super.onWindowFocusChanged(hasFocus);
+        if(!hasFocus)cancelFocusTap();
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN)cancelFocusTap();
+        if(flyouts.touch(event)){cancelFocusTap();return true;}
+        if(action==MotionEvent.ACTION_DOWN){
+            boolean mouse=event.getToolType(0)==MotionEvent.TOOL_TYPE_MOUSE;
+            if(active()&&!waiting&&!whole&&motion==0&&requestedClose==0&&event.getPointerCount()==1
+                    && (event.getButtonState()&~MotionEvent.BUTTON_PRIMARY)==0){
+                DeskFocusTap.Face f=winePreviewAt(event.getX(),event.getY(),mouse);
+                if(f!=null && Integer.valueOf(f.token).equals(viewKeys.get(f.xid))){
+                    focusTap.begin(f,windowOwners.get(f.xid),event.getX(),event.getY(),
+                            event.getEventTime(),mouse?4:touchSlop);
+                    if(focusTap.waiting())postDelayed(expireTap,DeskFocusTap.LIFETIME_MS);
+                }
+            }
+        }else if(focusTap.waiting()){
+            if(event.getPointerCount()!=1 || (action!=MotionEvent.ACTION_MOVE && action!=MotionEvent.ACTION_UP))
+                cancelFocusTap();
+            else {
+                for(int i=0;i<event.getHistorySize();i++)
+                    focusTap.update(event.getHistoricalX(i),event.getHistoricalY(i),event.getHistoricalEventTime(i),false);
+                focusTap.update(event.getX(),event.getY(),event.getEventTime(),action==MotionEvent.ACTION_UP);
+                commitIfReady();
+            }
+        }
+        return super.dispatchTouchEvent(event);
+    }
+    private void tryFocusTap(){
+        if(!focusTap.ready())return;
+        DeskFocusTap.Face f=topWine();
+        // ACTION_UP often beats the asynchronous X11 activation. The
+        // previous front window must not consume the pending tap.
+        if(!focusTap.expects(f) || f.preview || f.xid!=currentId || minimized || client==null
+                || f.left!=x || f.top!=y || f.width!=w || f.height!=h)return;
+        Window owner=windowOwners.get(currentId);
+        DeskFocusTap.Point point=focusTap.take(f,owner,android.os.SystemClock.uptimeMillis(),
+                x,y,w,h,client.width(),client.height());
+        if(point==null||owner==null||!active()||!hasWindowFocus()||waiting||whole||motion!=0||
+                requestedClose!=0||detachedForMotion||!activity.deckGuestReady())return;
+        XServer s=activity.getXServer();
+        if(s==null)return;
+        int px=client.left+point.x,py=client.top+point.y;
+        // Never click through a newly opened menu, grab or replacement window.
+        try(com.winlator.cmod.xserver.XLock lock=s.lock(12L,XServer.Lockable.WINDOW_MANAGER,XServer.Lockable.INPUT_DEVICE)){
+            if(owner!=s.windowManager.getWindow(currentId)||owner!=findApp(s.windowManager.rootWindow)
+                    ||!owner.isApplicationWindow()||!owner.attributes.isEnabled()
+                    ||s.grabManager.getWindow()!=null||!s.pointer.getButtonMask().isEmpty())return;
+            Window hit=s.windowManager.findPointWindow((short)px,(short)py);
+            if(hit==null||(hit!=owner&&!owner.isAncestorOf(hit)))return;
+            s.pointer.setPosition(px,py);
+            try { s.pointer.setButton(Pointer.Button.BUTTON_LEFT,true); }
+            finally { s.pointer.setButton(Pointer.Button.BUTTON_LEFT,false); }
+            android.util.Log.d("DeskFrame","Delivered focus tap");
+        }catch(RuntimeException busy){/* A stale tap must never be replayed later. */}
     }
     boolean popupHover(android.view.MotionEvent event){return flyouts.hover(event);}
     boolean isMinimized() { return minimized || waiting || exiting; }
@@ -88,6 +178,7 @@ final class DeskHost extends DeskSurface {
         this.w = width;
         this.h = height;
         placeGuest();
+        commitIfReady();
         if (restore && !waiting) {
             guest.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
             guest.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
@@ -125,9 +216,8 @@ final class DeskHost extends DeskSurface {
         if (active()) web.restoreGuest();
     }
 
-    private volatile long launchGrace;
     boolean hasGuestWork(){
-        if(android.os.SystemClock.uptimeMillis()<launchGrace)return true;
+        if(web.launches.pending()&&!waiting)return true;
         XServer s=activity.getXServer();
         if(s==null)return false;
         try(com.winlator.cmod.xserver.XLock ignored=s.lock(XServer.Lockable.WINDOW_MANAGER,10L)){
@@ -136,48 +226,19 @@ final class DeskHost extends DeskSurface {
             return false;
         }catch(RuntimeException unavailable){return true;}
     }
-    void launchExtra(String dosPath) {
-        if (Looper.myLooper() != Looper.getMainLooper()) { post(() -> launchExtra(dosPath)); return; }
-        if (!active()) return;
-        boolean msi=dosPath!=null&&dosPath.toLowerCase(Locale.ROOT).endsWith(".msi");
-        if(!DeskLaunch.valid(dosPath)){
-            Toast.makeText(activity,"Invalid Windows application path.",Toast.LENGTH_LONG).show();
-            return;
-        }
-        if (waiting || !activity.deckGuestReady()) {
-            Toast.makeText(activity, "Wait for Windows to finish starting, then try again.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if(DeskLaunch.needsTicket(dosPath)){
-            new Thread(()->{
-                try{
-                    java.io.File file=DeskLaunch.ticket(DeckEngine.library(activity),dosPath);
-                    post(()->{
-                        if(!active()||!activity.deckGuestReady()){file.delete();return;}
-                        if(!enqueueProgram("D:\\Bench\\WinSwitch.exe","/run "+file.getName().substring(0,20))){
-                            file.delete();return;
-                        }
-                        postDelayed(()->{
-                            if(file.delete()&&active()) Toast.makeText(activity,"Windows did not receive the launch request.",Toast.LENGTH_LONG).show();
-                        },60000);
-                    });
-                }catch(java.io.IOException e){
-                    post(()->Toast.makeText(activity,"Could not prepare the launch request.",Toast.LENGTH_LONG).show());
-                }
-            },"WinDeck-Launch").start();
-        }else if(msi)enqueueProgram("msiexec.exe","/i \""+dosPath+"\"");
-        else enqueueProgram(dosPath,"");
+    boolean launchable(){
+        return active()&&!waiting&&activity.deckGuestReady()&&activity.getWinHandler().canLaunch();
     }
-
-    private boolean enqueueProgram(String exe,String args){
-        if(!activity.getWinHandler().execFile(exe,args)){
-            Toast.makeText(activity,"Windows could not queue this program.",Toast.LENGTH_LONG).show();
-            return false;
-        }
-        launchGrace=android.os.SystemClock.uptimeMillis()+15000L;
-        bringFront();
-        rememberSurface();
-        return true;
+    void launchReady(){
+        if(!waiting)removeCallbacks(hint);
+        if(active()&&!waiting&&activity.deckGuestReady())web.launches.visible();
+    }
+    void launchMapped(Window window){
+        int through=web.launches.watermark();
+        if(through==0||window.getWidth()<64||window.getHeight()<36||taskIds.contains(window.id))return;
+        String exe=window.getClassName();
+        boolean app=window.isApplicationWindow();
+        post(()->{if(active())web.launches.mapped(exe,through,app&&hasWindowFocus()&&!waiting);});
     }
 
     private volatile int currentId;
@@ -217,7 +278,7 @@ final class DeskHost extends DeskSurface {
             com.winlator.cmod.xserver.Drawable d=window.getContent();
             if(d==null||d.getTexture() instanceof com.winlator.cmod.renderer.GPUImage)return cached.get(id);
             if(window.getChildCount()>0 && cached.containsKey(id))return cached.get(id);
-            WineFrame frame=frameFor(window,window.getClassName().toLowerCase(Locale.ROOT),s);
+            WineFrame frame=captions.preview(window,frameFor(window,window.getClassName().toLowerCase(Locale.ROOT),s));
             int border=frame.side, y=frame.top, stride=d.getStridePixels();
             width=d.width-2*border;height=d.height-y-border;
             if(width<=0||height<=0||width>4096||height>2160||width*height>3600000||stride<d.width)return null;
@@ -229,10 +290,12 @@ final class DeskHost extends DeskSurface {
                 data.position((line+y)*stride+border);
                 data.get(pixels,line*width,width);
             }
-        }catch(RuntimeException bad){return cached.get(id);}
-        for(int i=0;i<pixels.length;i++)pixels[i]|=0xff000000;
-        android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888);
-        try{return png(bitmap);}finally{bitmap.recycle();}
+        }catch(RuntimeException|OutOfMemoryError bad){return cached.get(id);}
+        try{
+            for(int i=0;i<pixels.length;i++)pixels[i]|=0xff000000;
+            android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888);
+            try{return png(bitmap);}finally{bitmap.recycle();}
+        }catch(RuntimeException|OutOfMemoryError unavailable){return cached.get(id);}
     }
     private static byte[] png(android.graphics.Bitmap b){
         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
@@ -241,18 +304,19 @@ final class DeskHost extends DeskSurface {
     }
     private final java.util.Map<Integer,byte[]> cached=new java.util.concurrent.ConcurrentHashMap<>();
     private volatile int motion;
-    private volatile byte[] still;
+    private volatile DeskFrameQueue.Image still;
     private boolean detachedForMotion;
+    private int motionCopies;
     private int nativeSequence;
     void onNativePreview(int seq){if(motion==seq)nativeSequence=seq;}
-    byte[] motionFrame(int seq){return seq==motion?still:null;}
+    byte[] motionFrame(int seq){return DeskFrameQueue.Image.read(still,seq);}
     void beginMotion(int seq,boolean reuse){
         if(!active()||minimized||waiting||seq<=0)return;
         com.winlator.cmod.widget.XServerView v=activity.getXServerView();
         XServer s=activity.getXServer();
         if(v==null||s==null||!v.getHolder().getSurface().isValid())return;
         removeCallbacks(sendSize);
-        motion=seq;still=null;
+        web.frameJobs.cancel("wine:move");still=null;motion=seq;
         flyouts.place(false,0,0,0,0);
         v.holdDesktopFrame(true);
         postDelayed(()->{if(motion==seq)finishMotion(seq);},30000);
@@ -263,25 +327,26 @@ final class DeskHost extends DeskSurface {
             src.set(client.left*v.getWidth()/sw,client.top*v.getHeight()/sh,
                 client.right*v.getWidth()/sw,client.bottom*v.getHeight()/sh);
         }
-        if(!src.intersect(0,0,v.getWidth(),v.getHeight())||src.isEmpty())return;
+        if(motionCopies>=2||!src.intersect(0,0,v.getWidth(),v.getHeight())||src.isEmpty())return;
         int width=Math.min(960,src.width()),height=Math.min(800,Math.max(1,src.height()*width/src.width()));
+        android.graphics.Bitmap copy=null;
+        motionCopies++;
         try{
-            android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+            copy=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+            final android.graphics.Bitmap b=copy;
             android.view.PixelCopy.request(v,src,b,status->{
-                if(status!=android.view.PixelCopy.SUCCESS||seq!=motion){b.recycle();return;}
-                web.preview.offer(seq,b,()->DeckEngine.work.execute(()->{
-                    try{
-                        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
-                        if(!b.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,bytes))return;
-                        byte[] data=bytes.toByteArray();
-                        post(()->{
-                            if(motion!=seq||!active())return;
-                            still=data;web.motionReady(seq);
-                        });
-                    }finally{b.recycle();}
+                motionCopies--;
+                if(status!=android.view.PixelCopy.SUCCESS||seq!=motion||closed){b.recycle();return;}
+                web.preview.offer(seq,b,()->web.frameJobs.submit("wine:move",b,true,true,data->{
+                    if(motion!=seq||!active())return;
+                    still=new DeskFrameQueue.Image(seq,data);web.motionReady(seq);
                 }));
             },new android.os.Handler(Looper.getMainLooper()));
-        }catch(RuntimeException|OutOfMemoryError failure){android.util.Log.w("DeskFrame","Frame capture unavailable");}
+        }catch(RuntimeException|OutOfMemoryError failure){
+            motionCopies--;
+            if(copy!=null)copy.recycle();
+            android.util.Log.w("DeskFrame","Frame capture unavailable");
+        }
     }
     void detachMotion(int seq){
         if(motion!=seq||seq==0)return;
@@ -298,10 +363,10 @@ final class DeskHost extends DeskSurface {
     }
     void finishMotion(int seq){
         if(seq==0||motion!=seq)return;
-        web.preview.finish(seq);
+        web.frameJobs.cancel("wine:move");web.preview.finish(seq);
         boolean captured=still!=null||nativeSequence==seq;
         nativeSequence=0;
-        motion=0;still=null;detachedForMotion=false;
+        still=null;motion=0;detachedForMotion=false;
         if(active()&&!minimized)placeGuest();
         com.winlator.cmod.widget.XServerView v=activity.getXServerView();
         if(v!=null)v.holdDesktopFrame(false);
@@ -311,32 +376,79 @@ final class DeskHost extends DeskSurface {
             if(resizeId==currentId&&resizeW>0){removeCallbacks(sendSize);postDelayed(sendSize,420);}
         }
     }
+    // PixelCopy owns the destination until its callback. Never recycle an in-flight
+    // bitmap, and never enqueue more than one such request per window.
+    private final java.util.Set<Integer> copying=new java.util.HashSet<>();
+    // A reused XID does not identify the same X window. Hold the membership
+    // separately from capture tickets while PixelCopy or compression can complete.
+    private final java.util.Map<Integer,Window> windowOwners=new java.util.HashMap<>();
+    private final java.util.Map<Integer,Object> captureTickets=new java.util.HashMap<>();
+    private final DeskFocusRequest activation=new DeskFocusRequest();
+    private void invalidateCapture(int id){
+        viewKeys.remove(id);focusTap.removed(id);
+        if(resizeId==id)cancelResize();
+        activation.removed(id);
+        captureTickets.remove(id);
+        cached.remove(id);
+        web.frameJobs.cancel("wine:"+id);
+    }
+    private void clearCaptures(){
+        captions.clear();cancelResize();cancelFocusTap();
+        activation.cancel();
+        for(Integer id:taskIds)invalidateCapture(id);
+        viewKeys.clear();windowOwners.clear();captureTickets.clear();cached.clear();
+    }
     private void rememberSurface(){
         int id=currentId;
-        if(id==0||minimized||client==null||whole||!active()||cached.size()>10)return;
+        if(id==0||minimized||client==null||client.isEmpty()||whole||!active()||copying.size()>=2
+                ||copying.contains(id)||(cached.size()>=10&&!cached.containsKey(id)))return;
         android.graphics.Rect r=new android.graphics.Rect(client);
         XServer s=activity.getXServer();
         com.winlator.cmod.widget.XServerView v=activity.getXServerView();
         if(s==null||v==null||!v.getHolder().getSurface().isValid())return;
         int sw=s.screenInfo.width,sh=s.screenInfo.height;
+        if(sw<=0||sh<=0||!r.intersect(0,0,sw,sh))return;
         int w=Math.min(r.width(),800),h=Math.max(1,w*r.height()/r.width());
         if(h>900)return;
         r.set(r.left*v.getWidth()/sw,r.top*v.getHeight()/sh,r.right*v.getWidth()/sw,r.bottom*v.getHeight()/sh);
-        android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+        if(r.isEmpty())return;
+        android.graphics.Bitmap copy=null;
         try{
+            copying.add(id);
+            Object ticket=new Object();
+            captureTickets.put(id,ticket);
+            web.frameJobs.cancel("wine:"+id);
+            copy=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+            final android.graphics.Bitmap b=copy;
             android.view.PixelCopy.request(v,r,b,status->{
-                if(status!=android.view.PixelCopy.SUCCESS){b.recycle();return;}
-                DeckEngine.work.execute(()->{
-                    try{if(taskIds.contains(id)&&!closed){cached.put(id,png(b));post(()->{if(active()&&(minimized||currentId!=id))web.repaint(id);});}}finally{b.recycle();}
+                copying.remove(id);
+                if(status!=android.view.PixelCopy.SUCCESS||closed||!taskIds.contains(id)||captureTickets.get(id)!=ticket){b.recycle();return;}
+                web.frameJobs.submit("wine:"+id,b,true,false,data->{
+                    if(closed||!taskIds.contains(id)||captureTickets.get(id)!=ticket)return;
+                    long total=data.length;
+                    for(java.util.Map.Entry<Integer,byte[]> entry:cached.entrySet())
+                        if(entry.getKey()!=id)total+=entry.getValue().length;
+                    if(total>DeskFrameQueue.MAX_BYTES||(cached.size()>=10&&!cached.containsKey(id)))return;
+                    cached.put(id,data);
+                    if(active()&&(minimized||currentId!=id))web.repaint(id);
                 });
             },new android.os.Handler(Looper.getMainLooper()));
-        }catch(RuntimeException bad){b.recycle();}
+        }catch(RuntimeException|OutOfMemoryError bad){
+            copying.remove(id);if(copy!=null)copy.recycle();
+        }
     }
     private final Runnable sendSize=()->resizeWine();
     private int resizeId,resizeW,resizeH;
-    void requestWindowSize(int id,int width,int height){
+    private Window resizeOwner;
+    private void cancelResize(){
         removeCallbacks(sendSize);
+        resizeId=resizeW=resizeH=0;resizeOwner=null;
+    }
+    void requestWindowSize(int id,int width,int height){
+        cancelResize();
         if(id==0||width<200||height<120||width>8192||height>8192)return;
+        resizeOwner=windowOwners.get(id);
+        if(resizeOwner==null)return;
         resizeId=id;resizeW=width;resizeH=height;
         postDelayed(sendSize,420);
     }
@@ -347,7 +459,7 @@ final class DeskHost extends DeskSurface {
         long hwnd;int ow,oh;
         try(com.winlator.cmod.xserver.XLock lock=s.lock(XServer.Lockable.WINDOW_MANAGER,28L)){
             Window win=s.windowManager.getWindow(resizeId);
-            if(win==null||!normal(win)||findApp(s.windowManager.rootWindow)!=win)return;
+            if(win==null||win!=resizeOwner||!normal(win)||findApp(s.windowManager.rootWindow)!=win)return;
             Property prop=win.getProperty(Atom.getId("_NET_WM_HWND"));
             if(prop==null||prop.data.limit()<4){android.util.Log.d("DeskFrame","App has no Wine HWND");return;}
             hwnd=Integer.toUnsignedLong(prop.getInt(0));
@@ -359,31 +471,35 @@ final class DeskHost extends DeskSurface {
             ow=Math.round(resizeW*fit)+dx;oh=Math.round(resizeH*fit)+dy;
             if(ow<220||oh<150||Math.abs(win.getWidth()-ow)<12&&Math.abs(win.getHeight()-oh)<12)return;
         }catch(RuntimeException busy){return;}
-        resizeW=0;
+        resizeW=0;resizeOwner=null;
         if(activity.getWinHandler().execFile("D:\\Bench\\WinSwitch.exe","/s "+hwnd+" "+ow+" "+oh))
             android.util.Log.i("DeskFrame","Requested Wine outer size "+ow+"x"+oh+" for "+resizeId);
     }
     void focusWindow(int id){
         if(!active()||!activity.deckGuestReady()||!taskIds.contains(id))return;
+        activation.cancel();
         if(currentId==id){bringFront();return;}
         rememberSurface();
         XServer s=activity.getXServer();long handle=0;String exe;
+        final DeskFocusRequest.Ticket request;
         try(com.winlator.cmod.xserver.XLock lock=s.lock(XServer.Lockable.WINDOW_MANAGER,20L)){
             com.winlator.cmod.xserver.Window w=s.windowManager.getWindow(id);
             if(w==null||!normal(w))return;
             exe=w.getClassName();
             try{handle=w.getHandle();}catch(RuntimeException ignored){}
             if(!exe.matches("[a-zA-Z0-9_ .+()\\-]{1,49}"))return;
+            if(id<=0||w!=windowOwners.get(id))return;
             activity.getWinHandler().bringToFront(exe,handle);
+            request=activation.begin(id,w);
         }catch(RuntimeException ignored){return;}
         final long dest=handle;
         postDelayed(()->{
-            if(!active()||!taskIds.contains(id)||currentId==id)return;
+            if(!active()||!activation.pending(request,currentId,windowOwners.get(id)))return;
             if(dest>0 && dest<=0xffffffffL)activity.getWinHandler().exec("D:\\Bench\\WinSwitch.exe /focus "+dest);
             else if(taskIds.size()==2)activity.getWinHandler().exec("D:\\Bench\\WinSwitch.exe /cycle");
         },440);
-        postDelayed(()->{if(active()&&taskIds.contains(id)&&currentId!=id){
-            Toast.makeText(activity,"This window is busy. Try the full workspace.",Toast.LENGTH_SHORT).show();
+        postDelayed(()->{if(active()&&activation.expire(request,currentId,windowOwners.get(id))){
+            web.notice("Windows","This window is busy. Try the full workspace.");
         }},2300);
     }
     void cycleWindow(){
@@ -402,12 +518,13 @@ final class DeskHost extends DeskSurface {
         post(()->{
             if(!active() || framed() || !waiting)return;
             waiting=false;
-            web.desktopReady();
+            web.desktopReady();launchReady();
             if(!minimized){placeGuest();activity.resumeDeckInput();}
         });
     }
     void closing(){
         if(exiting)return;
+        activation.cancel();
         exiting=true;
         guest.setTranslationX(-8192f);
         web.resetLaunch();
@@ -451,6 +568,7 @@ final class DeskHost extends DeskSurface {
                 empty=id==0 && top==null && taskIds.isEmpty();
             }else if(id==0||taskIds.contains(id)){
                 if(requestClose(target)){
+                    activation.removed(target.id);
                     requestedClose=target.id;
                     android.util.Log.i("DeskFrame","WM_DELETE_WINDOW "+target.id);
                     return;
@@ -458,7 +576,7 @@ final class DeskHost extends DeskSurface {
             }
         }catch(RuntimeException busy){scheduleFrame();}
         if(empty)activity.cancelDeckStart();
-        else Toast.makeText(activity,"Use the program’s File menu to close this window.",Toast.LENGTH_SHORT).show();
+        else web.notice("Close window","Use the program’s File menu to close this window.");
     }
 
     // X11 is already tracking the real Wine windows. Recalculate on structural
@@ -466,28 +584,22 @@ final class DeskHost extends DeskSurface {
     private android.graphics.Rect client;
     private boolean whole,waiting;
     private final DeskChrome chrome=new DeskChrome(this);
-    private int settling;
-    private long settleBy;
-    private boolean waitForCaption(int id,WineFrame frame){
-        if(frame.measured||frame.top==0||currentId==id)return false;
-        long now=android.os.SystemClock.uptimeMillis();
-        if(settling!=id){settling=id;settleBy=now+170;}
-        if(now>=settleBy)return false;
-        scheduleFrame();
-        return true;
-    }
+    private final WineCaption captions=new WineCaption();
     private String identity="";
     private final java.util.concurrent.atomic.AtomicBoolean queued=new java.util.concurrent.atomic.AtomicBoolean();
     private int attempts;
+    boolean desktopWorkspace(){return !framed()&&active();}
     private boolean framed(){return !"".equals(activity.getIntent().getStringExtra("deckTarget"));}
     void scheduleFrame(){
         if (!framed() || closed || !queued.compareAndSet(false,true)) return;
         postDelayed(()->{queued.set(false);reframe();},58);
     }
     void whole(boolean show) {
+        activation.cancel();
+        captions.clear();cancelResize();cancelFocusTap();
         whole=show; identity="";chrome.whole(show);
         if(show)flyouts.clear();
-        if(show){client=null;waiting=false;web.desktopReady();if(!minimized){placeGuest();activity.resumeDeckInput();}}
+        if(show){client=null;waiting=false;web.desktopReady();launchReady();if(!minimized){placeGuest();activity.resumeDeckInput();}}
         else reframe();
     }
     private static String windowTitle(Window w){
@@ -582,13 +694,14 @@ final class DeskHost extends DeskSurface {
             case "notepad.exe": case "notepad++.exe": case "7zfm.exe": case "winefile.exe": case "taskmgr.exe":
                 edge=4;break;
         }
-        int dpi=DeckEngine.prefs(activity).getInt("lastWineDpi",96);
+        int dpi=DeskWorkspace.prefs(activity).getInt("lastWineDpi",96);
         if(edge!=0&&dpi>96&&dpi<=192)edge=Math.round(edge*dpi/96f);
         com.winlator.cmod.xserver.Drawable d=w.getContent();
         // Never map an accelerated surface or sample a stale buffer during resize.
         if(d==null||d.width!=width||d.height!=height||d.getTexture() instanceof com.winlator.cmod.renderer.GPUImage)
             return WineFrame.fallback(edge);
-        return WineFrame.measure(d.getData(),d.getStridePixels(),width,height,edge);
+        return WineFrame.measure(d.getData(),d.getStridePixels(),width,height,edge,
+                WineCaption.retain(exe,w.isApplicationWindow()));
     }
     private void reframe(){
         XServer s=activity.getXServer();
@@ -597,10 +710,12 @@ final class DeskHost extends DeskSurface {
         WineFrame frame;
         String exe,caption;boolean dialog;
         java.util.LinkedHashSet<Integer> ids=new java.util.LinkedHashSet<>();
+        java.util.Map<Integer,Window> owners=new java.util.HashMap<>();
         android.graphics.Rect r;
         try(com.winlator.cmod.xserver.XLock lock=s.lock(12L,XServer.Lockable.WINDOW_MANAGER,XServer.Lockable.DRAWABLE_MANAGER)){
             com.winlator.cmod.xserver.Window w=findApp(s.windowManager.rootWindow);
             if(w==null){
+                captions.clear();
                 flyouts.clear();
                 if(currentId!=0&&!identity.isEmpty()){
                     identity="";int last=currentId;
@@ -615,7 +730,7 @@ final class DeskHost extends DeskSurface {
                             removed=removed||s.windowManager.getWindow(last)==null;
                         }catch(RuntimeException busy){removed=false;}
                         if(removed){
-                            currentId=requestedClose=0;taskIds=java.util.Collections.emptySet();cached.clear();
+                            clearCaptures();currentId=requestedClose=0;taskIds=java.util.Collections.emptySet();
                             client=null;setGuestRect(0,0,0,0);
                         }
                         web.lostClient(removed);
@@ -625,16 +740,22 @@ final class DeskHost extends DeskSurface {
             }
             id=w.id;
             if(w.getParent()!=null)for(com.winlator.cmod.xserver.Window item:w.getParent().getChildren())
-                if(normal(item))ids.add(item.id);
-            ids.add(id);
+                if(normal(item)){ids.add(item.id);owners.put(item.id,item);}
+            ids.add(id);owners.put(id,w);
             exe=w.getClassName().toLowerCase(Locale.ROOT);
             dialog=!w.isApplicationWindow();
             if(dialog&&chrome.recover(w,s))return;
             caption=windowTitle(w);
             int l=w.getRootX(),t=w.getRootY(),rw=w.getWidth(),rh=w.getHeight();
-            frame=frameFor(w,exe,s);
-            if(waitForCaption(id,frame))return;
-            chrome.consider(w,frame,s);
+            WineFrame raw=frameFor(w,exe,s);
+            boolean retain=WineCaption.retain(exe,w.isApplicationWindow());
+            frame=captions.select(w,rw,rh,raw,retain,
+                    android.os.SystemClock.uptimeMillis());
+            if(captions.waiting())scheduleFrame();
+            if(frame==null)return;
+            if(raw.measured||raw.top==0)firstPaint=0;
+            else if(currentId!=id||windowOwners.get(id)!=w||captions.waiting())firstPaint=id;
+            if(!retain)chrome.consider(w,frame,s);
             r=new android.graphics.Rect(l+frame.side,t+frame.top,l+rw-frame.side,t+rh-frame.side);
             // Clip the main surface to its own client. A tall submenu must never
             // enlarge the owner's HWND, change its aspect, or expose the X11 root.
@@ -656,15 +777,23 @@ final class DeskHost extends DeskSurface {
         attempts=0;
         if(caption.length()>112)caption=caption.substring(0,112);
         String key=id+"/"+r.toShortString()+"/"+caption+ids+"/"+dialog;
-        if(identity.equals(key))return;
+        boolean replaced=false;
+        for(Integer previous:taskIds)if(!ids.contains(previous)||owners.get(previous)!=windowOwners.get(previous)){
+            invalidateCapture(previous);replaced=true;
+        }
+        if(!replaced&&identity.equals(key))return;
+        windowOwners.clear();windowOwners.putAll(owners);
         boolean wasWaiting=waiting;identity=key;client=r;waiting=false;
         android.util.Log.i("DeskFrame","client "+exe+" "+r.toShortString()+" screen "+sw+"x"+sh+" edge="+frame.side+" top="+frame.top);
         int prior=currentId;
+        activation.focus(prior,id);
+        if(prior!=id)focusTap.focused(id);
         taskIds=ids; currentId=id; cached.keySet().retainAll(ids);
-        if(prior!=id||frame.measured)firstPaint=frame.measured?0:id;
         if(!ids.contains(requestedClose))requestedClose=0;
-        web.viewport(id,exe,caption,r.width(),r.height(),ids,dialog);
-        if(prior!=id){launchGrace=0;if(ids.contains(prior))dirtyWindow(prior);}
+        int keyId=viewKeys.computeIfAbsent(id,unused->++nextViewKey);
+        web.viewport(id,exe,caption,r.width(),r.height(),ids,dialog,keyId);
+        if(prior!=id&&ids.contains(prior))dirtyWindow(prior);
+        if(wasWaiting)launchReady();
         if(prior!=id)postDelayed(()->{if(currentId==id&&active()){rememberSurface();web.checkDxvk();}},2250);
         if(!minimized){placeGuest();if(wasWaiting)activity.resumeDeckInput();}
     }
@@ -697,7 +826,8 @@ final class DeskHost extends DeskSurface {
 
 
     void dispose() {
-        closed = true; flyouts.cancel();flyouts.clear(); chrome.clear(); finishMotion(motion); cached.clear();taskIds=java.util.Collections.emptySet();
+        removeCallbacks(hint);clearCaptures();
+        closed = true; flyouts.cancel();flyouts.clear(); chrome.clear(); finishMotion(motion);taskIds=java.util.Collections.emptySet();
         if(!web.returnHome(this)){removeView(web);web.destroy();}
     }
 }

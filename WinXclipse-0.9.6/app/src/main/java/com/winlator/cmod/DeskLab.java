@@ -64,7 +64,59 @@ final class DeskLab {
         int promptId;
         DeckSession panel;
         MacApp program;
-        dev.windeck.mac.Session running;
+        volatile dev.windeck.mac.Session running;
+        private dev.windeck.mac.query.QueryDeskCatalog query;
+        private dev.windeck.mac.tables.TableDeskCatalog tables;
+        private volatile int activeControl;
+        private void tableDesk(int run,DeskStorage disk,JSONObject request)throws IOException,JSONException{
+            String selected=request.optString("document",""),revision=request.optString("version","");
+            if(tables==null)tables=dev.windeck.mac.tables.TableDeskCatalog.load(member->
+                    assets.open("desktop/lab/TableDesk.app/"+member+(member.endsWith(".plist")?"":".bin")));
+            boolean example=selected.isEmpty()&&!request.optBoolean("blank");
+            long start=SystemClock.elapsedRealtime();
+            files.configureTables(tables);
+            LabTableInput input=selected.isEmpty()?null:files.inspect(disk,selected,revision,()->active(run));
+            if(!active(run))return;
+            running=tables.open(example?()->assets.open("desktop/lab/Stock.db.bin"):
+                    input==null||input.needsWalDecision?null:input.standalone());
+            sceneArch=running.arch;
+            if(input!=null&&input.needsWalDecision){
+                post(run,files.fromExplorer(running,input));
+                return;
+            }
+            if(example){
+                files.boundName="Stock.db";
+                Scene first=running.scene();
+                for(Scene.Control c:first.controls)if(c.kind==Scene.Kind.FIELD){
+                    running.send(first.edit(c.id,"SELECT sum(qty) AS total FROM items;"));
+                    break;
+                }
+            }else if(input!=null)files.bindSelected(input);
+            Log.i("DeskLab",id+" Table Desk source="+(example?"stock":selected.isEmpty()?"new":"explorer")+
+                    " openMs="+(SystemClock.elapsedRealtime()-start));
+            scene(run,disk);
+        }
+        private void queryDesk(int run,DeskStorage disk,JSONObject request)throws IOException,JSONException{
+            String selected=request.optString("document",""),revision=request.optString("version","");
+            if(query==null)query=dev.windeck.mac.query.QueryDeskCatalog.load(member->
+                    assets.open("desktop/lab/QueryDesk.app/"+member+(member.endsWith(".plist")?"":".bin")));
+            boolean example=selected.isEmpty();
+            if(!example&&(!selected.toLowerCase(java.util.Locale.ROOT).endsWith(".json")||revision.isEmpty()))
+                throw new IOException("Select a JSON document");
+            running=query.open(()->{
+                if(!active(run))throw new java.io.InterruptedIOException();
+                return example?assets.open("desktop/lab/Orders.json"):disk.openNote(selected,revision);
+            });
+            sceneArch=running.arch;
+            if(example){
+                Scene first=running.scene();
+                for(Scene.Control c:first.controls)if(c.kind==Scene.Kind.FIELD){
+                    running.send(first.edit(c.id,".orders|map(.qty*.price)|add"));
+                    break;
+                }
+            }
+            scene(run,disk);
+        }
         String sceneArch;
 
         Session(String id,String sample,String path){
@@ -109,6 +161,16 @@ final class DeskLab {
                     .put("detail",String.join("\n",info.libraries)+"\n\n"+String.join("\n",info.imports)));
                 return;
             }
+            // Only the built-in, separately pinned application can request its helper.
+            // A user document, even an identically named .app, is never a tool source.
+            if("TableDesk.app".equals(sample)&&path.isEmpty()){
+                if(arch==Runner.Arch.X86_64)throw new IOException("ARM64 only");
+                tableDesk(run,disk,request);return;
+            }
+            if("QueryDesk.app".equals(sample)&&path.isEmpty()){
+                if(arch==Runner.Arch.X86_64)throw new IOException("ARM64 only");
+                queryDesk(run,disk,request);return;
+            }
             String[] argv=LabMacProgram.arguments(program.name,request.optString("args",""));
             String selected=request.optString("document",""), version=request.optString("version","");
             if(sample.equals("expand")||sample.equals("unexpand")||sample.equals("xv6-cat")||sample.equals("xv6-wc")||sample.equals("bsd-colrm")){
@@ -138,7 +200,7 @@ final class DeskLab {
                 files.openSelected(running,disk,selected,version,()->active(run));
                 Log.i("DeskLab",id+" "+sample+" Explorer selection");
             }
-            if(running.pending()!=null||running.scene()!=null)sceneArch=Runner.inspect(program.image,arch).arch;
+            sceneArch=running.arch;
             scene(run,disk);
         }
         void scene(int run,DeskStorage disk)throws JSONException{
@@ -153,12 +215,19 @@ final class DeskLab {
             JSONArray controls=new JSONArray();
             for(Scene.Control c:snapshot.controls){
                 controls.put(new JSONObject().put("id",c.id).put("kind",c.kind.name()).put("text",c.text)
+                        .put("enabled",c.enabled).put("defaultAction",c.defaultAction)
                         .put("x",c.x).put("y",c.y).put("width",c.width).put("height",c.height));
             }
             String stats=sceneArch+"  ·  "+snapshot.steps+" instructions  ·  "+snapshot.revision+" events";
+            dev.windeck.mac.GuestTool.Report report=running.lastTool();
+            if(report!=null)stats+="  ·  "+(report.name==null?"Tool":report.name)+" "+report.outcome+" "+report.exitCode+
+                    "  ·  "+report.steps+" steps  ·  "+report.stdoutBytes+" B"+
+                    (report.volumeOutcome==null?"":"  ·  "+report.volumeOutcome);
             Log.i("DeskLab",id+" scene "+stats);
             JSONObject scene=event("scene",stats).put("title",snapshot.title).put("width",snapshot.width)
-                    .put("height",snapshot.height).put("controls",controls).put("revision",snapshot.revision);
+                    .put("height",snapshot.height).put("controls",controls).put("revision",snapshot.revision)
+                    .put("queryDesk","QueryDesk.app".equals(sample)&&path.isEmpty())
+                    .put("fieldLimit",snapshot.maxFieldLength);
             DocumentState doc=running.document();
             if(doc!=null){
                 scene.put("document",new JSONObject().put("editorId",doc.editorId).put("version",doc.version)
@@ -166,17 +235,47 @@ final class DeskLab {
                         .put("outcome",doc.outcome.name()).put("operation",doc.operation==null?"":doc.operation.name())
                         .put("actionsRemaining",doc.actionsRemaining).put("editsRemaining",doc.editsRemaining));
             }
+            dev.windeck.mac.BinaryDocumentState db=running.binaryDocument();
+            if(db!=null){
+                DocumentState.Receipt receipt=running.lastDocument();
+                scene.put("document",new JSONObject().put("binary",true).put("version",db.version)
+                        .put("name",files.boundName).put("dirty",db.dirty).put("completions",receipt.completions)
+                        .put("outcome",receipt.outcome.name()).put("actionsRemaining",db.actionsRemaining)
+                        .put("runsRemaining",db.runsRemaining).put("bytes",db.length)
+                        .put("canUndo",db.canUndo).put("canRedo",db.canRedo));
+                if(report!=null)Log.i("DeskLab",id+" database version="+db.version+" rev="+db.revision+
+                        " bytes="+db.length+" dirty="+db.dirty+" runs="+db.runsRemaining+
+                        " read="+report.readBytes+" wrote="+report.writtenBytes+" journals="+report.journals+
+                        " walRead="+report.walReadBytes+" walWrite="+report.walWrittenBytes+
+                        " indexMaps="+report.indexMaps);
+            }
             post(run,scene);
         }
         void document(int run,DeskStorage disk,JSONObject data)throws JSONException{
             if(running==null||running.pending()==null)return;
             dev.windeck.mac.DocumentRequest previous=running.pending();
-            JSONObject page=files.reply(running,disk,data,()->active(run));
+            // Read-only preview windows can save a result without owning an editor.
+            // Only a new confirmed WRITE invalidates the shared file index.
+            DocumentState.Receipt before=running.lastDocument();
+            final JSONObject page;
+            activeControl=data.optInt("ticket",0);
+            try{page=files.reply(running,disk,data,()->active(run));}
+            finally{activeControl=0;}
+            dev.windeck.mac.DocumentIO.Checkpoint checkpoint=files.recovered;
+            if(checkpoint!=null){
+                Log.i("DeskLab",id+" Table Desk checkpoint commits="+checkpoint.log.commits+
+                        " frames="+checkpoint.log.lastCommitFrame+" pages="+checkpoint.log.committedPages+
+                        " walRead="+checkpoint.recovery.walReadBytes+" walWrite="+checkpoint.recovery.walWrittenBytes+
+                        " indexMaps="+checkpoint.recovery.indexMaps);
+                files.recovered=null;
+            }
             if(page!=null)post(run,page);
             else if(running.pending()!=previous){
-                DocumentState doc=running.document();
-                Log.i("DeskLab",id+" document "+previous.kind+" "+(doc==null?"resumed":doc.outcome.name()));
-                if(doc!=null&&doc.binding==previous&&doc.outcome==DocumentState.Outcome.SAVED)
+                DocumentState.Receipt receipt=running.lastDocument();
+                Log.i("DeskLab",id+" document "+previous.kind+" "+(receipt==null?"resumed":receipt.outcome.name()));
+                if(receipt!=null&&(before==null||receipt.completions>before.completions)
+                        &&(receipt.outcome==DocumentState.Outcome.SAVED||receipt.outcome==DocumentState.Outcome.EXPORTED)
+                        &&receipt.operation==dev.windeck.mac.DocumentRequest.Kind.WRITE)
                     post(run,event("refresh",""));
                 scene(run,disk);
             }
@@ -186,8 +285,15 @@ final class DeskLab {
             Scene current=running.scene();
             if(current==null||current.revision!=data.getInt("revision"))return;
             int index=data.getInt("index");
+            if(index<1||index>current.controls.size()||!current.controls.get(index-1).enabled)return;
+            dev.windeck.mac.BinaryDocumentState db=running.binaryDocument();
+            if(db!=null&&db.actionsRemaining==0){scene(run,disk);return;}
             Scene.Event e=data.has("text")?current.edit(index,data.getString("text")):current.click(index);
-            running.send(e);
+            long start=SystemClock.elapsedRealtime();
+            activeControl=data.optInt("ticket",0);
+            try{running.send(e);}
+            finally{activeControl=0;}
+            if(db!=null)Log.i("DeskLab",id+" Table Desk event="+index+" ms="+(SystemClock.elapsedRealtime()-start));
             scene(run,disk);
         }
         void releaseScene(boolean finish){
@@ -252,6 +358,18 @@ final class DeskLab {
             }finally{bmp.recycle();}
         }
         void request(DeskStorage disk,JSONObject data,String action,int run)throws JSONException{
+            if("cancelTool".equals(action)){
+                dev.windeck.mac.Session app=running;
+                if(app!=null&&active(run)){
+                    dev.windeck.mac.GuestTool.Run inFlight=app.activeTool();
+                    int ticket=data.optInt("ticket",0);
+                    if(ticket>0&&activeControl==ticket){
+                        if(inFlight!=null)inFlight.cancel();
+                        else files.cancelImport();
+                    }
+                }
+                return;
+            }
             if(action.equals("choose")){
                 LabMacProgram.Dialog current=prompt;
                 if(current!=null&&active(run))current.submit(data.getInt("prompt"),data.getInt("index"),data.optString("text",""));
@@ -281,6 +399,9 @@ final class DeskLab {
                     Log.w("DeskLab",id+" stopped "+problem.getClass().getSimpleName());
                     String reason=problem instanceof IOException?"Cannot open this file. Check its location and read permission.":
                         "This program or CPU is unsupported. Try Auto or choose another program.";
+                    if(sample.equals("TableDesk.app"))
+                        reason=problem instanceof IOException?"Choose a closed SQLite backup up to 512 KiB. Stop any writer before copying.":
+                                "This database operation could not finish.";
                     if(mobile&&!path.isEmpty())reason="Unsupported or damaged lab app. Open the original files again.";
                     if(problem instanceof OutOfMemoryError)reason="Not enough memory. Close another window and try again.";
                     JSONObject failure=event("error",reason);

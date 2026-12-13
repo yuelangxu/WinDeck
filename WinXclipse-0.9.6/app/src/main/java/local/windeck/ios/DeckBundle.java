@@ -23,8 +23,9 @@ public final class DeckBundle {
     public static final int MAX_STORYBOARD_BYTES=48*1024;
     public final String name, bundleId, executableSha256;
     private final StoryLayout layout;
-    public int width(){return layout==null?DeckSession.WIDTH:layout.width;}
-    public int height(){return layout==null?DeckSession.HEIGHT:layout.height;}
+    public boolean supportsDefaults(){return ProgramProfile.CODE.equals(executableSha256);}
+    public int width(){return supportsDefaults()?ProgramProfile.WIDTH:layout==null?DeckSession.WIDTH:layout.width;}
+    public int height(){return supportsDefaults()?ProgramProfile.HEIGHT:layout==null?DeckSession.HEIGHT:layout.height;}
     public boolean hasStoryboard(){return layout!=null;}
     private final byte[] executable;
     private final boolean controls,document;
@@ -43,7 +44,7 @@ public final class DeckBundle {
     DeckBundle(Parts snapshot,String id,boolean document,StoryLayout scene) {
         layout=scene;
         name=snapshot.stem;bundleId=id;executable=snapshot.code;
-        executableSha256=digest(executable);controls=!document && scene==null;this.document=document;
+        executableSha256=digest(executable);controls=!document && scene==null && !supportsDefaults();this.document=document;
     }
     // Code review pins. Builds test these exact source-derived pairs; never learn a pin from user input.
     private static final String PANEL_INFO="37ed00fba42e3a89cd092c417e7f177eceb7264b4776fbc755b0139bdbf84cf4";
@@ -63,6 +64,14 @@ public final class DeckBundle {
         static Approved find(String s){for(Approved a:values())if(a.name.equals(s))return a;return null;}
     }
     static boolean known(String s) {return Approved.find(s)!=null;}
+    // Only the four original built-ins and two successful public CPU/drawing diagnostics.
+    // Never learn hashes from the input. Package-specific profiles always require a bundle.
+    static boolean reviewedLegacyCode(byte[] snapshot) {
+        String sha=digest(snapshot);
+        for(Approved app:Approved.values())if(app.code.equals(sha))return true;
+        return sha.equals("2f951f5d818d028be2bd1eead89618371bbe4a1a34932e002e86e10543e8719d")
+            || sha.equals("cf1237cd10c743dacc7dc1b70a64597930ccf215d931bba1f01497444cf78e69");
+    }
     static String digest(byte[] input) {
         try {
             byte[] raw=MessageDigest.getInstance("SHA-256").digest(input);
@@ -93,9 +102,22 @@ public final class DeckBundle {
         executable=program;controls=false;document=false;layout=null;
     }
     public boolean requiresResource(){return document;}
+    /** Explicit host storage. Never use external/import roots for preferences. */
+    public DeckSession newProgramSession(DeckDefaults store,boolean streaming) {
+        require(supportsDefaults() && store!=null,"PROGRAM_REQUIRED");
+        return new DeckSession(executable,store,streaming);
+    }
     public DeckSession newSession() {
+        if(supportsDefaults())return newProgramSession(DeckDefaults.memory(),false);
         require(!document,"RESOURCE_REQUIRED");
         return new DeckSession(executable,controls,null,layout);
+    }
+    /** Storyboard and program clients that copy pixels on the same worker before the next call can opt in.
+     * Each frame still has its own metadata. Its argb array is reused within this session. */
+    public DeckSession newStreamingSession() {
+        if(supportsDefaults())return newProgramSession(DeckDefaults.memory(),true);
+        require(layout!=null && !document && !controls,"STREAM_PROFILE");
+        return new DeckSession(executable,false,null,layout,true);
     }
     public DeckSession newSession(DeckResource input) {
         require(document,"UNEXPECTED_RESOURCE");

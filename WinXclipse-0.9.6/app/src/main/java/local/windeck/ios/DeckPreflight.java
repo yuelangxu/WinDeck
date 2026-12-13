@@ -58,6 +58,16 @@ public final class DeckPreflight implements AutoCloseable {
         if(p.story!=null)return story(p,policy==null?DeckCatalog.EMPTY:policy);
         Map<String,String> fields=identity(p);
         String id=fields.get("CFBundleIdentifier");
+        String info=DeckBundle.digest(p.info),code=DeckBundle.digest(p.code);
+        if(ProgramProfile.PLIST.equals(info)||ProgramProfile.CODE.equals(code)){
+            require(ProgramProfile.PLIST.equals(info)&&ProgramProfile.CODE.equals(code),"PAIR_MISMATCH");
+            boolean approved=(policy==null?DeckCatalog.EMPTY:policy).reviewed(info,code);
+            MachImage program=new MachImage(p.code,2,true);
+            new Imports(program);
+            new ObjCTypes(program);
+            require("13.0".equals(fields.get("MinimumOSVersion")),"PLIST_PLATFORM");
+            return new DeckPreflight(p,new DeckBundle(p,id,false),"PROGRAM_UI_1",approved);
+        }
         MachImage image=new MachImage(p.code);
         new Imports(image);
         require(!image.storyProfile,"APP_LAYOUT_REQUIRED");
@@ -68,20 +78,23 @@ public final class DeckPreflight implements AutoCloseable {
         return new DeckPreflight(p,new DeckBundle(p,id,image.resourceProfile),image.resourceProfile?"IMAGE_READER_1":"UI_CONTROL_1",approved);
     }
     private static DeckPreflight story(DeckBundle.Parts p,DeckCatalog policy) {
-        Map<String,String> fields=new BinaryPlist(p.info).fields();
+        BinaryPlist plist=new BinaryPlist(p.info);
+        Map<String,String> fields=plist.fields();
+        boolean modern=plist.sceneDelegate!=null;
         validate(p,fields);
-        require(fields.size()==13 && "Main".equals(fields.get("UIMainStoryboardFile")) &&
+        require(fields.size()==13 && "Main".equals(fields.get(modern?"UIApplicationSceneManifest":"UIMainStoryboardFile"))
+                && fields.containsKey("UIMainStoryboardFile")!=modern &&
                 fields.containsKey("MinimumOSVersion") &&
                 fields.containsKey("WinDeckComponentLicense") && fields.containsKey("WinDeckComponentSource"),"APP_PLIST");
         require(DeckBundle.digest(p.story).equals(fields.get("WinDeckStoryboardSHA256")),"APP_LAYOUT_HASH");
         MachImage image=new MachImage(p.code);
         new Imports(image);
         ObjCTypes types=new ObjCTypes(image);
-        require((image.chains==0?"14.0":"16.0").equals(fields.get("MinimumOSVersion")),"PLIST_PLATFORM");
+        require((image.minimum==IOS_SCENE)==modern && (modern?"16.4":image.chains==0?"14.0":"16.0").equals(fields.get("MinimumOSVersion")),"PLIST_PLATFORM");
         boolean approved=policy.reviewed(DeckBundle.digest(p.info),DeckBundle.digest(p.code));
         // XML is parsed only after authenticating the exact plist, executable and layout.
-        StoryLayout layout=approved?new StoryLayout(p.story,types):null;
-        return new DeckPreflight(p,new DeckBundle(p,fields.get("CFBundleIdentifier"),false,layout),"STORYBOARD_1",approved);
+        StoryLayout layout=approved?new StoryLayout(p.story,types,plist.sceneName,plist.sceneDelegate):null;
+        return new DeckPreflight(p,new DeckBundle(p,fields.get("CFBundleIdentifier"),false,layout),modern?"SCENE_1":"STORYBOARD_1",approved);
     }
     // Strict LF-only plistlib string dictionary subset. No XML parser, DTD access, entities or binary plist.
     private static Map<String,String> identity(DeckBundle.Parts p) {

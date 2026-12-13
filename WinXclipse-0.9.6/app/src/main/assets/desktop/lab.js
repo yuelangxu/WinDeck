@@ -2,6 +2,8 @@
 // Each guest has its own task, window, input state and reply sequence.
 window.compatibilityLab=(()=>{
   const catalog=[
+    ['TableDesk.app','Table Desk','tables','Open SQLite databases · ARM64 macOS',''],
+    ['QueryDesk.app','Query Desk','search','Query JSON with jq · ARM64 macOS',''],
     ['TabKit.app','TabKit','documents','Convert tabs and spaces',''],
     ['PocketNotes.app','Pocket Notes','notepad','Open and save UTF-8 documents',''],
     ['TextStats.app','Text Statistics','notepad','Count characters and bytes','A🌱中'],
@@ -19,7 +21,7 @@ window.compatibilityLab=(()=>{
     ['expand','Expand','run','Convert tabs to spaces','-t\n4','A\tB\n'],
     ['unexpand','Unexpand','run','Convert spaces to tabs','-t\n4','A   B\n'],
     ['duet','Duet','paint','Choose a pair of colors'],
-    ['pace','Pace','clock','Stopwatch with split times'],
+    ['pace','Pace','timer','Stopwatch with split times'],
     ['chroma','Chroma','paint','Mix three color channels'],
     ['panel','Touch Panel','settings','Tap the switch'],
     ['clip','Clipping Test','paint','View clipped shapes']
@@ -45,7 +47,7 @@ window.compatibilityLab=(()=>{
     spawn(id);
   }
   function openDocument(file,program){
-    if(!['PocketNotes.app','TabKit.app','xv6-wc'].includes(program)||!file?.path||!file.version||file.dir||file.token)return;
+    if(!['PocketNotes.app','TabKit.app','QueryDesk.app','TableDesk.app','xv6-wc'].includes(program)||!file?.path||!file.version||file.dir||file.token)return;
     const item=catalog.find(e=>e[0]===program);
     launch([program,item[1]+' – '+file.name,...item.slice(2)],'',file);
   }
@@ -55,7 +57,7 @@ window.compatibilityLab=(()=>{
   }
   function openBundle(file,mac=false){
     if(!file||!file.path)return;
-    if(!mac&&['Basic','Temperature','Pressure','Rating','Track','Meter','PixelDesk','Duet','Pace','Chroma','Panel'].some(name=>file.name===name+'.app')){deskIos.open(file);return}
+    if(!mac&&['Basic','Temperature','Pressure','Tip','HydrateMate','Rating','Track','Meter','PixelDesk','Duet','Pace','Chroma','Panel'].some(name=>file.name===name+'.app')){deskIos.open(file);return}
     launch(['',file.name||file.path.split('/').pop(),'app','External application',''],file.path);
   }
   function home(client){
@@ -66,13 +68,15 @@ window.compatibilityLab=(()=>{
       const title=documentName?name+' · '+documentName:name;
       const tile=button('',()=>call('ios',JSON.stringify({action:'sample',name,document:documentName||''})),'wd-lab-item',title);
       tile.dataset.program=title;
-      tile.append(pic(icon),box('span','',node('b','',title),node('small','',detail)));
+      tile.append(pic(window.desktopArt?.picture(name,icon)||icon),box('span','',node('b','',title),node('small','',detail)));
       items.append(tile)
     }
     category('iOS applications');
     sample('Basic','app','Calculator with a number pad');
     sample('Pressure','monitor','Convert pressure units');
     sample('Temperature','test','Celsius and Fahrenheit');
+    sample('Tip','app','Split a bill with a tip');
+    sample('HydrateMate','app','Water log saved locally · no reminders');
     for(const name of ['Rating','Track','Meter'])sample(name,'settings','Interactive controls');
     for(const name of ['Beacon','Orbit','Six','One'])sample('PixelDesk','paint','Read a QOI image',name);
     for(const [index,entry] of catalog.entries()){
@@ -190,28 +194,46 @@ window.compatibilityLab=(()=>{
     const stdin=node('textarea','wd-arguments');
     stdin.value=s.stdin||'';stdin.hidden=true;stdin.rows=3;stdin.maxLength=8192;
     stdin.placeholder='Standard input';stdin.setAttribute('aria-label','Standard input');
-    const start=inspect=>{
+    const start=(inspect,blank=false,discard=false)=>{
       if(new TextEncoder().encode(stdin.value).length>8192){hint('Use up to 8192 UTF-8 bytes.');return}
       if(args.value.split('\n').length>32){hint('Use up to 32 arguments.');return}
       const draft=syncEditor(s);
       if(s.choosing||s.confirming||draft?.busy||draft?.composing){
         cpu.value=s.cpu||'AUTO';hint('Finish the current action first.');return
       }
-      if(s.dirty&&!confirm('Discard unsaved changes?')){cpu.value=s.cpu||'AUTO';return}
+      if(s.dirty&&!discard){
+        const before=s.run,content=s.draftText;
+        s.confirming=true;
+        window.deskDialogs.show({kind:'question',title:s.baseName||s.name,heading:'Discard unsaved changes?',
+          text:'Your saved file will stay unchanged.',approve:'Discard',icon:'documents',action:yes=>{
+            s.confirming=false;
+            if(windows.get(id)!==s||s.run!==before)return;
+            syncEditor(s);
+            if(yes&&s.draftText===content)start(inspect,blank,true);
+            else cpu.value=s.cpu||'AUTO'
+          }});
+        return
+      }
       s.cpu=cpu.value;caption(s,s.name);s.baseName='';s.doc=null;s.draftText=null;s.waitingClose=false;s.closeAfter=null;
       s.dirty=false;s.fileName='';s.delay=-1;
       clearTimeout(s.timer);stdin.hidden=true;
       s.run++;args.hidden=true;s.image=null;s.pending=[];s.painting=false;
       s.stage.replaceChildren(node('p','',inspect?'Reading the file…':'Starting…'));
       s.footer.textContent=s.sample||s.name;
-      command(s,inspect?'inspect':'run',{path:s.path,sample:s.sample,arch:cpu.value,args:args.value,stdin:stdin.value,document:s.documentFile?.path,version:s.documentFile?.version,seed:s.seed??undefined});
+      command(s,inspect?'inspect':'run',{blank:blank||undefined,path:s.path,sample:s.sample,arch:cpu.value,args:args.value,stdin:stdin.value,document:blank?undefined:s.documentFile?.path,version:blank?undefined:s.documentFile?.version,seed:s.seed??undefined});
     };
     const run=button(s.mobile?'Restart':'Run',()=>start(false),'wd-run');
     if(!s.mobile){
       cpu.onchange=()=>start(true);
       const options=button('Arguments',()=>{stdin.hidden=true;args.hidden=!args.hidden;if(!args.hidden)args.focus()});
       if(s.path)run.disabled=true;
-      bar.append(cpu,run,button('Inspect',()=>start(true)),options);
+      if(s.sample==='QueryDesk.app'||s.sample==='TableDesk.app'){
+        const db=s.sample==='TableDesk.app';
+        cpu.value='ARM64';run.textContent=db?(s.documentFile?'Reopen original':'Stock sample'):'Reset';
+        bar.append(run);
+        if(db)bar.append(button('New database',()=>start(false,true)));
+        bar.append(button('Stop query',()=>command(s,'cancelTool',{ticket:s.ticket||0})));
+      }else bar.append(cpu,run,button('Inspect',()=>start(true)),options);
       if(s.stdin!==undefined&&!s.documentFile)bar.append(button('Input',()=>{
         args.hidden=true;stdin.hidden=!stdin.hidden;if(!stdin.hidden)stdin.focus()
       }));
@@ -314,16 +336,44 @@ window.compatibilityLab=(()=>{
   }
   function showFiles(s,o){
     const chooser=node('div','wd-chooser'),nav=node('div','wd-folders'),items=node('div','wd-choices'),
-      bar=node('div','wd-filebar'),field=node('input');
+      bar=node(o.save?'form':'div','wd-filebar'),field=node('input');
     const send=(pick,index=-1)=>{
       if(chooser.parentElement!==s.stage||chooser.inert)return;
       const name=field.value.trim();
       if(pick==='save'&&!name){field.focus();return}
       s.fileName=name;
       chooser.inert=true;
-      command(s,'document',{prompt:o.prompt,pick,index,name});
+      s.ticket=(s.ticket||0)+1;
+      if(pick==='checkpoint'||pick==='recover')s.footer.textContent='Verifying the backup and checking database integrity…';
+      else if(pick==='select'&&o.table)s.footer.textContent='Reading the selected snapshot…';
+      command(s,'document',{prompt:o.prompt,pick,index,name,ticket:s.ticket});
     };
-    const title=o.save?'Save As':'Open';
+    if(['DECIDE','SINGLE','PAIR'].includes(o.step)){
+      const pair=o.step==='PAIR',first=o.step==='DECIDE';
+      const cancel=button('Cancel',()=>send('cancel'));
+      const card=node('div','wd-db-question');
+      chooser.classList.add('wd-backup');
+      card.append(pic('documents'),node('h3','',first?'Open a WAL database':pair?'Recover this backup?':'Open without a log?'),
+        node('strong','wd-db-file',o.name));
+      if(pair)card.append(node('strong','wd-db-file',o.log));
+      card.append(node('p','',first?
+        'SQLite can keep recent changes in a separate write-ahead log (WAL). Choose the log from the same closed backup as this database.':
+        pair?'Confirm both files came from the same backup after writing stopped. A valid log can still belong to another database. Recovery opens a new copy.':
+        'Continue only if all changes were written back to the database before it was closed. A missing log can mean missing records.'));
+      if(first){
+        bar.append(button('Choose WAL…',()=>send('chooseLog'),'wd-run'));
+        if(o.canOpenAlone)bar.append(button('Already checkpointed…',()=>send('single')));
+      }else{
+        bar.append(button(pair?'Recover copy':'Open checkpointed copy',()=>send(pair?'recover':'checkpoint'),'wd-run'),
+          button('Back',()=>send('before')));
+      }
+      bar.append(cancel);card.append(bar);chooser.append(card);
+      s.stage.replaceChildren(chooser);cancel.focus({preventScroll:true});
+      s.footer.textContent=o.text||'The source files stay unchanged.';
+      return;
+    }
+    const title=o.save?'Save As':'Open',suffix=o.extension||'txt';
+    if(s.pendingType!==suffix){s.fileName='';s.pendingType=suffix}
     nav.append(button('Computer',()=>send('computer')),button('Documents',()=>send('documents')),
       button('Desktop',()=>send('desktop')),button('Downloads',()=>send('downloads')));
     const up=button('↑',()=>send('up'),'','Up one folder');up.disabled=o.root;
@@ -337,17 +387,32 @@ window.compatibilityLab=(()=>{
         node('small','',row.dir?'Folder':row.size+' B'));
       items.append(choose);
     }
-    if(!o.items.length)items.append(node('p','','No text documents in this folder.'));
+    if(!o.items.length)items.append(node('p','',o.save?'No matching files in this folder.':o.step==='LOG'?'No WAL snapshots here.':o.binary?'No database files in this folder.':'No matching files in this folder.'));
     if(o.save){
-      field.type='text';field.maxLength=128;field.placeholder='File name (.txt)';
+      field.type='text';field.maxLength=128;field.placeholder='File name (.'+suffix+')';
       field.autocomplete='off';field.value=s.fileName||'';field.setAttribute('aria-label','File name');
-      const save=button(title,()=>send('save'),'wd-run');save.disabled=!o.writable;
-      field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save.click()};
+      const save=button(title,e=>{e?.preventDefault?.();send('save')},'wd-run');save.disabled=!o.writable;
+      field.enterKeyHint='done';field.autocapitalize='none';field.spellcheck=false;
+      field.setAttribute('autocorrect','off');
+      save.type='submit';
+      bar.onsubmit=e=>{e.preventDefault();if(!save.disabled)send('save')};
+      field.onkeydown=e=>{
+        if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();save.click()}
+      };
       bar.append(field,save);
-    }else bar.append(node('span','','Select a text file to open it.'));
-    bar.append(button('Cancel',()=>send('cancel')));
-    chooser.append(nav,path,items,bar);s.stage.replaceChildren(chooser);
-    s.footer.textContent=o.text||title+'  ·  UTF-8  ·  8 KiB maximum'+(o.save?'  ·  New files only':'');
+    }else bar.append(node('span','',o.step==='LOG'?'Matching .wal or -wal file':o.table?'SQLite backup, ZIP or zlib':o.binary?'Select a closed SQLite database.':'Select a text file to open it.' ));
+    const cancel=button('Cancel',()=>send('cancel'));cancel.type='button';bar.append(cancel);
+    // Keep the field above the split soft keyboard, even with adjustNothing.
+    // Stable placement also avoids moving the Save button under a held finger.
+    if(o.save){
+      chooser.classList.add('wd-saving');
+      chooser.append(nav,path,bar);
+      if(o.text)chooser.append(node('div','wd-file-error',o.text));
+      chooser.append(items);
+    }else chooser.append(nav,path,items,bar);
+    s.stage.replaceChildren(chooser);
+    s.footer.textContent=o.text||(o.step==='LOG'?'Choose a log for '+o.source+'  ·  1 MiB maximum':title+'  ·  '+
+      (o.export?suffix.toUpperCase():o.binary?'SQLite':'UTF-8')+(o.binary?'  ·  512 KiB maximum':'  ·  8 KiB maximum')+(o.save?'  ·  New files only':''));
   }
   function update(o){
     const s=windows.get(o.window);if(!s||s.run!==o.run||!s.stage?.isConnected)return;
@@ -364,11 +429,22 @@ window.compatibilityLab=(()=>{
         s.doc=o.document;s.dirty=s.doc.dirty;s.draftText=editor.text;
         s.baseName=(o.title||s.name)+(s.doc.name?' – '+s.doc.name:'');
         if(s.doc.outcome==='SAVED')s.fileName='';
+      }else if(o.document?.binary){
+        s.doc=o.document;s.dirty=s.doc.dirty;s.draftText=null;
+        s.baseName='Table Desk'+(s.doc.name?' – '+s.doc.name:'');
+        if(['SAVED','EXPORTED'].includes(s.doc.outcome))s.fileName='';
       }
-      s.footer.textContent=o.text;
+      s.footer.textContent=o.document?.binary?
+        (o.document.dirty?'Unsaved changes':'Private copy')+'  ·  '+o.document.runsRemaining+' runs left':
+        o.queryDesk?'Read-only input  ·  UTF-8':o.text;
+      s.footer.title=o.text;
       const current=s.run;
       window.labScene.render(stage,o,e=>{
-        if(windows.get(s.id)===s&&current===s.run)command(s,'control',e);
+        if(windows.get(s.id)===s&&current===s.run){
+          s.ticket=(s.ticket||0)+1;
+          if((o.document?.binary||o.queryDesk)&&e.text===undefined)s.footer.textContent='Working…';
+          command(s,'control',{...e,ticket:s.ticket});
+        }
       });
       const draft=syncEditor(s);
       if(s.closeAfter!=null&&s.doc&&s.doc.completions>s.closeAfter){
@@ -426,5 +502,9 @@ window.compatibilityLab=(()=>{
     const trace=node('details');trace.append(node('summary','','API calls'),node('pre','wd-lab-code',o.detail||'(None)'));
     stage.append(trace);s.footer.textContent=o.summary;
   }
-  return {openBundle,openVerified,openDocument,mount,stop,canClose,update,dirty:id=>!!windows.get(id)?.dirty};
+  function openProgram(id){
+    const app=catalog.find(row=>row[0]===id&&id.endsWith('.app'));
+    if(app)launch(app);else hint('This macOS application is unavailable.');
+  }
+  return {openProgram,openBundle,openVerified,openDocument,mount,stop,canClose,update,dirty:id=>!!windows.get(id)?.dirty};
 })();

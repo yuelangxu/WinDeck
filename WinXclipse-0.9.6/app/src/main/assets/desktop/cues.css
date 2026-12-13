@@ -1,0 +1,25 @@
+/* Only the Sound page uses these rows. */
+.cp .wd-extra-cues{display:flex;gap:8px;align-items:center;min-height:36px;padding:6px 4px;font-size:inherit;color:inherit}
+.cp .wd-extra-cues input{flex:0 0 auto;width:17px;height:17px;margin:0}
+.cp .wd-extra-cues span,.cp .wd-cues small{min-width:0;overflow-wrap:anywhere}
+.cp .wd-cues select{min-width:0;max-width:100%;text-overflow:ellipsis}
+.cp .wd-cues select,.cp .wd-cues button{min-height:31px}
+.cp .wd-cues input{min-width:56px;max-width:min(300px,100%)}
+.cp .wd-cues button:disabled{opacity:.55}
+.cp .wd-cues+.wd-cues{border-top:none}
+.wd-mac .cp .wd-cues{color:var(--fg);background:var(--stripe);border-color:var(--line)}
+.wd-mac .cp .wd-cues small{color:var(--muted)}
+.wd-mac .cp .wd-cues:first-of-type{border-radius:10px 10px 0 0}
+.wd-mac .cp .wd-cues+.wd-cues{border-radius:0 0 10px 10px}
+.wd-mac .cp .wd-cues select{background-color:var(--paper);background-image:none;color:var(--fg);border-color:var(--line);border-radius:7px}
+.wd-mac .cp :is(.wd-cues,.wd-extra-cues) input{accent-color:var(--hot)}
+body[data-mac-style=leopard] .cp .wd-cues{background:linear-gradient(#fafafa,#eee);color:#151515}
+body[data-mac-style=leopard] .cp .wd-cues select{background:#fff;color:#222}
+body.classic .cp .wd-cues{background:inherit;color:inherit;border:1px inset #eee}
+body.classic .cp .wd-cues select{background:#fff;border:2px inset #fff;border-radius:0;color:#000}
+body.xp:not(.classic) .cp .wd-cues select{background:white;border:1px solid #7f9db9;border-radius:0}
+@container control (max-width:460px){
+ .cp .wd-cues{padding:6px;gap:6px}
+ .cp .wd-cues select{flex:1 1 140px}
+ .cp .wd-cues input{flex-basis:90px}
+}

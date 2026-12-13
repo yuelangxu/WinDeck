@@ -1,0 +1,25 @@
+#windows .wd-job {display:flex;align-items:center;gap:12px;min-width:0;padding:10px 6px;border-bottom:1px solid #849fb733}
+#windows .wd-job img {width:32px;height:32px;object-fit:contain}
+#windows .wd-job>div {flex:1;min-width:0;overflow-wrap:anywhere}
+#windows .wd-job small {display:block;font-size:13px;margin-top:3px;color:#4c6275}
+#windows .wd-job button {min-height:36px}
+#windows .open-queue {display:block;border:0;background:none;color:#145da5;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-top:5px;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+@container wd-launch (max-height:118px) or (max-width:248px){#windows .open-queue {display:none}}
+#windows .wd-owned-status {display:block;position:sticky;bottom:0;width:100%;height:32px;padding:3px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#e7f3ff;color:#154c77;text-align:left;border:1px solid #a4c2dc}
+#windows .wd-platforms {display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;min-width:0}
+#windows .wd-platforms button {min-height:32px;padding:2px 10px;border:1px solid transparent;border-radius:3px;color:inherit;background:transparent;font-size:13px}
+#windows .wd-platforms button:hover,#windows .wd-platforms button[aria-pressed=true] {border-color:#8dbce5;background:#cfe9fc;color:#103556}
+#windows .wd-platform-list {padding:0 6px 8px}
+#windows .wd-platform-list .list {min-width:0}
+#windows .wd-platform-list .item span {white-space:normal;overflow-wrap:anywhere}
+
+
+/* A matching Wine app opened while its workspace was behind other work.
+   Keep this on the task button, never over the active document. */
+#tasks button.wd-attention,.mac-dock-item.wd-attention{
+ box-shadow:inset 0 -3px #e99317,inset 0 0 0 1px #e99317!important;
+ background-color:rgba(255,181,57,.38)!important
+}
+@media(forced-colors:active){
+ #tasks button.wd-attention,.mac-dock-item.wd-attention{outline:2px solid Highlight;outline-offset:-3px}
+}

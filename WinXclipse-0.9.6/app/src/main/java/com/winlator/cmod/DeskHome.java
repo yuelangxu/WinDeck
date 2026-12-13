@@ -14,7 +14,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -68,7 +67,7 @@ final class DeskHome extends FrameLayout {
     };
 
     static boolean enabled(Activity activity){
-        SharedPreferences p=DeckEngine.prefs(activity);
+        SharedPreferences p=DeskWorkspace.prefs(activity);
         return p.getBoolean("nativeBar",true)&&!p.getBoolean("customWall",false)&&"aero".equals(p.getString("skin","aero"))
                 &&"aero".equals(p.getString("wall","aero"))
                 &&activity.getResources().getConfiguration().screenWidthDp>=300;
@@ -78,7 +77,7 @@ final class DeskHome extends FrameLayout {
     static DeskHomeModel load(Activity a,DeskCatalog catalog){
         try(InputStream in=a.getAssets().open("desktop/desktop.json");
             Scanner sc=new Scanner(in,"UTF-8").useDelimiter("\\A")){
-            SharedPreferences p=DeckEngine.prefs(a);
+            SharedPreferences p=DeskWorkspace.prefs(a);
             JSONObject manifest=new JSONObject(sc.next());
             DeskStorage storage=new DeskStorage(a);
             JSONObject folder=storage.handle(new JSONObject().put("op","list").put("path","desktop"));
@@ -96,7 +95,7 @@ final class DeskHome extends FrameLayout {
         super(owner.a());
         this.owner=owner;
         density=getResources().getDisplayMetrics().density;
-        prefs=DeckEngine.prefs(getContext());
+        prefs=DeskWorkspace.prefs(getContext());
         setBackgroundColor(DeskBackdrop.BASE);
         setFocusableInTouchMode(true);
         sounds=new DeskSounds(getContext());
@@ -274,7 +273,8 @@ final class DeskHome extends FrameLayout {
         Log.i(TAG,why);submit(new JSONObject(),"Desktop");
     }
     private void failure(){
-        Toast.makeText(getContext(),"This item is no longer available.",Toast.LENGTH_SHORT).show();
+        if(!closed && getContext() instanceof Activity)
+            DeskPrompt.message((Activity)getContext(),"Desktop","This item is no longer available.");
     }
 
     // Preparation is demand-driven. The live WebView is inserted beneath this
@@ -294,11 +294,12 @@ final class DeskHome extends FrameLayout {
                     new int[]{0xf737638b,0xf5153558});
             background.setCornerRadius(dp(4));background.setStroke(dp(1),0xbbadccdf);notice.setBackground(background);
             LayoutParams lp=new LayoutParams(-2,dp(37),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-            lp.bottomMargin=dp(56);notice.setVisibility(GONE);addView(notice,lp);
+            lp.bottomMargin=dp(5);notice.setVisibility(GONE);addView(notice,lp);
             notice.setOnClickListener(v->cancel());
         }
-        notice.setText("Opening "+title+"…    Cancel");
-        removeCallbacks(showWait);postDelayed(showWait,220);
+        notice.setText(title+"    ·    Cancel");
+        notice.setContentDescription("Cancel opening "+title);
+        removeCallbacks(showWait);postDelayed(showWait,650);
         if(!submitted){
             submitted=true;
             removeCallbacks(startupLimit);

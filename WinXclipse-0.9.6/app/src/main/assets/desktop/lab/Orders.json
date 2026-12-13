@@ -1,0 +1,7 @@
+{
+  "orders": [
+    {"city":"Osaka", "item":"Tea", "qty":2, "price":8.50},
+    {"city":"Lima", "item":"Coffee", "qty":1, "price":14},
+    {"city":"Osaka", "item":"Paper", "qty":4, "price":3.25}
+  ]
+}

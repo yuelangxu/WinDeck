@@ -115,14 +115,16 @@ window.createMacFinder=(e,kit)=>{
    panel.append(side,head);head.append(searchBox);
    panel.classList.toggle('mac-no-side',sideHidden);
    searchBox.querySelector('.mac-symbol')?.remove();searchBox.prepend(sym('magnifyingglass'));
-   win.shellTask={name:'Finder',icon:'computer'}
+   win.shellTask={name:'Finder',icon:'computer'};
+   frame() // Async mount can change the Leopard caption height.
  }
  function detach(){
    if(!mounted)return;
    mounted=readyAddress=false;win.el.classList.remove('mac-finder');
    panel.classList.remove('mac-no-side','mac-finding','fx-show-side');
    searchBox.querySelector('.mac-symbol')?.remove();nav.append(searchBox);head.remove();side.remove();
-   delete win.shellTask
+   delete win.shellTask;
+   frame()
  }
  function update(){
    if(!active()||!isAlive()){detach();return false}
@@ -170,6 +172,7 @@ window.createMacFinder=(e,kit)=>{
      command('New Folder',s.canAdd,()=>e.nameForm('mkdir'),'⇧⌘N');
      command('New Text Document',s.canAdd,()=>e.nameForm('create'));line();
      command(s.trash?'Put Back':'Open',a,()=>e.openItem(a),'↵');
+     command('Open With…',a&&!a.root&&!s.trash&&(!a.dir||/\.app$/i.test(a.name)),()=>workspace.openPath(a,true));
      command('Quick Look',canPreview(s),quick,'Space');command('Get Info',a,()=>e.properties(a),'⌘I');
      line();command('Rename…',s.canWrite,()=>e.nameForm('rename'),'F2');
      if(s.trash)command('Empty Trash…',s.listing?.items.length,workspace.empty);

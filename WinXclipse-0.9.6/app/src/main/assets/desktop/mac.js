@@ -514,7 +514,8 @@ window.macShell=(()=>{
    }
    for(const b of dock.querySelectorAll('button')){
      const id=b.dataset.app;
-     b.classList.toggle('running',wins.has(id));b.classList.toggle('is-active',topId===id)
+     b.classList.toggle('running',wins.has(id));b.classList.toggle('is-active',topId===id);
+     b.classList.toggle('wd-attention',topId!==id&&!!wins.get(id)?.attention)
    }
    if(shown==='overview')renderOverview(pop);
    widgets.system()
@@ -640,7 +641,9 @@ window.macShell=(()=>{
        const track=node('input');track.type='range';track.dataset.slider=key;track.setAttribute('aria-label',title);
        const amount=node('span');
        track.oninput=()=>{amount.textContent=Math.round(100*(+track.value-+track.min)/Math.max(1,+track.max-+track.min))+'%'};
-       track.onchange=()=>{if(!track.disabled)call('setting',key+'='+track.value)};
+       track.onchange=()=>{if(track.disabled)return;
+         if(key==='volume')window.deskCues?.volume(track.value);
+         call('setting',key+'='+track.value)};
        p.append(box('div','mac-slider',box('div','',button(title,()=>open(key==='volume'?'volume':'display')),amount),box('label','',sym(symbol),track)))
      }
      p.append(button('System Settings…',()=>open('panel'),'mac-link'),button('Show Desktop',showDesktop,'mac-link'));refreshControls();call('readControls')

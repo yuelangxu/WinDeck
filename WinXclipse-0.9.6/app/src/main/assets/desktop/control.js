@@ -20,8 +20,18 @@ window.control = (() => {
   const level=s=>s.volumeMax>s.volumeMin && known(s.volume)
       ? Math.round(100*(s.volume-s.volumeMin)/(s.volumeMax-s.volumeMin))+'%' : 'Unavailable';
   const brightness=s=>known(s.brightness) ? s.brightness+'%' : 'Device default';
+  function power(){
+    const raw=state.battery;
+    if(!Number.isFinite(raw)||raw<0||raw>100)return {level:null,mode:'unknown',label:'',text:'Unavailable',title:'Battery unavailable'};
+    const level=Math.round(raw),external=state.plugged===true||(state.plugged==null&&state.charging===true);
+    const mode=!external?'battery':level===100?'full':state.charging===true?'charging':'plugged';
+    const label=mode==='full'?'Fully charged':mode==='charging'?'Charging':mode==='plugged'?'Plugged in':'';
+    const text=level+'%'+(label?' · '+label:'');
+    return {level,mode,label,text,title:'Battery '+text}
+  }
+  const batteryLine=()=>power().text;
   const device=s=>[s.device||state.model,(s.android||state.android)?'Android '+(s.android||state.android):'',
-    known(state.battery)?'Battery '+state.battery+'%':''].filter(Boolean).join('   ·   ');
+    power().level!==null?power().title:''].filter(Boolean).join('   ·   ');
   function accept(o){
     if(!o || typeof o!=='object')return;
     system=o;
@@ -58,6 +68,7 @@ window.control = (() => {
     function bind(fn){bindings.push(fn);}
     function dynamic(fn,cls=''){
       const n=node('span',cls);
+      if(fn===device||fn===batteryLine)n.dataset.power=fn===device?'device':'level';
       bind(s=>n.textContent=fn(s));return n;
     }
     function go(key){
@@ -139,6 +150,7 @@ window.control = (() => {
       track.onchange=()=>{
         const n=Number(track.value);
         editing=false;
+        if(audio)window.deskCues?.volume(n);
         if(sent!==n)write(key,n);
         sent=undefined;read();
       };
@@ -168,13 +180,24 @@ window.control = (() => {
       });
       const scheme=node('select'),sample=node('select'),level=node('input'),label=node('span'),source=node('small');
       scheme.setAttribute('aria-label','Sound scheme');sample.setAttribute('aria-label','Program event');
-      for(const [id,name] of [['auto','Windows sounds if available'],['builtin','WinDeck'],['off','No sounds']]){
+      for(const [id,name] of [['auto','Theme + personal sounds'],['builtin','Theme sounds'],['off','No sounds']]){
         const opt=node('option','',name);opt.value=id;scheme.append(opt)
       }
-      for(const [id,name] of [['notify','Notification'],['startup','Start WinDeck'],['logoff','Shut down'],['menu','Menu popup'],['navigate','Start navigation'],['recycle','Recycle Bin'],['error','Error']]){
-        const opt=node('option','',name);opt.value=id;sample.append(opt)
+      for(const [id,name] of deskCues.events){
+        const text=window.macShell?.active()?name:name.replace('Trash','Recycle Bin');
+        const opt=node('option','',text);opt.value=id;sample.append(opt)
       }
-      const test=button('Test',()=>call('cue',sample.value),'cp-command');
+      sample.value='notify';
+      const fast=node('input');
+      fast.type='checkbox';
+      fast.onchange=()=>call('wineAudioFast',fast.checked?'1':'0');
+      const fastRow=box('label','wd-extra-cues',fast,node('span','','Low-latency audio for Windows apps (experimental)'));
+      const fastInfo=node('p','cp-note','Uses 48 kHz when supported. Close all Windows apps and reopen them to apply. Turn this off if sound breaks up.');
+      const extras=node('input');
+      extras.type='checkbox';
+      extras.onchange=()=>call('eventSound',extras.checked?'extras-on':'extras-off');
+      const check=box('label','wd-extra-cues',extras,node('span','','Extra window and menu sounds'));
+      const test=button('Test',()=>call('testCue',sample.value),'cp-command');
       scheme.onchange=()=>call('eventSound',scheme.value);
       level.type='range';level.min=0;level.max=100;level.setAttribute('aria-label','Event sound level');
       level.oninput=()=>label.textContent=level.value+'%';
@@ -182,11 +205,17 @@ window.control = (() => {
       bind(()=>{
         scheme.value=state.soundScheme||'auto';
         if(document.activeElement!==level){level.value=state.soundLevel??65;label.textContent=level.value+'%'}
-        test.disabled=sample.disabled=level.disabled=scheme.value==='off';
-        source.textContent=scheme.value==='off'?'Desktop events are silent.':state.soundPersonal?'Using Music / WinDeck Sounds.':'Using built-in WinDeck sounds.';
+        fast.checked=!!state.wineAudioFast;
+        extras.checked=!!state.soundExtras;
+        extras.disabled=level.disabled=scheme.value==='off';
+        test.disabled=sample.disabled=level.disabled||Number(level.value)===0;
+        const profile=deskCues.profile();
+        source.textContent=scheme.value==='off'||Number(level.value)===0?'Desktop events are silent.':
+          profile+(state.soundPersonal?' · Music / WinDeck Sounds':' · Built-in sounds');
       });
       p.append(slider('volume','Media volume'),mute,heading('Program events'),
-        box('div','wd-cues',scheme,level,label,source),box('div','wd-cues',sample,test),heading('Playback'),
+        box('div','wd-cues',scheme,level,label,source),box('div','wd-cues',sample,test),check,
+        heading('Windows playback'),fastRow,fastInfo,heading('Media volume'),
         dynamic(s=>s.volumeFixed?'This device controls the output volume.':
           'Changes affect apps and games using Android media audio.','cp-note'));
     }
@@ -234,6 +263,7 @@ window.control = (() => {
     function storage(p){
       p.append(fact('Device',s=>s.device||state.model||'Unavailable'),
         fact('Android',s=>[s.android||state.android,s.sdk?'API '+s.sdk:''].filter(Boolean).join(' · ')),
+        fact('Battery',batteryLine),
         capacity('Internal storage','storageTotal','storageFree'),capacity('Memory','ramTotal','ramFree'),
         link('computer','Browse drives and folders'));
     }
@@ -270,7 +300,7 @@ window.control = (() => {
       if(id==='panel')categories();
       else{
         const aside=node('aside','cp-side'), p=node('section','cp-detail');
-        aside.append(link('panel','Control Panel Home','cp-link cp-top'));
+        aside.append(link('panel',window.win11?.active()?'Settings Home':'Control Panel Home','cp-link cp-top'));
         for(const key of ['volume','display','wifi','bluetooth','storage','settings']){
           const b=link(key);
           if(key===id)b.setAttribute('aria-current','page');
@@ -286,9 +316,13 @@ window.control = (() => {
       }
       root.querySelector('.mac-settings-side')?.remove();
       const mac=window.macShell?.active();
-      const name=mac?'System Settings':'Control Panel';
+      const name=mac?'System Settings':window.win11?.active()?'Settings':'Control Panel';
+      if(window.win11?.active()||crumb.title==='Settings Home'){
+        crumb.title=window.win11?.active()?'Settings Home':'Control Panel Home';crumb.setAttribute('aria-label',crumb.title)
+      }
       crumb.querySelector('span').textContent=name;input.placeholder='Search '+name;input.setAttribute('aria-label',input.placeholder);
       if(mac)macShell.settings(root,go,id);
+      window.win11?.sidebar(root,go,id);
       sync();
     }
     input.oninput=()=>{query=input.value.trim().toLowerCase();render();};
@@ -300,5 +334,10 @@ window.control = (() => {
     current={client,root,sync,go,render};
     render();read();
   }
-  return {mount,update:accept,restyle:()=>{if(current?.root.isConnected)current.render()},sounds:()=>current?.sync()};
+  function powerChanged(){
+    if(!current?.root.isConnected)return;
+    for(const el of current.root.querySelectorAll('[data-power]'))
+      el.textContent=el.dataset.power==='device'?device(system):batteryLine()
+  }
+  return {mount,power,powerChanged,update:accept,restyle:()=>{if(current?.root.isConnected)current.render()},sounds:()=>current?.sync()};
 })();

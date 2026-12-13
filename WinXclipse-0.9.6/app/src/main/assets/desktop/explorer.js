@@ -2,6 +2,17 @@
 // One Explorer per desktop, sharing the same asynchronous Android file bridge.
 window.explorer = (() => {
   let current, sequence = 0, undo, after;
+  function watchFolder(path){
+    if(typeof Desk!=='undefined'&&typeof Desk.watchFolder==='function')Desk.watchFolder(path)
+  }
+  const pointing=new Set();
+  document.addEventListener('pointerdown',e=>{
+    if(e.target.closest?.('.fx'))pointing.add(e.pointerId)
+  },true);
+  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+    if(pointing.delete(e.pointerId))current?.released()
+  },true);
+  window.addEventListener('blur',()=>{pointing.clear();current?.released()});
   const locations = new Map([
     ['', ['Computer','computer']], ['libraries',['Libraries','library']],['favorites',['Favorites','folder']],
     ['desktop',['Desktop','folder']],['system',['Local Disk (C:)','disk']], ['library', ['Library (D:)','disk']],
@@ -39,7 +50,8 @@ window.explorer = (() => {
     s=s.replace(/^\/sdcard(?=\/|$)/i,'Android storage');
     const parts=s.split(/\/+/),first=parts[0].toLowerCase();
     let root;
-    if(aliases.has(first)){root=aliases.get(first);parts.shift()}
+    if(window.win11?.active()&&(first==='this pc'||first==='home')){root=first==='home'?'favorites':'';parts.shift()}
+    else if(aliases.has(first)){root=aliases.get(first);parts.shift()}
     else if(names.has(base.split('/')[0])){
       root=s.startsWith('/')?base.split('/')[0]:base;
     }else return null;
@@ -57,12 +69,14 @@ window.explorer = (() => {
   const labCandidate = item => !item.root && !item.locked && !item.token &&
     (item.dir ? /\.app$/i : /\.(?:mach-?o|app\.zip)$/i).test(item.name);
   const reads = new Set(['roots','list','trashList','stat','read','linuxInfo']);
-  const runnable = item => !item.dir && /\.(exe|msi|apk|aexe)$/i.test(item.name);
+  const runnable = item => !item.dir && /\.(exe|msi|apk|xapk|apkx|apkm|apks|aexe)$/i.test(item.name);
   const textFile = item => !item.dir && /(?:\.(txt|ini|conf|log|cfg|json|xml|md|csv|bat|cmd|js|html|css|yaml|yml|reg|nfo)|^readme|^license)$/i.test(item.name);
   function graphic(item) {
-    if(item.dir) return folderIcon(item.path);
+    if(item.dir) return item.bundle?'app':folderIcon(item.path);
+    const art=window.desktopArt?.file(item.path);
+    if(art)return art;
     const type = ext(item);
-    if(['exe','apk','aexe','msi','com','wdl','deb','ipa','pkg','dmg','appimage','macho','mach-o'].includes(type)) return 'app';
+    if(['exe','apk','xapk','apkx','apkm','apks','aexe','lexe','macexe','iosexe','msi','com','wdl','deb','ipa','pkg','dmg','appimage','macho','mach-o'].includes(type)) return 'app';
     if(['zip','rar','7z','tar','gz'].includes(type)) return 'archive';
     if(['png','gif','bmp','jpg','jpeg','webp'].includes(type)) return 'wallpaper';
     if(['mp3','wav','flac','ogg','m4a'].includes(type)) return 'music';
@@ -77,18 +91,25 @@ window.explorer = (() => {
   }
   function kind(item) {
     if(item.root) return 'Location';
-    if(item.dir) return 'File folder';
+    if(item.dir){
+      if(item.bundle==='IOS')return 'iOS app bundle';
+      if(item.bundle==='MACOS')return 'macOS app bundle';
+      return item.bundle==='BOTH'?'Application bundle':'File folder';
+    }
     if(workspace.isLink(item))return 'Shortcut';
     if(labCandidate(item))return /\.app\.zip$/i.test(item.name)?'Mac app archive':'Mach-O file';
     if(ext(item)==='ipa')return 'iOS app package';
     if(ext(item)==='qoi')return 'QOI image';
     if(ext(item)==='aexe')return 'Android application';
+    if(ext(item)==='lexe')return 'Linux application';
+    if(ext(item)==='macexe')return 'macOS application';
+    if(ext(item)==='iosexe')return 'iOS application';
     if(ext(item)==='deb')return 'Debian package (inspect)';
     if(ext(item)==='elf')return 'Linux ELF (inspect)';
     if(ext(item)==='appimage')return 'AppImage (inspect)';
     const format={dmg:'Mac disk image',pkg:'Installer package'};
     if(Object.prototype.hasOwnProperty.call(format,ext(item)))return format[ext(item)]+' (file only)';
-    if(runnable(item))return ext(item)==='apk'?'Android package':ext(item)==='msi'?'Windows Installer':'Application';
+    if(runnable(item))return ['apk','xapk','apkx','apkm','apks'].includes(ext(item))?'Android package':ext(item)==='msi'?'Windows Installer':'Application';
     if(ext(item)==='txt') return 'Text document';
     return item.name.includes('.') ? ext(item).toUpperCase()+' file' : 'File';
   }
@@ -97,7 +118,16 @@ window.explorer = (() => {
 
   function mount(client, initial='') {
     if(current?.alive() && current.client===client){ current.go(initial); return; }
+    current?.unwatch();
     let path='', listing, pending, selected, overlay, denied=false, history=[], index=-1;
+    // Drives and named locations open on one click. Consume only a matching
+    // second click after the old row has been replaced under the pointer.
+    let landingClick=null;
+    function repeatedLocationClick(e,now){
+      const last=landingClick;landingClick=null;
+      if(!last||!e.detail||last.target!==path||now-last.at>430)return false;
+      return Math.hypot(e.clientX-last.x,e.clientY-last.y)<=22;
+    }
     let sortKey='name', direction=1, tiles=false, visible=[], shown=0, lastRow;
     const panel=node('div','fx'), nav=node('div','fx-nav'), crumbs=node('div','fx-path'),
       bar=node('div','fx-bar'), sidebar=node('div','fx-side'), area=node('div','fx-area'),
@@ -167,7 +197,11 @@ window.explorer = (() => {
       go,refresh,showFolders,editAddress,submitAddress,organize,nameForm,copy,paste,remove,properties,openItem,restore,
       popup,closePopup,title,folderIcon,kind,size,graphic,modified,addressFor,
       view:()=>{tiles=!tiles;drawBar();renderRows()},
-      state:()=>({path,selected,tiles,listing,denied,undo,canAdd:canAdd(),canWrite:selectedWrite(),trash:trash(),pending,overlay})
+      capture:()=>({path,stack:history.slice(),index,tiles,sortKey,direction,filter:search.value,top:scroll.scrollTop,shown,
+        mark:selected?{path:selected.path,token:selected.token,version:selected.version}:null}),
+      visit:(view,select)=>go(view.path,null,false,null,{view,select}),
+      sort:(key,dir)=>{sortKey=key;direction=dir;renderRows()},
+      state:()=>({path,selected,tiles,listing,denied,undo,sortKey,direction,canAdd:canAdd(),canWrite:selectedWrite(),trash:trash(),pending,overlay})
     });
     function notify(text='') {
       notice.hidden=!text;
@@ -175,7 +209,61 @@ window.explorer = (() => {
     }
     // Android may reparent this WebView while the file bridge is hidden. A
     // dropped request must not leave the old Explorer window permanently busy.
-    let verifyWrites=false;
+    // Refresh filesystem changes without putting the foreground navigation and
+    // write channel into "busy" state. A stale read must not replace another
+    // tab, clear a selection during a drag or dismiss a file-in-use prompt.
+    let verifyWrites=false,watchPath='',watchTimer=0,probe,again=false,quietUntil=0;
+    function idle(ms=650){quietUntil=performance.now()+ms}
+    scroll.addEventListener('scroll',()=>idle(300),{passive:true});
+    function cancelProbe(){
+      clearTimeout(watchTimer);clearTimeout(probe?.timeout);
+      watchTimer=0;again=false;probe=null;
+    }
+    function unwatch(){
+      cancelProbe();
+      if(watchPath){watchPath='';watchFolder('')}
+    }
+    function occupied(){
+      return !!(pending||overlay||!address.hidden||pointing.size||workspace.overlay?.()||
+        performance.now()<quietUntil||panel.closest('.dragging'))
+    }
+    function schedule(delay=120){
+      if(!again||probe||watchTimer||!alive())return;
+      watchTimer=setTimeout(()=>{
+        watchTimer=0;
+        if(!again||!alive()||!watchPath||watchPath!==path)return;
+        if(occupied()){schedule(450);return}
+        if(listing.items.length>2048){
+          again=false;notify('This folder changed. Refresh to load the latest files.');return
+        }
+        again=false;
+        const slot=probe={requestId:++sequence,source:listing};
+        slot.timeout=setTimeout(()=>{if(slot===probe){probe=null;schedule()}},15000);
+        call('fs',JSON.stringify({op:'list',path,limit:Math.max(1024,listing.items.length),requestId:slot.requestId}))
+      },Math.max(delay,quietUntil-performance.now()+5))
+    }
+    function folderChanged(route){
+      if(!alive()||!watchPath||route!==path||route!==watchPath)return;
+      again=true;schedule()
+    }
+    function observed(result){
+      const old=probe.source;
+      clearTimeout(probe.timeout);probe=null;
+      if(!alive()||listing!==old||watchPath!==path){schedule();return}
+      if(occupied()||again){again=true;schedule();return}
+      if(!result.ok||result.path!==path||!Array.isArray(result.items))return;
+      const same=(a,b)=>a.path===b.path&&a.version===b.version&&a.dir===b.dir&&a.writable===b.writable&&a.bundle===b.bundle;
+      if(old.items.length===result.items.length&&old.next===result.next&&old.total===result.total&&
+          old.writable===result.writable&&old.items.every((it,i)=>same(it,result.items[i])))return;
+      const previous=selected,position=scroll.scrollTop,shownBefore=shown;
+      listing=result;
+      // A changed revision is a new selection for write purposes.
+      selected=previous?result.items.find(i=>same(i,previous))||null:null;
+      if(canAdd())scroll.dataset.drop=path;else delete scroll.dataset.drop;
+      drawBar();renderRows();
+      while(shown<Math.min(shownBefore,visible.length))appendRows();
+      scroll.scrollTop=position;
+    }
     function release(){
       clearTimeout(pending.timeout);
       pending=null;panel.classList.remove('fx-busy');panel.removeAttribute('aria-busy');
@@ -208,6 +296,7 @@ window.explorer = (() => {
       catch(e){reply({ok:false,requestId,message:'The file service is unavailable.'});}
     }
     function reply(result) {
+      if(probe&&probe.requestId===result?.requestId){observed(result);return}
       if(!alive() || !pending || result?.requestId!==pending.requestId)return;
       const {done,op}=pending;
       release();
@@ -224,6 +313,7 @@ window.explorer = (() => {
           return;
         }
         const error=result.message || 'Could not complete that operation.';
+        if(!done.background)call('cue','error');
         if(overlay?.error){overlay.error.hidden=false;overlay.error.textContent=error;}
         else notify(error);
         if(!listing){
@@ -234,21 +324,37 @@ window.explorer = (() => {
       }
       done(result);
     }
-    function go(target='', destination=null, preserve=false, locate=null) {
+    function go(target='', destination=null, preserve=false, locate=null, tab=null) {
       if(overlay?.querySelector('.fx-menu'))closePopup();
       if(overlay)return;
       if(pending?.done.isList){release();after=null}
       if(pending)return;
       showFolders(false);endAddress();
       target=String(target || '');
+      function commit(res,merged=false,blocked=false){
+        if(!tab){showList(res,destination,blocked,merged);return}
+        const v=tab.view;
+        history=v.stack.slice();index=v.index;tiles=v.tiles;sortKey=v.sortKey;direction=v.direction;
+        tab.select();showList(res,index,blocked);
+        if(v.filter&&!blocked){search.value=v.filter;search.oninput()}
+        if(v.top>0&&!blocked){
+          while(shown<Math.min(v.shown||0,visible.length)&&scroll.scrollHeight-scroll.clientHeight<v.top)appendRows();
+          scroll.scrollTop=v.top
+        }
+        if(v.mark&&!blocked){
+          const m=v.mark,pos=visible.findIndex(i=>m.token?i.token===m.token:i.path===m.path&&i.version===m.version);
+          const row=pos>=0&&pos<shown&&rows.querySelectorAll('.fx-row')[pos];
+          if(row)select(row,visible[pos])
+        }
+      }
       if(['libraries','favorites'].includes(target)){
         const keys=target==='libraries'?['documents','shared/Documents','shared/Music','shared/Pictures','shared/Movies','shared/DCIM']:['desktop','downloads','shared/Download','recycle'];
-        showList({path:target,writable:false,items:keys.map(p=>({dir:true,root:true,name:title(p),path:p}))},destination);return;
+        commit({path:target,writable:false,items:keys.map(p=>({dir:true,root:true,name:title(p),path:p}))});return;
       }
       const done=res=>{
         const merged=preserve && res.path===path;
         if(locate&&res.next>0&&!res.items.some(i=>i.path===locate.path))res.items.push(locate);
-        showList({...res,path:target},destination,false,merged);
+        commit({...res,path:target},merged);
         if(locate){
           const pos=visible.findIndex(i=>i.path===locate.path);
           if(pos<0)return notify('This file is no longer in the folder.');
@@ -257,6 +363,7 @@ window.explorer = (() => {
           select(row,visible[pos]);row.focus({preventScroll:true});row.scrollIntoView({block:'center'});
         }
       };
+      if(tab)done.needAccess=()=>commit({path:target,items:[],writable:false},false,true);
       done.target=target;done.isList=true;done.index=destination;done.background=preserve;
       send(target==='recycle'?'trashList':target?'list':'roots',{path:target},done);
     }
@@ -274,8 +381,12 @@ window.explorer = (() => {
         res.items.push({path:'shared',name:'Android storage',dir:true,root:true,locked:true});
       }
       const last=preserve ? selected:null,top=preserve ? scroll.scrollTop:0;
-      if(path!==target&&!permission)call('cue','navigate');
+      if(listing&&path!==target&&!permission&&!preserve)call('cue','navigate');
       path=target;listing=res;denied=permission;
+      const watched=permission||!target||['favorites','libraries','recycle'].includes(target)?'':target;
+      if(watched!==watchPath){
+        cancelProbe();watchPath=watched;watchFolder(watched)
+      }
       if(canAdd())scroll.dataset.drop=path;else delete scroll.dataset.drop;
       const win=wins.get('computer');
       if(win){
@@ -304,8 +415,12 @@ window.explorer = (() => {
       drawSide(); drawBar(); renderRows(); scroll.scrollTop=top;
       if(!preserve&&topId==='computer'&&menu.hidden&&ctx.hidden)panel.focus({preventScroll:true});
       if(after&&target===parent(after.path)){
-         const file=listing.items.find(n=>n.path===after.path),props=after.properties;after=null;
-         if(file){if(props)properties(file);else openItem(file)}
+         const next=after,file=listing.items.find(n=>n.path===next.path);after=null;
+         if(file){
+            if(next.properties)properties(file);
+            else if(next.verb)invoke(next,next.verb);
+            else openItem(file)
+         }else if(next.verb)notify('The file has moved. Refresh the folder and try again.')
       }
     }
     function drawSide() {
@@ -381,6 +496,8 @@ window.explorer = (() => {
       if(!item.root)workspace.drag(b,item,graphic(item),item.name,hold,null,()=>{previous=-Infinity});
       else b.oncontextmenu=e=>{e.preventDefault();hold(e)};
       b.onclick=e=>{if(pending||overlay)return;const now=performance.now();
+         if(repeatedLocationClick(e,now)){previous=-Infinity;return}
+         if(item.root&&e.detail)landingClick={at:now,x:e.clientX,y:e.clientY,target:item.path};
          if(item.root||!e.detail||(selected===item&&now-previous<720)){previous=-Infinity;openItem(item)}
          else{previous=now;select(b,item)}
       };
@@ -460,11 +577,13 @@ window.explorer = (() => {
         action(trash()?'Restore':'Open',()=>openItem(item),graphic(item));
         if(!trash())workspace.openWith(item,action,()=>openItem(item));
         window.macShell?.fileOptions(action,item);
+        if(!trash()&&item.dir&&!labCandidate(item))window.win11?.folderOption(action,item);
+        if(!trash()&&item.dir&&labCandidate(item))action('Show package contents',()=>go(item.path),'folder');
         if(!trash()&&labCandidate(item))action('Try in Compatibility Lab',()=>window.compatibilityLab.openBundle(item));
         if(item.dir&&!trash()&&names.has(item.path.split('/')[0])&&!item.locked)
           action('Open command window here',()=>workspace.terminalHere(item.path));
         if(!trash()&&path&&!item.root){
-          if(selectedWrite()&&!item.dir&&ext(item)==='zip')action('Extract All…',()=>openItem(item),'folder');
+          if(selectedWrite()&&!item.dir&&ext(item)==='zip')action('Extract All…',()=>invoke(item,'EXTRACT'),'folder');
           action.line();workspace.sendTo(item,action);action.line();
           if(selectedWrite())action('Cut',()=>copy(true));
           action('Copy',()=>copy(false));
@@ -510,6 +629,7 @@ window.explorer = (() => {
       if(submit)controls.append(button('Cancel',closePopup,'fx-btn'));
       else submitButton.onclick=closePopup;
       pane.append(error,controls);
+      if(submit&&!field)call('cue','question');
       const focus=field || submitButton;focus.focus({preventScroll:true});
       if(field?.tagName==='INPUT'){
         const extAt=field.value.lastIndexOf('.');
@@ -563,20 +683,24 @@ window.explorer = (() => {
       if(item.root&&item.capacity)info.push(size(item.free)+' free of '+size(item.capacity));
       dialog(item.name,info.filter(Boolean).join('\n'),'Close',null,null,graphic(item));
     }
-    function openItem(item){
-      if(!item || pending || overlay)return;
-      if(trash())return restore(item.token);
-      if(item.dir)return go(item.path);
-      if(workspace.isLink(item))return workspace.follow(item);
-      if(workspace.openMedia(item))return;
-      if(['deb','elf','appimage'].includes(ext(item)))return send('linuxInfo',{path:item.path,version:item.version},r=>{
-         dialog(item.name,r.info,'Close',null,null,'run')
-      });
-      if(runnable(item))return call('runFile',item.path);
-      if(ext(item)==='zip')return dialog('Extract all','Extract '+item.name+' into a new folder here?','Extract',()=>{
-         send('extract',item,r=>changed(r,path,'Archive extracted.'));
+    function invoke(item,verb){
+      if(!alive()||path!==parent(item.path))return false;
+      if(pending||overlay){notify('Finish the current action first.');return true}
+      const live=listing.items.find(f=>f.path===item.path);
+      if(!live||item.version&&item.version!==live.version){notify('The file changed. Refresh the folder and try again.');return true}
+      if(topId!=='computer')bring('computer');
+      if(verb==='TEXT')edit(live);
+      else if(verb==='EXTRACT')dialog('Extract all','Extract '+live.name+' into a new folder here?','Extract',()=>{
+         send('extract',live,r=>changed(r,path,'Archive extracted.'));
       },null,'archive');
-      if(textFile(item))edit(item);else properties(item);
+      else properties(live);
+      return true;
+    }
+    function openItem(item){
+      if(!item||pending||overlay)return;
+      if(trash())return restore(item.token);
+      if(item.dir&&!labCandidate(item))return go(item.path);
+      workspace.openPath(item);
     }
     function copy(cut){
       if(!selected || !path || trash() || (cut && !selectedWrite()))return;
@@ -620,7 +744,7 @@ window.explorer = (() => {
         if(!res.copiedOnly&&token===undo)undo=null;
         const target=res.restoredPath||res.entry?.path;
         if(target)placed(leaf(target));
-        hint(res.message||'Restored.',res.copiedOnly?6000:3300);
+        if(res.copiedOnly)hint(res.message||'A copy was restored. The original remains in the Recycle Bin.');
         workspace.sync();refresh();
       };
       done.renameConflict=()=>{
@@ -683,8 +807,8 @@ window.explorer = (() => {
        scroll.onpointermove=m=>{if(Math.hypot(m.clientX-x,m.clientY-y)>9)clearTimeout(timer)};
     });
     for(const ev of ['pointerup','pointercancel','pointerleave'])scroll.addEventListener(ev,()=>clearTimeout(timer));
-    current={client,alive,go,reply,refresh,restoreDrop};
+    current={client,alive,go,reply,refresh,restoreDrop,invoke,unwatch,folderChanged,released:idle};
     go(initial);
   }
-  return {mount,graphic,labCandidate,restoreDrop:(...args)=>current?.restoreDrop(...args),clearUndo:()=>undo=null,afterList:item=>after=item,reply:res=>current?.reply(res),refresh:()=>current?.refresh()};
+  return {mount,graphic,labCandidate,unwatch:()=>current?.unwatch(),folderChanged:route=>current?.folderChanged(route),invoke:(...args)=>current?.invoke(...args),restoreDrop:(...args)=>current?.restoreDrop(...args),clearUndo:()=>undo=null,afterList:item=>after=item,reply:res=>current?.reply(res),refresh:()=>current?.refresh()};
 })();

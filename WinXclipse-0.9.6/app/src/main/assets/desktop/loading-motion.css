@@ -1,0 +1,56 @@
+/* WinDeck. Separate launch placeholder from the running guest.
+   Apply after polish.css. Never resize the host's caption or client. */
+#windows .win.guest > .client:has(> .opening) {
+  container:wd-launch / size;
+  overflow:hidden;
+}
+#windows .win.guest > .client > .opening {
+  contain:strict;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+#windows .win.guest .opening > .open-info {min-width:0;max-width:350px}
+#windows .win.guest .opening .open-name,
+#windows .win.guest .opening .open-stage {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#windows .win.guest .opening .open-stage {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow-wrap:anywhere;
+}
+#windows .win.guest .opening .open-track {contain:layout paint}
+#windows .win.guest .opening .open-track::after {will-change:transform}
+@container wd-launch (max-width:319px) or (max-height:123px) {
+  #windows .win.guest > .client > .opening {padding:7px 9px;gap:9px}
+  #windows .win.guest .opening img {width:31px;height:31px;flex:none}
+  #windows .win.guest .opening .open-name {font-size:14px;line-height:17px}
+  #windows .win.guest .opening .open-stage {font-size:12px;line-height:15px;margin:3px 0 6px;-webkit-line-clamp:1}
+  #windows .win.guest .opening .open-track {height:10px}
+}
+@container wd-launch (max-width:205px) or (max-height:76px) {
+  #windows .win.guest > .client > .opening {padding:3px 6px}
+  #windows .win.guest .opening img {display:none}
+}
+@container wd-launch (max-height:61px) {
+  #windows .win.guest .opening .open-name {display:none}
+  #windows .win.guest .opening .open-stage {line-height:14px;font-size:11px;margin:0 0 4px}
+  #windows .win.guest .opening .open-track {height:8px}
+}
+@container wd-launch (max-height:33px) {
+  #windows .win.guest .opening .open-stage {display:none}
+}
+/* Keep the transform animation alive throughout a move or resize. Only the
+   decorative fill and shadows are simplified for the short interaction. */
+body.moving #windows .win.guest.dragging > .client > .opening {background:#f7fbff}
+body.moving #windows .win.guest.dragging .opening .open-track {box-shadow:none}
+body.moving #windows .win.guest.dragging .opening .open-track::after {
+  box-shadow:none;
+}
+@media (prefers-reduced-motion:reduce) {
+  #windows .win.guest .opening .open-track::after {will-change:auto}
+}
+

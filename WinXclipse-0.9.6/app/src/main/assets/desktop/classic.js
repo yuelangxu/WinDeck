@@ -17,9 +17,10 @@ window.winClassic=(()=>{
  }
  function sync(mode){
    collapse();
-   document.body.classList.toggle('classic',!mode.startsWith('mac')&&valid(mode));
+   const retro=mode==='win95'||mode==='win98'||mode==='win2000';
+   document.body.classList.toggle('classic',retro);
    for(const n of document.querySelectorAll('.fx')){n.classList.remove('fx-show-side','xp-tree','classic-tree');if(mode==='win2000')n.classList.add('classic-tree')}
-   if(mode.startsWith('mac')||!valid(mode)){root.remove();return}
+   if(!retro){root.remove();return}
    menu.append(root)
  }
  const img=k=>{const i=node('img');i.src='xp/'+current().slice(3)+'/'+k+'.png';i.alt='';return i};
@@ -80,10 +81,10 @@ window.winClassic=(()=>{
    filter()
  }
  function programs(p){
-   cascade(p,'Accessories','folder',a=>catalog(a,['notepad','winefile','taskmgr','linux','linuxapps','calendar']),1);
+   cascade(p,'Accessories','folder',a=>catalog(a,['notepad','winefile','taskmgr','linux','linuxapps','linuxlite','linuxxl','calendar']),1);
    cascade(p,'Games','folder',a=>catalog(a,['games','mines','fifteen']),1);
    cascade(p,'System Tools','folder',a=>catalog(a,['panel','personal','configure','tests','profile','drivers','help']),1);
-   line(p);catalog(p,['browser','desktop','notepad','library','store','android','linuxapps','lab',...apps.map(a=>a.id)]);
+   line(p);catalog(p,['browser','desktop','notepad','library','store','android','linuxapps','linuxlite','linuxxl','lab',...apps.map(a=>a.id)]);
    line(p);cascade(p,'All Programs','library',a=>catalog(a,allApps()),1)
  }
  function results(){

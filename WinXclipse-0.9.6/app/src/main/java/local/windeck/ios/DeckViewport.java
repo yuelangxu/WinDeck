@@ -3,7 +3,7 @@
 // Original commit bb6711f8ff10dd1cc84d5e23ca1ce509fe320413 by dylanneve1 and claudiusthebot.
 // Copyright (c) 2025-2026 Scion Project contributors
 // https://github.com/Scion-Project/scion/blob/90ba49f5c3746a81b2f846019e4dadad7d850b34/app/src/main/java/io/github/dylanneve1/iosonpixel/EdgeMap.kt
-// Per-bundle guest dimensions, integer fitting and rejection of letterbox contacts.
+// Per-bundle dimensions, integer fitting, optional top anchoring, and rejection of letterbox contacts.
 package local.windeck.ios;
 
 /** Shared, half-open rectangle for drawing and hit testing, in local View pixels. */
@@ -25,12 +25,15 @@ final class DeckViewport {
         return fit(viewWidth,viewHeight,WIDTH,HEIGHT);
     }
     static DeckViewport fit(int viewWidth,int viewHeight,int gw,int gh) {
+        return fit(viewWidth,viewHeight,gw,gh,false);
+    }
+    static DeckViewport fit(int viewWidth,int viewHeight,int gw,int gh,boolean alignTop) {
         if(viewWidth<=0 || viewHeight<=0 || gw<=0 || gh<=0)return EMPTY;
         int width=(int)Math.min(viewWidth,(long)viewHeight*gw/gh);
         int height=(int)Math.min(viewHeight,(long)viewWidth*gh/gw);
         if (width == 0 || height == 0) return EMPTY;
         int left = (viewWidth - width) / 2;
-        int top = (viewHeight - height) / 2;
+        int top = alignTop ? 0 : (viewHeight - height) / 2;
         return new DeckViewport(left, top, left + width, top + height,gw,gh);
     }
 

@@ -38,6 +38,10 @@ final class WineFrame {
     }
 
     static WineFrame measure(ByteBuffer source, int pitch, int width, int height, int edge) {
+        return measure(source, pitch, width, height, edge, false);
+    }
+
+    static WineFrame measure(ByteBuffer source, int pitch, int width, int height, int edge, boolean retained) {
         if (width < 120 || height < 75) return NONE;
         int rows = Math.min(65, height - 20);
         if (source == null || pitch < width || (long)pitch * rows * 4 > source.limit())
@@ -58,6 +62,13 @@ final class WineFrame {
                 if (hits >= 6) last = row;
                 if (row - last < 2) continue;
                 if (last >= 14 && strong >= 3 && coverage(data, pitch, width, last, fill) >= 24) {
+                    // In Wine's stock light frame the caption starts at (border,border).
+                    // The last caption row is a separate 3D-face rule above the menu.
+                    if (retained && fill != DARK && y >= 3
+                            && rgb(data, pitch, y, y) == fill && rgb(data, pitch, y - 1, y) != fill
+                            && rgb(data, pitch, width - 1 - y, y) == fill && rgb(data, pitch, width - y, y) != fill
+                            && coverage(data, pitch, width, last + 1, 0xf5f5f5) >= 36)
+                        return new WineFrame(y, last + 2, true);
                     int side = edge == 0 ? classicEdge(data, pitch, width, y, last, fill) : edge;
                     return side == 0 ? NONE : new WineFrame(side, last + 1, true);
                 }

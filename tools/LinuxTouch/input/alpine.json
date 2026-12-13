@@ -1,0 +1,149 @@
+[
+  {
+    "name": "musl",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/musl-1.2.5-r12.apk",
+    "sha256": "f37e73d41880bbc653b771c7d8962c8739bff773503f5155c14fab1bd7c4d52f",
+    "license": "MIT",
+    "version": "1.2.5-r12"
+  },
+  {
+    "name": "sdl2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2-2.30.9-r0.apk",
+    "sha256": "c3dcbd533e5a33d1e54ecbe3fabe8f9273d3db06dc7e0395495ee6b9876d600d",
+    "license": "Zlib",
+    "version": "2.30.9-r0"
+  },
+  {
+    "name": "sdl2_image",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2_image-2.8.2-r0.apk",
+    "sha256": "2b6dd689fc5339619c113321d6a800a8d2a20084c9a005d230636b0dda7b5395",
+    "license": "Zlib",
+    "version": "2.8.2-r0"
+  },
+  {
+    "name": "sdl2_ttf",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2_ttf-2.22.0-r0.apk",
+    "sha256": "63d6909c48b5cb6c6f6c8465409ee9977abc7508b23f10f8a6e92516a89a6eac",
+    "license": "Zlib",
+    "version": "2.22.0-r0"
+  },
+  {
+    "name": "sdl2_mixer",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2_mixer-2.8.0-r0.apk",
+    "sha256": "1e37b2c346ff4743db2b12e0e5cd48fd044e9aa57bde19a8094cf894ead1cfc3",
+    "license": "Zlib",
+    "version": "2.8.0-r0"
+  },
+  {
+    "name": "libintl",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libintl-0.22.5-r0.apk",
+    "sha256": "793a71030c6262a51799e05d2f85178e30c835d4d92975a83819e42d3bbf59ce",
+    "license": "LGPL-2.1-or-later",
+    "version": "0.22.5-r0"
+  },
+  {
+    "name": "libgcc",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libgcc-14.2.0-r4.apk",
+    "sha256": "7cfdc00f102d3b98fe563b31e7a59a7b7ab61850c1751915f34e419e83ef2653",
+    "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+    "version": "14.2.0-r4"
+  },
+  {
+    "name": "libstdc++",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libstdc++-14.2.0-r4.apk",
+    "sha256": "93dded5af4e42ca59a2e981ffc5acc59c5d7110cec4adaeb15b84dc224526b63",
+    "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+    "version": "14.2.0-r4"
+  },
+  {
+    "name": "freetype",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/freetype-2.13.3-r0.apk",
+    "sha256": "e02e9ddd25a10f6f9e1c3b1bc2383039284abfe1d08a85e03d1bfe7bb684d1fb",
+    "license": "FTL OR GPL-2.0-or-later",
+    "version": "2.13.3-r0"
+  },
+  {
+    "name": "harfbuzz",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/harfbuzz-9.0.0-r1.apk",
+    "sha256": "594da71188580e98c9f5b3ae8e4e032fa8c54efbb02d804a18a08cd4a9dec41b",
+    "license": "MIT",
+    "version": "9.0.0-r1"
+  },
+  {
+    "name": "libpng",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libpng-1.6.59-r0.apk",
+    "sha256": "7a72b026ac0336e3faa28b4882f8f40f835d5baf7a1b937ee6a40fc502725e6b",
+    "license": "Libpng",
+    "version": "1.6.59-r0"
+  },
+  {
+    "name": "zlib",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/zlib-1.4-r0.apk",
+    "sha256": "05b5663e2559dcd4b0914b946e358f34830c6897ed73404cdfa958ea3b0d0b46",
+    "license": "Zlib",
+    "version": "1.4-r0"
+  },
+  {
+    "name": "pcre2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/pcre2-10.43-r1.apk",
+    "sha256": "525f1b4c7560ef6561b0a43e6a160bcda368254c58595fa43eff672b01031be1",
+    "license": "BSD-3-Clause",
+    "version": "10.43-r1"
+  },
+  {
+    "name": "graphite2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/graphite2-1.3.14-r6.apk",
+    "sha256": "14799fb02bf26d54a40ed22df52c0195a87195d8b7cf4399a0a0a19d3c266c34",
+    "license": "LGPL-2.1-or-later OR MPL-1.1",
+    "version": "1.3.14-r6"
+  },
+  {
+    "name": "glib",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/glib-2.82.5-r0.apk",
+    "sha256": "88d41aa0b8dac3c516fd4f0ae058c5e2ab7622e72e1daf5588a4447aab172fc9",
+    "license": "LGPL-2.1-or-later",
+    "version": "2.82.5-r0"
+  },
+  {
+    "name": "libbz2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libbz2-1.0.8-r6.apk",
+    "sha256": "49945b5c46f2be9201c900df45ca173e1065adb45366c6ad51709381123daa5f",
+    "license": "bzip2-1.0.6",
+    "version": "1.0.8-r6"
+  },
+  {
+    "name": "brotli-libs",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/brotli-libs-1.1.1-r0.apk",
+    "sha256": "5dd59a2589d1abbffb65581b10e1fb9237b4849c5665a65acf9451aa983c465a",
+    "license": "MIT",
+    "version": "1.1.1-r0"
+  },
+  {
+    "name": "lbreakouthd",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/lbreakouthd-1.1.9-r0.apk",
+    "sha256": "3ca545d51e26d23ea52341d068714392bc418c766826c8cb7cacbe95f1b04cbd",
+    "license": "GPL-2.0-or-later",
+    "version": "1.1.9-r0"
+  },
+  {
+    "name": "lbreakouthd-data",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/lbreakouthd-data-1.1.9-r0.apk",
+    "sha256": "90945eeabf9f16df3bbe713cc564d7b573fff99c6c8aafaeb4c10ac74400b271",
+    "license": "GPL-2.0-or-later",
+    "version": "1.1.9-r0"
+  },
+  {
+    "name": "musl-dev",
+    "version": "1.2.5-r12",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/musl-dev-1.2.5-r12.apk",
+    "sha256": "638945ad611696b7be27f46c4839a3f487ccd1479b648dfe5e2bc87c4710d587",
+    "license": "MIT"
+  },
+  {
+    "name": "sdl2-dev",
+    "version": "2.30.9-r0",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2-dev-2.30.9-r0.apk",
+    "sha256": "a3fde5b74603a4f276fb6905f670a35fffc89f23ecdd98f1e98664c9259df136",
+    "license": "Zlib"
+  }
+]

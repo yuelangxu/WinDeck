@@ -74,11 +74,20 @@ public abstract class ImageFsInstaller {
     }
 
     private static void prepare(MainActivity activity, boolean forceImage, Runnable onCompletion) {
+        prepare(activity, forceImage, new PreloaderDialog(activity), onCompletion, null);
+    }
+
+    public static void installIfNeeded(MainActivity activity, PreloaderDialog progress,
+                                       Runnable onCompletion, Runnable onFailure) {
+        prepare(activity, false, progress, onCompletion, onFailure);
+    }
+
+    private static void prepare(MainActivity activity, boolean forceImage, PreloaderDialog dialog,
+                                Runnable onCompletion, Runnable onFailure) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         Context context = activity.getApplicationContext();
         ImageFs imageFs = ImageFs.find(context);
         File root = imageFs.getRootDir();
-        PreloaderDialog dialog = new PreloaderDialog(activity);
         AtomicBoolean dialogRequested = new AtomicBoolean();
         AtomicBoolean keepScreenOwned = new AtomicBoolean();
         Runnable showInstalling = () -> {
@@ -182,7 +191,8 @@ public abstract class ImageFsInstaller {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 if (completed) {
                     if (onCompletion != null) onCompletion.run();
-                } else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
+                } else if (onFailure != null) onFailure.run();
+                else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
             });
         });
     }

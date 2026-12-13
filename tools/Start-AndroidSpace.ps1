@@ -1,16 +1,16 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-Link an already running, user-authorized LDPlayer instance to WinDeck's Android Space for Google Play.
+Link an already running, user-authorized LDPlayer instance to WinDeck's Android Space for Google Play and Android apps.
 .EXAMPLE
 .\Start-AndroidSpace.ps1 -Serial DEVICE_ID -Index 0 -Port 5555
 .NOTES
 USB connection to the WinDeck device. LDPlayer must have local ADB access enabled, normal shell UID,
 and its own system Play Store and Google services. No OS changes, login, package installation, root,
-or acquisition of Google components. The fixed target is the Play Store on a new display only.
+or acquisition of Google components. Only applications selected in WinDeck can open on a newly verified secondary display.
 Use -Files to also connect the guest Download/WinDeck directory on request. Only the Shared folders
 window can request a copy, with separate confirmation each time. No file contents are staged on this PC.
-A user action in WinDeck opens the store. Stop with Disconnect inside WinDeck, or Ctrl+C here.
+WinDeck reads the guest launcher catalog, icons and signing identities, never its running desktop. Stop with Disconnect inside WinDeck, or Ctrl+C here.
 #>
 [CmdletBinding()]
 param(
@@ -36,14 +36,15 @@ $key=[guid]::NewGuid().ToString('N')
 $paired=$false
 $connected=$false
 $copied=$false
-$display=$null
+$screens=@{}
+$opened=$false
 $work=Join-Path (Split-Path $PSScriptRoot -Parent) 'work\android-space'
 $runId=[guid]::NewGuid().ToString('N')
 $prefix=Join-Path $work $runId
 $folder=$null
 $lastFolder=''
 $guestFolderJar=Join-Path $PSScriptRoot 'Space\guest-folders.jar'
-$folderHash='bb02215bd7c6a7b390365b1c011cbcbc476705f79f233c0a081007dd568d3162'
+$folderHash='fd8158f7d277019040b9228a90150e56ed0d5ece88048347c267d68e9429fcbb'
 $folderPath="/data/local/tmp/wd-folders-$runId.jar"
 $folderCopied=$false
 function Assert-WinDeckInstance {
@@ -135,30 +136,64 @@ function Start-WinDeckFolder([string]$ticket){
         return $transfer
     }catch{Stop-WinDeckSpaceDisplay $transfer;throw}
 }
-function Start-WinDeckSpaceDisplay([string]$ticket){
-    if($ticket -cnotmatch '^[a-f0-9]{32}$'){throw 'Unknown local request.'}
+function Update-WinDeckSpaceCatalog {
+    Assert-WinDeckInstance
+    Assert-WinDeckFolderPayload
+    $programs=@(Invoke-WinDeckGuest "CLASSPATH=$folderPath app_process / com.winlator.cmod.space.GuestPrograms list")
+    $records=@($programs|Where-Object {$_ -clike 'APP *'})
+    if($records.Count -gt 512 -or $records.Count -lt 1 -or $programs -cnotcontains ("COUNT "+$records.Count)){
+        throw 'Unable to verify installed launchable applications.'
+    }
+    if((Invoke-WinDeckLink 'spaceCatalogBegin') -notmatch 'ok=true'){throw 'The catalog link expired.'}
+    foreach($row in $records){
+        $line=$row.Substring(4)
+        if($line.Length -gt 5100 -or $line -cnotmatch '^[a-zA-Z][a-zA-Z0-9_.]{1,239},[0-9a-f]{64},[a-zA-Z0-9_-]{1,480},[a-zA-Z0-9_-]{0,4140}$'){
+            throw 'Invalid Android application descriptor.'
+        }
+        if((Invoke-WinDeckLink 'spaceProgram' @('--extra',"record:s:$line")) -notmatch 'ok=true'){
+            throw 'The tablet rejected the application descriptor.'
+        }
+    }
+    $count=$records.Count
+    if((Invoke-WinDeckLink 'spacePublish' @('--extra',"count:i:$count")) -notmatch 'ok=true'){throw 'Incomplete application catalog.'}
+    Write-Host "Published $count verified launcher entries."
+}
+function Start-WinDeckSpaceDisplay([string]$ticket,[string]$packageName,[string]$signer){
+    if($ticket -cnotmatch '^[a-f0-9]{32}$' -or $packageName -cnotmatch '^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$' -or
+        $packageName.Length -gt 240 -or $signer -cnotmatch '^[0-9a-f]{64}$'){throw 'Unknown local request.'}
     Assert-WinDeckInstance
     Assert-WinDeckPayload
-    Assert-WinDeckPlay
-    if(Invoke-WinDeckGuest 'dumpsys activity activities | grep "Task{" | grep com.android.vending | sed -n 1p'){
-        throw 'Close the existing LDPlayer Play Store task first. WinDeck will not move it.'
-    }
-    if(Invoke-WinDeckGuest 'dumpsys display | grep "DisplayDeviceInfo" | grep -i scrcpy | sed -n 1p'){
-        throw 'Another scrcpy display is active on LDPlayer. Close that display first.'
-    }
-    $scid=([guid]::NewGuid().ToString('N')).Substring(0,7)
-    $scid='4'+$scid
-    $screen=@{Ticket=$ticket;Source="localabstract:scrcpy_$scid";Destination="localabstract:windeck_space_$ticket";
-        Client=$null;Forward=0;Reversed=$false;Display=0;Active=$false;Deadline=[datetime]::UtcNow.AddSeconds(14)}
+    Assert-WinDeckFolderPayload
+    $status=Invoke-WinDeckGuest "CLASSPATH=$folderPath app_process / com.winlator.cmod.space.GuestPrograms check $packageName $signer"
+    if($status -ne 'READY'){throw 'App identity changed or a task already exists. Close the original window first.'}
+    $scid='4'+([guid]::NewGuid().ToString('N')).Substring(0,7)
+    $screen=@{Ticket=$ticket;Source="localabstract:windeck_view_$scid";Destination="localabstract:windeck_space_$ticket";
+        Prefix="$prefix.$scid";Client=$null;Relay=$null;Forward=0;Reversed=$false;Display=0;Active=$false;Deadline=[datetime]::UtcNow.AddSeconds(17)}
     try {
         $local=New-WinDeckSpaceForward $screen
+        $log=$screen.Prefix
         $options=@('-s',$guest,'shell','-T','-n',"CLASSPATH=$remote",'app_process','/','com.genymobile.scrcpy.Server','4.0',
             'new_display=1280x800/200','flex_display=true',"scid=$scid",'tunnel_forward=true',
             'video=true','video_codec=h264','max_fps=60','video_bit_rate=10000000','audio=false','control=true',
             'capture_orientation=@0','display_ime_policy=local','vd_system_decorations=false','vd_destroy_content=true',
             'clipboard_autosync=false','cleanup=false','power_on=false','downsize_on_error=false',
             'send_device_meta=false','send_dummy_byte=true','send_stream_meta=true','send_frame_meta=true')
-        $screen.Client=Start-Process -FilePath $adb -ArgumentList $options -WindowStyle Hidden -PassThru -RedirectStandardOutput "$prefix.stdout" -RedirectStandardError "$prefix.stderr"
+        $screen.Client=Start-Process -FilePath $adb -ArgumentList $options -WindowStyle Hidden -PassThru -RedirectStandardOutput "$log.stdout" -RedirectStandardError "$log.stderr"
+        $psi=New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName=$adb
+        $psi.UseShellExecute=$false
+        $psi.CreateNoWindow=$true
+        $psi.RedirectStandardInput=$true
+        $psi.RedirectStandardOutput=$true
+        $psi.RedirectStandardError=$true
+        $psi.Arguments="-s $guest shell -T CLASSPATH=$folderPath app_process / com.winlator.cmod.space.GuestScreen $scid $packageName $signer"
+        $screen.Relay=[Diagnostics.Process]::Start($psi)
+        $screen.Result=$screen.Relay.StandardOutput.ReadToEndAsync()
+        $screen.Warning=$screen.Relay.StandardError.ReadToEndAsync()
+        $secret=[Text.Encoding]::ASCII.GetBytes($ticket)
+        $pipe=$screen.Relay.StandardInput.BaseStream
+        $pipe.Write($secret,0,$secret.Length)
+        $pipe.Flush()
         & $adb -s $Serial reverse --no-rebind $screen.Destination "tcp:$local"|Out-Null
         if($LASTEXITCODE){throw 'The USB display tunnel could not be opened.'}
         $screen.Reversed=$true
@@ -180,6 +215,16 @@ function Stop-WinDeckSpaceDisplay($session){
         if(@(& $adb -s $guest forward --list) -match $pattern){
             & $adb -s $guest forward --remove "tcp:$portNumber"|Out-Null
         }
+    }
+    if($session.ContainsKey('Relay') -and $session.Relay){
+        $session.Relay.StandardInput.Close()
+        if(!$session.Relay.HasExited -and !$session.Relay.WaitForExit(950)){try{$session.Relay.Kill()}catch{}}
+        if($session.Result.IsCompleted -and !$session.Result.IsFaulted){
+            foreach($line in ($session.Result.Result -split '\r?\n')){
+                if($line -cmatch '^(FRESH|APPROVED|END|NO_APP_FRAME|UNEXPECTED_START|LEFT_APP|WATCH)(?: [a-zA-Z0-9.= _-]+)?$'){Write-Host "Android Space: $line"}
+            }
+        }
+        $session.Relay.Dispose()
     }
     if($session.Client -and !$session.Client.HasExited -and !$session.Client.WaitForExit(1600)){
         try{$session.Client.Kill()}catch{Write-Warning 'Check the LDPlayer display process.'}
@@ -207,7 +252,7 @@ try {
     Assert-WinDeckPlay
     $null=Invoke-WinDeckLink 'spacePoll'
     Write-Host "WinDeck and the LDPlayer $Index system Play components were found. Certification is managed by Google."
-    if($Files -and (Get-FileHash -LiteralPath $guestFolderJar -Algorithm SHA256).Hash -ne $folderHash){
+    if((Get-FileHash -LiteralPath $guestFolderJar -Algorithm SHA256).Hash -ne $folderHash){
         throw 'File helper hash mismatch.'
     }
     if($Check){return}
@@ -219,8 +264,9 @@ try {
     }
     Assert-WinDeckPayload
     $null=New-Item -ItemType Directory -Path $work -Force
-    $options=@('--extra',"slot:i:$Index")
-    if($Files){
+    $options=@('--extra',"slot:i:$Index",'--extra','version:i:2')
+    if($Files){$options+=@('--extra','folders:i:1')}
+    if(!$folderCopied){
         if((Invoke-WinDeckGuest "if [ -e $folderPath ] || [ -L $folderPath ]; then echo present; else echo absent; fi") -ne 'absent'){
             throw 'A temporary name collision prevented folder sharing.'
         }
@@ -229,11 +275,11 @@ try {
         $folderCopied=$true
         Invoke-WinDeckGuest "chmod 444 $folderPath" |Out-Null
         Assert-WinDeckFolderPayload
-        $options+=@('--extra','folders:i:1')
     }
     $result=Invoke-WinDeckLink 'spaceOffer' $options
     if($result -notmatch 'ok=true'){throw 'The tablet already has an active link, or needs an updated WinDeck APK.'}
     $paired=$true
+    Update-WinDeckSpaceCatalog
     Write-Host "Android Space is linked to LDPlayer $Index. In WinDeck, open Android Space and select Refresh."
     $idle=[Diagnostics.Stopwatch]::StartNew()
     while($true){
@@ -250,57 +296,69 @@ try {
             $lastFolder=$ticket
             $folder=Start-WinDeckFolder $ticket
         }
-        $request=''
-        if($answer -match 'request=([0-9a-f]{32})[,}]'){$request=$Matches[1]}
-        if($display -and $request -ne $display.Ticket){
-            Stop-WinDeckSpaceDisplay $display
-            $display=$null
-            if($Once -and !$request){break}
-            $idle.Restart()
-        }
-        if(!$display -and $request){
-            $display=Start-WinDeckSpaceDisplay $request
-        }
-        if($display){
-            if($display.Client.HasExited){throw 'The LDPlayer display server ended before the window was released.'}
-            if(!$display.Display){
-                $line=Get-Content -LiteralPath "$prefix.stdout" -Tail 30 -ErrorAction SilentlyContinue |Select-String 'New display: 1280x800/200 \(id=([1-9][0-9]*)\)'|Select-Object -Last 1
-                if($line){
-                    $screenId=[int]$line.Matches[0].Groups[1].Value
-                    $verified=Invoke-WinDeckGuest 'dumpsys display | grep "DisplayDeviceInfo" | grep -i scrcpy | sed -n 1p'
-                    if("$verified" -notmatch 'virtual:com\.android\.shell,2000,scrcpy,\d+".*1280 x 800'){throw 'Independent display verification failed.'}
-                    $grant=Invoke-WinDeckLink 'spaceDisplay' @('--extra',"ticket:s:$request",'--extra',"display:i:$screenId")
-                    if($grant -notmatch 'ok=true'){throw 'The window request has expired.'}
-                    $display.Display=$screenId
-                    Write-Host "Verified a new LDPlayer display #$screenId at 1280 x 800."
-                }
-            }elseif(!$display.Active){
-                # Android repeats the same Task{} in a summary after Display #0.
-                # Only the resumed activity belongs to the display block being inspected.
-                $stacks=Invoke-WinDeckGuest 'dumpsys activity activities | grep -E "^Display #[0-9]+ |topResumedActivity=" | sed -n 1,40p'
-                $d=-1
-                foreach($row in $stacks){
-                    if($row -match '^Display #(\d+) '){$d=[int]$Matches[1]}
-                    elseif($row -match '^\s*topResumedActivity=ActivityRecord\{[^}]*\scom\.android\.vending/'){
-                        if($d -ne $display.Display){throw 'The Play task did not open on the new display.'}
-                        $display.Active=$true
-                        Write-Host "Google Play resumed on LDPlayer display #$d."
-                    }
-                }
+        if($answer -match 'refresh=true'){Update-WinDeckSpaceCatalog}
+        $requests=[ordered]@{}
+        if($answer -cmatch 'jobs=([^,}]+)'){
+            foreach($job in ($Matches[1] -split '\|')){
+                if($job -cnotmatch '^([a-f0-9]{32}):([A-Za-z][A-Za-z0-9_.]{1,239}):([a-f0-9]{64})$'){throw 'Invalid Android app request.'}
+                $requests[$Matches[1]]=@($Matches[2],$Matches[3])
             }
-            if(!$display.Active -and [datetime]::UtcNow -ge $display.Deadline){throw 'Timed out waiting for the independent Play task.'}
-        }elseif(!$folder -and $IdleSeconds -and $idle.Elapsed.TotalSeconds -gt $IdleSeconds){
+        }
+        if($requests.Count -gt 3){throw 'Unexpected number of displays.'}
+        foreach($existing in @($screens.Keys)){
+            if(!$requests.Contains($existing)){
+                Stop-WinDeckSpaceDisplay $screens[$existing]
+                $screens.Remove($existing)
+                $idle.Restart()
+            }
+        }
+        if($Once -and $opened -and !$requests.Count){break}
+        $waiting=$false
+        foreach($request in $requests.Keys){
+            try{
+                if(!$screens.ContainsKey($request)){
+                    $info=$requests[$request]
+                    $screens[$request]=Start-WinDeckSpaceDisplay $request $info[0] $info[1]
+                    $opened=$true
+                }
+                $display=$screens[$request]
+                if($display.Client.HasExited -or $display.Relay.HasExited){throw 'The independent window closed.'}
+                if(!$display.Display){
+                    $waiting=$true
+                    $log=$display.Prefix
+                    $line=Get-Content -LiteralPath "$log.stdout" -Tail 30 -ErrorAction SilentlyContinue | Select-String 'New display: 1280x800/200 \(id=([1-9][0-9]*)\)' | Select-Object -Last 1
+                    if($line){
+                        $screenId=[int]$line.Matches[0].Groups[1].Value
+                        $verified=Invoke-WinDeckGuest 'dumpsys display | grep "DisplayDeviceInfo" | grep -i scrcpy'
+                        if("$verified" -notmatch 'virtual:com\.android\.shell,2000,scrcpy,\d+".*1280 x 800'){throw 'Independent display verification failed.'}
+                        $grant=Invoke-WinDeckLink 'spaceDisplay' @('--extra',"ticket:s:$request",'--extra',"display:i:$screenId")
+                        if($grant -notmatch 'ok=true'){throw 'The window request has expired.'}
+                        $display.Display=$screenId
+                        Write-Host "Verified a new Android Space display #$screenId."
+                    }elseif([datetime]::UtcNow -ge $display.Deadline){throw 'Timed out waiting for an independent display.'}
+                }
+            }catch{
+                Write-Warning $_.Exception.Message
+                if($screens.ContainsKey($request)){
+                    Stop-WinDeckSpaceDisplay $screens[$request]
+                    $screens.Remove($request)
+                }
+                $null=Invoke-WinDeckLink 'spaceDisplay' @('--extra',"ticket:s:$request",'--extra','display:i:-1')
+                $idle.Restart()
+            }
+        }
+        if(!$folder -and !$screens.Count -and $IdleSeconds -and $idle.Elapsed.TotalSeconds -gt $IdleSeconds){
             Write-Host 'Reached the idle timeout.';break
         }
-        if($display -and !$display.Active){Start-Sleep -Milliseconds 135}
-        elseif($display){Start-Sleep -Milliseconds 750}
-        else{Start-Sleep -Milliseconds 640}
+        if($waiting){Start-Sleep -Milliseconds 120}
+        elseif($screens.Count){Start-Sleep -Milliseconds 450}
+        else{Start-Sleep -Milliseconds 570}
     }
 }finally{
     if($paired){
         try{$null=Invoke-WinDeckLink 'spaceEnd'}catch{Write-Warning 'The tablet will expire this link automatically.'}
     }
-    Stop-WinDeckSpaceDisplay $display
+    foreach($display in $screens.Values){Stop-WinDeckSpaceDisplay $display}
     Stop-WinDeckSpaceDisplay $folder
     if($folderCopied){
         try{

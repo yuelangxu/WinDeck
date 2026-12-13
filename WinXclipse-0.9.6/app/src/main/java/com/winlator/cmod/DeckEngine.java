@@ -1,4 +1,6 @@
 package com.winlator.cmod;
+import static com.winlator.cmod.DeskWorkspace.library;
+import static com.winlator.cmod.DeskWorkspace.prefs;
 
 import android.app.ActivityManager;
 import android.content.*;
@@ -22,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
 final class DeckEngine {
-    static final ExecutorService work=Executors.newSingleThreadExecutor();
     static final AtomicBoolean busy=new AtomicBoolean();
     static final String[] names={"Automatic","Light","Balanced","Performance","Compatibility"};
     static final String[] notes={"Match memory and GPU","960 × 600   ·   DXVK   ·   GLES display","1280 × 720   ·   DXVK   ·   Balanced","1600 × 900   ·   DXVK   ·   Performance","960 × 600   ·   WineD3D   ·   GLES display"};
@@ -64,8 +65,6 @@ final class DeckEngine {
         return box?Container.DEFAULT_DXWRAPPERCONFIG.replace(DefaultVersion.DXVK,prefs(owner).getBoolean("sarek",false)?"sarek-1.14.1":DefaultVersion.DXVK_X86)
                 :Container.DEFAULT_DXWRAPPERCONFIG;
     }
-    static SharedPreferences prefs(Context c){ return c.getSharedPreferences("windeck",0); }
-    static File library(Context c){return new File(c.getFilesDir(),"Library");}
     static int vulkan(Context c) {
         for(FeatureInfo feature:c.getPackageManager().getSystemAvailableFeatures())
             if("android.hardware.vulkan.version".equals(feature.name))return feature.version;
@@ -155,11 +154,30 @@ final class DeckEngine {
     }
     static void launch(DeckFragment page,String target) {
         MainActivity a=(MainActivity)page.requireActivity();
-        if(!a.deckReady){page.status("Preparing runtime…");return;}
-        if(!busy.compareAndSet(false,true))return;
+        long accepted=android.os.SystemClock.elapsedRealtime();
+        Log.i("DeskStartup","accepted t="+accepted);
         page.beginOpening(target);
-        work.execute(()->{
+        if(!a.windowsReady())page.phase("Checking Windows files…");
+        page.requestWindows(ok->{
+            if(!ok){
+                page.cancelOpen();
+                page.status("Windows setup could not finish. Check free space and try again.");
+                return;
+            }
+            if(!busy.compareAndSet(false,true)){
+                page.cancelOpen();
+                page.status("Another Windows program is starting. Try again in a moment.");
+                return;
+            }
+            long queued=android.os.SystemClock.elapsedRealtime();
+            Log.i("DeskStartup","validated elapsedMs="+(queued-accepted));
+            prepareWorkspace(page,a,target,queued);
+        });
+    }
+    private static void prepareWorkspace(DeckFragment page,MainActivity a,String target,long queued) {
+        DeskWorkers.WINDOWS.execute(()->{
             try{
+                Log.i("DeskStartup","work queueMs="+(android.os.SystemClock.elapsedRealtime()-queued));
                 ensureFiles(a);
                 ContainerManager mgr=new ContainerManager(a);
                 Container found=existing(a,mgr);
@@ -179,7 +197,7 @@ final class DeckEngine {
                     .put("extraData",new JSONObject().put("deck","1").put("deckRuntime",box?BOX_MARKER:ARM_MARKER)
                         .put("rendererFilterMode","2"));
                 a.runOnUiThread(()->page.phase("Creating your Windows workspace…"));
-                mgr.createContainerAsync(data,contents,created->work.execute(()->{
+                mgr.createContainerAsync(data,contents,created->DeskWorkers.WINDOWS.execute(()->{
                     try{if(created==null)throw new IOException("Could not create the workspace. Check free space.");
                         open(page,a,created,target);
                     }catch(Exception x){fail(page,a,x);}
@@ -191,7 +209,8 @@ final class DeckEngine {
         Log.e("WinDeck","Launch failed",x);
         a.runOnUiThread(()->{
             busy.set(false);
-            if(!page.openCancelled()){page.cancelOpen();page.status("Launch failed. "+x.getMessage());}
+            if(page.openCancelled())page.cancelledOpenFinished();
+            else {page.cancelOpen();page.status("Launch failed. "+x.getMessage());}
         });
     }
     private static void open(DeckFragment page,MainActivity a,Container c,String target)throws Exception{
@@ -260,7 +279,7 @@ final class DeckEngine {
         }
         a.runOnUiThread(()->{
             busy.set(false);
-            if(page.openCancelled())return;
+            if(page.openCancelled()){page.cancelledOpenFinished();return;}
             if(!page.isResumed()){page.cancelOpen();return;}
             if(!matches(c,useBox(a))){page.cancelOpen();page.status("Workspace changed. Open the program again.");return;}
             intent.putExtra("deckShell",page.shellActive()).putExtra("deckTarget",target==null?"":target);
@@ -270,8 +289,11 @@ final class DeckEngine {
             page.phase("Starting Windows…");
             page.offerDesktop(intent,()->{
                 if(!page.isResumed()||page.openCancelled()||a.isFinishing()||a.isDestroyed()){
-                    settings.edit().putBoolean("pending",false).apply();page.cancelOpen();return;
+                    settings.edit().putBoolean("pending",false).apply();
+                    if(page.openCancelled())page.cancelledOpenFinished();else page.cancelOpen();
+                    return;
                 }
+                Log.i("DeskStartup","activity t="+android.os.SystemClock.elapsedRealtime());
                 a.startActivity(intent);
                 if(page.shellActive())a.overridePendingTransition(0,0);
             });

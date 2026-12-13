@@ -1,0 +1,1740 @@
+[
+  {
+    "name": "musl",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/musl-1.2.5-r12.apk",
+    "sha256": "f37e73d41880bbc653b771c7d8962c8739bff773503f5155c14fab1bd7c4d52f",
+    "license": "MIT",
+    "version": "1.2.5-r12",
+    "bytes": 418096,
+    "skip": 1174,
+    "raw": 737280,
+    "files": [
+      {
+        "path": "ld-musl-aarch64.so.1",
+        "sha256": "a965363d0cb99ab9b28f4c51ee6bb64162b4e204f0d20efda72541a2e4147a5e",
+        "size": 723480,
+        "offset": 3072,
+        "source": "lib/ld-musl-aarch64.so.1"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "sdl2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2-2.30.9-r0.apk",
+    "sha256": "c3dcbd533e5a33d1e54ecbe3fabe8f9273d3db06dc7e0395495ee6b9876d600d",
+    "license": "Zlib",
+    "version": "2.30.9-r0",
+    "bytes": 576712,
+    "skip": 1234,
+    "raw": 1484800,
+    "files": [
+      {
+        "path": "lib/libSDL2-2.0.so.0",
+        "sha256": "bf273ae88c33d9d41c736c147b509e2f8e025bf5ff5af185eccfe1d7416f057d",
+        "size": 1470760,
+        "offset": 7680,
+        "source": "usr/lib/libSDL2-2.0.so.0.3000.9"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "sdl2_image",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2_image-2.8.2-r0.apk",
+    "sha256": "2b6dd689fc5339619c113321d6a800a8d2a20084c9a005d230636b0dda7b5395",
+    "license": "Zlib",
+    "version": "2.8.2-r0",
+    "bytes": 75983,
+    "skip": 1235,
+    "raw": 215040,
+    "files": [
+      {
+        "path": "lib/libSDL2_image-2.0.so.0",
+        "sha256": "d08883d015868b5ca2dc1a6bc7779054080364e2b5c6bf6a8b36a2dae6c6f9c9",
+        "size": 198392,
+        "offset": 6144,
+        "source": "usr/lib/libSDL2_image-2.0.so.0.800.2"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "sdl2_ttf",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2_ttf-2.22.0-r0.apk",
+    "sha256": "63d6909c48b5cb6c6f6c8465409ee9977abc7508b23f10f8a6e92516a89a6eac",
+    "license": "Zlib",
+    "version": "2.22.0-r0",
+    "bytes": 20839,
+    "skip": 1253,
+    "raw": 81920,
+    "files": [
+      {
+        "path": "lib/libSDL2_ttf-2.0.so.0",
+        "sha256": "17be925b48cc327062d160614e8e29a85331ca5f7f76abb6bdbe5ed8a3d8c5d0",
+        "size": 67248,
+        "offset": 6144,
+        "source": "usr/lib/libSDL2_ttf-2.0.so.0.2200.0"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "sdl2_mixer",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/sdl2_mixer-2.8.0-r0.apk",
+    "sha256": "1e37b2c346ff4743db2b12e0e5cd48fd044e9aa57bde19a8094cf894ead1cfc3",
+    "license": "Zlib",
+    "version": "2.8.0-r0",
+    "bytes": 144465,
+    "skip": 1217,
+    "raw": 348160,
+    "files": [
+      {
+        "path": "lib/libSDL2_mixer-2.0.so.0",
+        "sha256": "61cb444cef57b6e7e86ac9a360d9b95d867bc34fc9a01b279288284562348a83",
+        "size": 331992,
+        "offset": 6144,
+        "source": "usr/lib/libSDL2_mixer-2.0.so.0.800.0"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "libintl",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libintl-0.22.5-r0.apk",
+    "sha256": "793a71030c6262a51799e05d2f85178e30c835d4d92975a83819e42d3bbf59ce",
+    "license": "LGPL-2.1-or-later",
+    "version": "0.22.5-r0",
+    "bytes": 33480,
+    "skip": 1207,
+    "raw": 81920,
+    "files": [
+      {
+        "path": "lib/libintl.so.8",
+        "sha256": "3f4788bbefbf0f9812612b96b6dfca5d97cdc4d75a21b9349589b7b4765f2d0b",
+        "size": 67336,
+        "offset": 6144,
+        "source": "usr/lib/libintl.so.8.4.0"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "libgcc",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libgcc-14.2.0-r4.apk",
+    "sha256": "7cfdc00f102d3b98fe563b31e7a59a7b7ab61850c1751915f34e419e83ef2653",
+    "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+    "version": "14.2.0-r4",
+    "bytes": 66943,
+    "skip": 1217,
+    "raw": 143360,
+    "files": [
+      {
+        "path": "lib/libgcc_s.so.1",
+        "sha256": "69c45f16064b7b61b9a3d64c37395d13368a8fe719745d49e9508ec650fea971",
+        "size": 133008,
+        "offset": 4608,
+        "source": "usr/lib/libgcc_s.so.1"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "libstdc++",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libstdc++-14.2.0-r4.apk",
+    "sha256": "93dded5af4e42ca59a2e981ffc5acc59c5d7110cec4adaeb15b84dc224526b63",
+    "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+    "version": "14.2.0-r4",
+    "bytes": 906144,
+    "skip": 1226,
+    "raw": 2764800,
+    "files": [
+      {
+        "path": "lib/libstdc++.so.6",
+        "sha256": "1f1a71be4319632f743507ef7c6eaebaccad8d6f277055cf2c6b16b544f9f418",
+        "size": 2754992,
+        "offset": 6144,
+        "source": "usr/lib/libstdc++.so.6.0.33"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "freetype",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/freetype-2.13.3-r0.apk",
+    "sha256": "e02e9ddd25a10f6f9e1c3b1bc2383039284abfe1d08a85e03d1bfe7bb684d1fb",
+    "license": "FTL OR GPL-2.0-or-later",
+    "version": "2.13.3-r0",
+    "bytes": 350552,
+    "skip": 1229,
+    "raw": 737280,
+    "files": [
+      {
+        "path": "lib/libfreetype.so.6",
+        "sha256": "621e56f9460f3f913f71ba41cd850bef08bb5623d40e4fb514656b6dc1fa85a1",
+        "size": 723072,
+        "offset": 6144,
+        "source": "usr/lib/libfreetype.so.6.20.2"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "harfbuzz",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/harfbuzz-9.0.0-r1.apk",
+    "sha256": "594da71188580e98c9f5b3ae8e4e032fa8c54efbb02d804a18a08cd4a9dec41b",
+    "license": "MIT",
+    "version": "9.0.0-r1",
+    "bytes": 585868,
+    "skip": 1208,
+    "raw": 1280000,
+    "files": [
+      {
+        "path": "lib/libharfbuzz.so.0",
+        "sha256": "fdbc517d010c87d1e98eb6d7474e63a22679cbac2aaddfa1279dcda4d82fc98e",
+        "size": 1117832,
+        "offset": 157184,
+        "source": "usr/lib/libharfbuzz.so.0.60900.0"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "libpng",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libpng-1.6.59-r0.apk",
+    "sha256": "7a72b026ac0336e3faa28b4882f8f40f835d5baf7a1b937ee6a40fc502725e6b",
+    "license": "Libpng",
+    "version": "1.6.59-r0",
+    "bytes": 97745,
+    "skip": 1189,
+    "raw": 215040,
+    "files": [
+      {
+        "path": "lib/libpng16.so.16",
+        "sha256": "0c3cbe441b75dd09707f9b1bd92e25dfca84c1dec3f417062b297811ae44cdcb",
+        "size": 198624,
+        "offset": 6144,
+        "source": "usr/lib/libpng16.so.16.59.0"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "zlib",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/zlib-1.4-r0.apk",
+    "sha256": "05b5663e2559dcd4b0914b946e358f34830c6897ed73404cdfa958ea3b0d0b46",
+    "license": "Zlib",
+    "version": "1.4-r0",
+    "bytes": 55004,
+    "skip": 1173,
+    "raw": 143360,
+    "files": [
+      {
+        "path": "lib/libz.so.1",
+        "sha256": "d948400330d462b285d528e2f2666c027918b09b3dc4c9ceef2d4a4a732e312f",
+        "size": 133008,
+        "offset": 6144,
+        "source": "usr/lib/libz.so.1.4"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "pcre2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/pcre2-10.43-r1.apk",
+    "sha256": "525f1b4c7560ef6561b0a43e6a160bcda368254c58595fa43eff672b01031be1",
+    "license": "BSD-3-Clause",
+    "version": "10.43-r1",
+    "bytes": 270859,
+    "skip": 1202,
+    "raw": 737280,
+    "files": [
+      {
+        "path": "lib/libpcre2-8.so.0",
+        "sha256": "a409689c8fcbc019819b05b7d9397ca15dfe73a2accd258d5e4247e30174bd55",
+        "size": 657160,
+        "offset": 6144,
+        "source": "usr/lib/libpcre2-8.so.0.12.0"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "graphite2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/graphite2-1.3.14-r6.apk",
+    "sha256": "14799fb02bf26d54a40ed22df52c0195a87195d8b7cf4399a0a0a19d3c266c34",
+    "license": "LGPL-2.1-or-later OR MPL-1.1",
+    "version": "1.3.14-r6",
+    "bytes": 59602,
+    "skip": 1216,
+    "raw": 143360,
+    "files": [
+      {
+        "path": "lib/libgraphite2.so.3",
+        "sha256": "cfe82c6a5c5e6494b25b78dbfefabe72eb998e38ee97931e539994366d92493d",
+        "size": 132856,
+        "offset": 6144,
+        "source": "usr/lib/libgraphite2.so.3.2.1"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "glib",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/glib-2.82.5-r0.apk",
+    "sha256": "88d41aa0b8dac3c516fd4f0ae058c5e2ab7622e72e1daf5588a4447aab172fc9",
+    "license": "LGPL-2.1-or-later",
+    "version": "2.82.5-r0",
+    "bytes": 1977077,
+    "skip": 1775,
+    "raw": 5990400,
+    "files": [
+      {
+        "path": "lib/libglib-2.0.so.0",
+        "sha256": "5763f99212132e0d6e50de1784e7571b03175700b5cc624891fd66dd2719a07e",
+        "size": 1379632,
+        "offset": 3924992,
+        "source": "usr/lib/libglib-2.0.so.0.8200.5"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "libbz2",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/libbz2-1.0.8-r6.apk",
+    "sha256": "49945b5c46f2be9201c900df45ca173e1065adb45366c6ad51709381123daa5f",
+    "license": "bzip2-1.0.6",
+    "version": "1.0.8-r6",
+    "bytes": 35333,
+    "skip": 1186,
+    "raw": 81920,
+    "files": [
+      {
+        "path": "lib/libbz2.so.1",
+        "sha256": "bd96209e3db76cb211e45cddf6c3796d47f0cf3fd8f1819cefe4625c10b903a4",
+        "size": 70320,
+        "offset": 6144,
+        "source": "usr/lib/libbz2.so.1.0.8"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "brotli-libs",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/brotli-libs-1.1.1-r0.apk",
+    "sha256": "5dd59a2589d1abbffb65581b10e1fb9237b4849c5665a65acf9451aa983c465a",
+    "license": "MIT",
+    "version": "1.1.1-r0",
+    "bytes": 404380,
+    "skip": 1201,
+    "raw": 942080,
+    "files": [
+      {
+        "path": "lib/libbrotlicommon.so.1",
+        "sha256": "fb828b73f6ee9bf80155a018b65fb3b34d43afcf997c7a1d763461091290eb4b",
+        "size": 198392,
+        "offset": 6144,
+        "source": "usr/lib/libbrotlicommon.so.1.1.1"
+      },
+      {
+        "path": "lib/libbrotlidec.so.1",
+        "sha256": "f76d3682810528344704052bd06b19c5d1209c0bab15f50891716c7f0e4265d8",
+        "size": 67240,
+        "offset": 207872,
+        "source": "usr/lib/libbrotlidec.so.1.1.1"
+      }
+    ],
+    "shared": true
+  },
+  {
+    "name": "lbreakouthd",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/lbreakouthd-1.1.9-r0.apk",
+    "sha256": "3ca545d51e26d23ea52341d068714392bc418c766826c8cb7cacbe95f1b04cbd",
+    "license": "GPL-2.0-or-later",
+    "version": "1.1.9-r0",
+    "bytes": 136557,
+    "skip": 1267,
+    "raw": 307200,
+    "files": [
+      {
+        "path": "lbreakouthd",
+        "sha256": "b21f8bcf66b4419b510f2738edf3b29e905281eec955760123df28e58afe5c73",
+        "size": 265552,
+        "offset": 4608,
+        "source": "usr/bin/lbreakouthd"
+      }
+    ],
+    "shared": false
+  },
+  {
+    "name": "lbreakouthd-data",
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/lbreakouthd-data-1.1.9-r0.apk",
+    "sha256": "90945eeabf9f16df3bbe713cc564d7b573fff99c6c8aafaeb4c10ac74400b271",
+    "license": "GPL-2.0-or-later",
+    "version": "1.1.9-r0",
+    "bytes": 3755229,
+    "skip": 1187,
+    "raw": 6164480,
+    "files": [
+      {
+        "path": "usr/share/lbreakouthd/levels/1010011010",
+        "sha256": "350adcc50c0b3665563b840ef4b545ac36f2867deebebe6a3065698fa468ff98",
+        "size": 4018,
+        "offset": 7680,
+        "source": "usr/share/lbreakouthd/levels/1010011010"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Abc",
+        "sha256": "f58d654d098f2ac14798670aef0fbb07d2893f4780c58719884125db83a855d0",
+        "size": 19016,
+        "offset": 13312,
+        "source": "usr/share/lbreakouthd/levels/Abc"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Afl",
+        "sha256": "a7729f688c4c600c01760fbd95accd35dd939aad7d29d215d6a8e7a906ec8949",
+        "size": 11070,
+        "offset": 34304,
+        "source": "usr/share/lbreakouthd/levels/Afl"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Africa",
+        "sha256": "0689660047d83a20bd0d61a089af772efb675542d8f059eeb0259022fd4a9624",
+        "size": 33405,
+        "offset": 47104,
+        "source": "usr/share/lbreakouthd/levels/Africa"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Alex",
+        "sha256": "27e0e24dd60de1f992f740bb0d34f0bbe1838b848dcc1a9ca325dd10e0129234",
+        "size": 4632,
+        "offset": 82432,
+        "source": "usr/share/lbreakouthd/levels/Alex"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Alexandre",
+        "sha256": "a8419aa60c5f0e0f51a2231afd49001461ddfd16678df96275e279295e0245f3",
+        "size": 2896,
+        "offset": 89088,
+        "source": "usr/share/lbreakouthd/levels/Alexandre"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/AllNighter",
+        "sha256": "42333736a23cbf523a26f7f6f25a4cc3c534362c430414b74439ba87f2525fc3",
+        "size": 160716,
+        "offset": 93696,
+        "source": "usr/share/lbreakouthd/levels/AllNighter"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/AllWorld",
+        "sha256": "b3a99e4dcc21582f978568d2e79179512b167e1b507d7c14a168614c23a7a418",
+        "size": 123850,
+        "offset": 256000,
+        "source": "usr/share/lbreakouthd/levels/AllWorld"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/America",
+        "sha256": "96d259174bdadc5ddc3e8f000c4570a47e5f54dc330bf5e492228a8d34e8b4d4",
+        "size": 21935,
+        "offset": 381440,
+        "source": "usr/share/lbreakouthd/levels/America"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Arcade",
+        "sha256": "070c9928ff3ad4b25435e1f8684202bf186919716097e4522faba6a8c61ba70d",
+        "size": 7561,
+        "offset": 404992,
+        "source": "usr/share/lbreakouthd/levels/Arcade"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Arkanoid",
+        "sha256": "682e3023949feee76f4841cd38e42ece89494579b29bd30731ca10f062f2d0ac",
+        "size": 4641,
+        "offset": 414208,
+        "source": "usr/share/lbreakouthd/levels/Arkanoid"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Asia",
+        "sha256": "cdf9b0b3be1d050828210f91a573081c12e4274a153ae571da639be923e7a4dc",
+        "size": 29963,
+        "offset": 420864,
+        "source": "usr/share/lbreakouthd/levels/Asia"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Astra",
+        "sha256": "a8c35a89e556dc217d82809fd3e4c2c57a17635787067bf1a2798989a7a5cd02",
+        "size": 55502,
+        "offset": 452608,
+        "source": "usr/share/lbreakouthd/levels/Astra"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Astro",
+        "sha256": "e4c8063a5539f37668d3c656103f2caf26c9ca61691e332a73c14e8f10e7fe78",
+        "size": 23280,
+        "offset": 509952,
+        "source": "usr/share/lbreakouthd/levels/Astro"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/BeOS-4ever",
+        "sha256": "2361daab834bddd6357af2c4273532109f142698965116e883703e61876bac14",
+        "size": 5754,
+        "offset": 535040,
+        "source": "usr/share/lbreakouthd/levels/BeOS-4ever"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Belief",
+        "sha256": "8c1f8aff33543d4170b0b444a878bbe8a7b0ed43a9a9d65384d95cf56ab05595",
+        "size": 23358,
+        "offset": 542720,
+        "source": "usr/share/lbreakouthd/levels/Belief"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Bertrand",
+        "sha256": "cd33d48b025534b13553be5f3c1242eef39e23ff037b1feac1c1ec071f334288",
+        "size": 4131,
+        "offset": 567808,
+        "source": "usr/share/lbreakouthd/levels/Bertrand"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/BigBang",
+        "sha256": "c2d06560415ce687871425f64ff23ef4bb45289a05f5f7475fc6d7e6a6130068",
+        "size": 2336,
+        "offset": 573952,
+        "source": "usr/share/lbreakouthd/levels/BigBang"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Biolab428",
+        "sha256": "f3f6f020fdffe0044b527591e10615f1c9aca32583c93554f79094e32a7388c8",
+        "size": 11651,
+        "offset": 578048,
+        "source": "usr/share/lbreakouthd/levels/Biolab428"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Blues",
+        "sha256": "e6d97fd2cd59b0018475e42146f17ad63eb17924ad5f886df00c0659f17584aa",
+        "size": 11643,
+        "offset": 591360,
+        "source": "usr/share/lbreakouthd/levels/Blues"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Bombs",
+        "sha256": "46d8a19c4541e44e5bae238634f6e893c39f94d93e18d230359fb6fc2d74ffb0",
+        "size": 14727,
+        "offset": 604672,
+        "source": "usr/share/lbreakouthd/levels/Bombs"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/CalendarFun",
+        "sha256": "bd6f6e5811503993b796487f2a3fa96e6a7b5f2525220ab0b689ae2568b4e07b",
+        "size": 9378,
+        "offset": 621056,
+        "source": "usr/share/lbreakouthd/levels/CalendarFun"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Celine",
+        "sha256": "5555fdbcea47c5cea4463edda106f554f0d6ce612d9557e1ad383e44ac443b75",
+        "size": 2969,
+        "offset": 632320,
+        "source": "usr/share/lbreakouthd/levels/Celine"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Chaos",
+        "sha256": "b496cc0e32c9da2ddee4e0826997f97ee756161cf953bc17f0558188c607e421",
+        "size": 7649,
+        "offset": 636928,
+        "source": "usr/share/lbreakouthd/levels/Chaos"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Choices",
+        "sha256": "596660d9be699d213b5dcb4eaf94992152f4650007c73e2cc28ccc933ebd654f",
+        "size": 9364,
+        "offset": 646144,
+        "source": "usr/share/lbreakouthd/levels/Choices"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Circle",
+        "sha256": "eef54415eb461016a8dacdd27812c78d2bfcff44b2e903389c5d325ca15bb044",
+        "size": 9742,
+        "offset": 657408,
+        "source": "usr/share/lbreakouthd/levels/Circle"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Classique",
+        "sha256": "bb459b7f08b9f2a9dd8a5e8720a799de37e268a29198dd8a43663b0c3760708f",
+        "size": 2956,
+        "offset": 669184,
+        "source": "usr/share/lbreakouthd/levels/Classique"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Color",
+        "sha256": "d6d4425e4558020e2b2eeeeb28406fe782b8670236c1017d80ff5d0e47b0c4b0",
+        "size": 23018,
+        "offset": 673792,
+        "source": "usr/share/lbreakouthd/levels/Color"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Composers",
+        "sha256": "9eee93c64063b329ccf00f3e1b346134e6b6b408efb71415e018896b36a96c07",
+        "size": 6973,
+        "offset": 698368,
+        "source": "usr/share/lbreakouthd/levels/Composers"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Cool",
+        "sha256": "568e5f00bb4c2e9d3368e7a4e90787ea9b5d50ceb5debc84b1acada761301033",
+        "size": 19088,
+        "offset": 707072,
+        "source": "usr/share/lbreakouthd/levels/Cool"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Crossing",
+        "sha256": "3d4805a4e5ba4de5b95cf2625565a7873eb9908833d365baf4370f2295961e80",
+        "size": 12026,
+        "offset": 728064,
+        "source": "usr/share/lbreakouthd/levels/Crossing"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/D2K",
+        "sha256": "ed09ab1296ea63d1335f8bf87e2149664af04b918a9f2317699ee61113a3e9f2",
+        "size": 14453,
+        "offset": 741888,
+        "source": "usr/share/lbreakouthd/levels/D2K"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Daves",
+        "sha256": "4cdb1258fc442216dc88925b59aab775b55db3449d0d3e50737d1cde362e6542",
+        "size": 9890,
+        "offset": 758272,
+        "source": "usr/share/lbreakouthd/levels/Daves"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Demons",
+        "sha256": "07beabe35dfecc357b187372ae9ad0a77375a372a50ce031c20e58b7e3f5bba2",
+        "size": 6989,
+        "offset": 770048,
+        "source": "usr/share/lbreakouthd/levels/Demons"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Europe",
+        "sha256": "4eb0b3dfa89a2df20528ce57de519dd13e74db5e77834d6ca12490820dc7a6ac",
+        "size": 27621,
+        "offset": 778752,
+        "source": "usr/share/lbreakouthd/levels/Europe"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Family",
+        "sha256": "56bb419b7cb241c36163daa8b09e32e3c5ad1e1999b2397053e3df68d6e03fcd",
+        "size": 11559,
+        "offset": 807936,
+        "source": "usr/share/lbreakouthd/levels/Family"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Fantaisie",
+        "sha256": "a5262328d5693070db2bf47a9cf81a06bc76a7bf49dc4d6e1f722c486856cce6",
+        "size": 11790,
+        "offset": 821248,
+        "source": "usr/share/lbreakouthd/levels/Fantaisie"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/FatalDoomsday",
+        "sha256": "2c571bad8d4812cbdd5e542e590fe50cad7c149dd9523108e08e5db02caafab6",
+        "size": 23232,
+        "offset": 835072,
+        "source": "usr/share/lbreakouthd/levels/FatalDoomsday"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/FatalDoomsday2",
+        "sha256": "5c4fa2b9c19cf60560dfabdff24a39a2ab18671219a2d39b3f249149ea946d0d",
+        "size": 9961,
+        "offset": 860160,
+        "source": "usr/share/lbreakouthd/levels/FatalDoomsday2"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Flower",
+        "sha256": "1768a1814cbf5464251df9522fb60c65c6771f32b26b5f24aba4870aeea4cf44",
+        "size": 2892,
+        "offset": 871936,
+        "source": "usr/share/lbreakouthd/levels/Flower"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Fly",
+        "sha256": "c0e5591be67e2e2e654022909a9c6997b3605950c1b05cb8478adfbdcd68b189",
+        "size": 11531,
+        "offset": 876544,
+        "source": "usr/share/lbreakouthd/levels/Fly"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Football",
+        "sha256": "764918118353a3925f9dc4144d902f6f7a978c48f76cd5dc892f48cd38e149c6",
+        "size": 19602,
+        "offset": 889856,
+        "source": "usr/share/lbreakouthd/levels/Football"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Freek",
+        "sha256": "b1a7cc74d22726c5de80c3b44880b42ea5ea6fef14cb08b0f9fdfad8b61ee64f",
+        "size": 22255,
+        "offset": 911360,
+        "source": "usr/share/lbreakouthd/levels/Freek"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Frozen",
+        "sha256": "484e020aeb2b0daff06568a59bc8b7beb081c280a57461c83f8309dc1dfec156",
+        "size": 7507,
+        "offset": 935424,
+        "source": "usr/share/lbreakouthd/levels/Frozen"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/FunCity",
+        "sha256": "3ff0457e28248e16d539dbc125fa151660a050a3db06c86bec4246578fed7778",
+        "size": 9908,
+        "offset": 944640,
+        "source": "usr/share/lbreakouthd/levels/FunCity"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Gatinha",
+        "sha256": "614ca5928b1964b64bc2a7905464b7703be129ea29645924a5ad67103c130584",
+        "size": 41069,
+        "offset": 956416,
+        "source": "usr/share/lbreakouthd/levels/Gatinha"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Germany",
+        "sha256": "6c36baa112228d7121a319ea717f49277dbd76f2454cf9e40e9a4d6bca591c6d",
+        "size": 11135,
+        "offset": 999424,
+        "source": "usr/share/lbreakouthd/levels/Germany"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/GreenWall",
+        "sha256": "a760937350349471a2227de56cf08b4c53f5a56c39115daca73b19ed45ada445",
+        "size": 23095,
+        "offset": 1012224,
+        "source": "usr/share/lbreakouthd/levels/GreenWall"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/GreenWall2",
+        "sha256": "d62ba07c11c7e648384108c0a532f2068a54942286090854759c07a8821eddd6",
+        "size": 23081,
+        "offset": 1037312,
+        "source": "usr/share/lbreakouthd/levels/GreenWall2"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/GreenWall3",
+        "sha256": "017e718419c49d10ae7319d68c551ac79a9e7d677f432862f687a71e2ba7a811",
+        "size": 23114,
+        "offset": 1062400,
+        "source": "usr/share/lbreakouthd/levels/GreenWall3"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/GreenWall4",
+        "sha256": "e6ea17f7a8690268350ee594af3cd590bcfc2af4a7beb0fd9f95f502454460b4",
+        "size": 23023,
+        "offset": 1087488,
+        "source": "usr/share/lbreakouthd/levels/GreenWall4"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Hans",
+        "sha256": "ade7fa11d2c470ed40bdc7739cd68c817811b3f7dc1f3acb9e1ed72125bd488d",
+        "size": 11533,
+        "offset": 1112064,
+        "source": "usr/share/lbreakouthd/levels/Hans"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/HartzIV",
+        "sha256": "309edd962c855fa10323df9b6ed701300d31905f347f7b3b606da8ad70c28d62",
+        "size": 19143,
+        "offset": 1125376,
+        "source": "usr/share/lbreakouthd/levels/HartzIV"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/HereWeGo",
+        "sha256": "91e4d6f63b9eb91862a24c8c668e98801e9f8d466c373155f91ffe995d7f3429",
+        "size": 7271,
+        "offset": 1146368,
+        "source": "usr/share/lbreakouthd/levels/HereWeGo"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Heroes",
+        "sha256": "f54304590bca3806cb4ae051f7978ae20bb2af85fc9ced5459f0d152b3d55409",
+        "size": 8854,
+        "offset": 1155584,
+        "source": "usr/share/lbreakouthd/levels/Heroes"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Hieroglyphs",
+        "sha256": "a6d7610e9f9b78c3892baf42166dd45d0dfa8c0b97fd08b414db4eb53fb16c9f",
+        "size": 23409,
+        "offset": 1166336,
+        "source": "usr/share/lbreakouthd/levels/Hieroglyphs"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/HighBall",
+        "sha256": "539204c23a5d6f895876d76c1b443ba79d108bcd0830775519dcde0cb490aa26",
+        "size": 4086,
+        "offset": 1191424,
+        "source": "usr/share/lbreakouthd/levels/HighBall"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Holidays",
+        "sha256": "191cf8fe9428f97d7c6b7cc5551866c03509d1d2c42b5a91f1c9f5b3619b3ead",
+        "size": 9208,
+        "offset": 1197056,
+        "source": "usr/share/lbreakouthd/levels/Holidays"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Hommage",
+        "sha256": "e590b63fad933be4b2ea95178ead808335f041354f30056841bdf274c92a0cbe",
+        "size": 11660,
+        "offset": 1207808,
+        "source": "usr/share/lbreakouthd/levels/Hommage"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Horror",
+        "sha256": "e1b7a032498181d9d7b4ccdb76d819ca218db0a56b703b20bddb8f2553ec944e",
+        "size": 5285,
+        "offset": 1221120,
+        "source": "usr/share/lbreakouthd/levels/Horror"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Impossibility",
+        "sha256": "e29f86dcbc6deee71d5f7677a53007de7e87e9a3406fd9c71d2e253388334692",
+        "size": 5829,
+        "offset": 1228288,
+        "source": "usr/share/lbreakouthd/levels/Impossibility"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Invisible",
+        "sha256": "f62ba2f89adf65e0690cb99f69b72298d02fc56023882fd737269da762b666d3",
+        "size": 2378,
+        "offset": 1235968,
+        "source": "usr/share/lbreakouthd/levels/Invisible"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/IoriYagami",
+        "sha256": "f51a3f6303dc8ee7e5998f15a46ffccc08292485ca8323231c3309593d5ff719",
+        "size": 8340,
+        "offset": 1240064,
+        "source": "usr/share/lbreakouthd/levels/IoriYagami"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Iris",
+        "sha256": "d99fac55c13affcc6224b1a6db9ee965001447e2553c6ff94158786330393e75",
+        "size": 23565,
+        "offset": 1250304,
+        "source": "usr/share/lbreakouthd/levels/Iris"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/IrrenhausAh",
+        "sha256": "a048153c1a4ace4ebecd94d1916cc1c27711849cd342509352cac610c8e0e1f8",
+        "size": 22791,
+        "offset": 1275904,
+        "source": "usr/share/lbreakouthd/levels/IrrenhausAh"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Izusiowe",
+        "sha256": "1eeb4ef7137ce641b2c2e44159f13ccd31f0629932f56d201bb300eb336a6075",
+        "size": 8102,
+        "offset": 1300480,
+        "source": "usr/share/lbreakouthd/levels/Izusiowe"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/JediAdventure",
+        "sha256": "ac1ca9c4d008f2cbc6b2bd48fbfc58706315f073fbd9d6943ff587406793e01c",
+        "size": 6400,
+        "offset": 1310208,
+        "source": "usr/share/lbreakouthd/levels/JediAdventure"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/JustForFun",
+        "sha256": "0ed257e1264ca9558e599813b1a1332b5b0e013b5357f12e1d290128583e71ff",
+        "size": 25172,
+        "offset": 1318400,
+        "source": "usr/share/lbreakouthd/levels/JustForFun"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/JustGoForIt",
+        "sha256": "77661912c1e08c463d28135276431f431351952e47e1e00fc15b69914804d3d3",
+        "size": 14318,
+        "offset": 1345536,
+        "source": "usr/share/lbreakouthd/levels/JustGoForIt"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Karnickel",
+        "sha256": "78aca0aa167347eb2e4b1182698f5e948dd79fa36438de80982298fa5bfaf114",
+        "size": 3507,
+        "offset": 1361408,
+        "source": "usr/share/lbreakouthd/levels/Karnickel"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Kazan-1",
+        "sha256": "9c1d912e236115ea8af045635c3dc77ca5b34710f2e375fad5a7cd2b3af1aaa4",
+        "size": 8919,
+        "offset": 1366528,
+        "source": "usr/share/lbreakouthd/levels/Kazan-1"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Kevin",
+        "sha256": "cff4b34eb4f004b62a53425c0e876e63c0f850c34ab2f3c0f00a070b91248c78",
+        "size": 11510,
+        "offset": 1377280,
+        "source": "usr/share/lbreakouthd/levels/Kevin"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/KungFu",
+        "sha256": "046dacd76e82df294b11c39dfad8e55528de8441be3c40cb887aa76834902e6b",
+        "size": 9361,
+        "offset": 1390592,
+        "source": "usr/share/lbreakouthd/levels/KungFu"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/LBreakout1",
+        "sha256": "1a20f6f7460a73fdff2998e71dd7a5a195d3c7221b806ec7d6c5d73cde170d0e",
+        "size": 17532,
+        "offset": 1401856,
+        "source": "usr/share/lbreakouthd/levels/LBreakout1"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/LBreakout2",
+        "sha256": "e80a493cd957bd02b3b41b59f8cd6e6f2955c02ac978b94e9c343b83e9127f7c",
+        "size": 14697,
+        "offset": 1421312,
+        "source": "usr/share/lbreakouthd/levels/LBreakout2"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/LBreakoutHD",
+        "sha256": "772a38c23e00a5fc652a2f2d01e6cc53d3978cd5a276bae2b7447ca307d3943a",
+        "size": 17621,
+        "offset": 1437696,
+        "source": "usr/share/lbreakouthd/levels/LBreakoutHD"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Lapis",
+        "sha256": "8da88719617cfcc7a04384fe947d3908e66aba48c141fe22435750a1cd29b084",
+        "size": 5276,
+        "offset": 1457152,
+        "source": "usr/share/lbreakouthd/levels/Lapis"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Lattices",
+        "sha256": "0221870d632669f39ae87df3a74d4eccbb576304a6998ccc9e2d207cfe40ec8c",
+        "size": 8666,
+        "offset": 1464320,
+        "source": "usr/share/lbreakouthd/levels/Lattices"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Lattsville",
+        "sha256": "7dd5bd30fbb40c118feda14cfdc05645e52937193cb25b025ded329c5ca000a5",
+        "size": 23119,
+        "offset": 1474560,
+        "source": "usr/share/lbreakouthd/levels/Lattsville"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/LinuxFun",
+        "sha256": "fcabe06368ff13371e5bd383d359b2c0c5f7063ec69e073053404d9749b6fe20",
+        "size": 8881,
+        "offset": 1499648,
+        "source": "usr/share/lbreakouthd/levels/LinuxFun"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Lord",
+        "sha256": "bc2795b26d1906a1c0dcbb867f565e7ad7210f273d7b58151db2339ce7b090d2",
+        "size": 23169,
+        "offset": 1510400,
+        "source": "usr/share/lbreakouthd/levels/Lord"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Madness",
+        "sha256": "df095d66a941902b79f2bd918ff7720c1fa28350b4f63a71ab37bdf19a9a9b47",
+        "size": 24789,
+        "offset": 1535488,
+        "source": "usr/share/lbreakouthd/levels/Madness"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Maze",
+        "sha256": "a5bbfbebd4751c4c2aa68e3f9eb6b73bece7f3d9ae229e357bceaabefbe67485",
+        "size": 5208,
+        "offset": 1562112,
+        "source": "usr/share/lbreakouthd/levels/Maze"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/MegaMan2",
+        "sha256": "7d570cbdd7c3544a2a4050460b520b677e986fa45e48316608e194326d4ab991",
+        "size": 6997,
+        "offset": 1569280,
+        "source": "usr/share/lbreakouthd/levels/MegaMan2"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Megadoomer",
+        "sha256": "3fdeff3bb4326cf835cf7ddf346a5869f088586596b7c6e0ea05b5cf9d0eb5b7",
+        "size": 24844,
+        "offset": 1577984,
+        "source": "usr/share/lbreakouthd/levels/Megadoomer"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Memory",
+        "sha256": "a3818ddea66ff6a363b222a85352ce2ce8b562f0ffa9d12e58ebdc5ceca456c9",
+        "size": 15250,
+        "offset": 1604608,
+        "source": "usr/share/lbreakouthd/levels/Memory"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/MontyHall",
+        "sha256": "db12002c6d0b94d27747783cf6539e089aa261a7222efe240d204f4f8738af73",
+        "size": 15735,
+        "offset": 1621504,
+        "source": "usr/share/lbreakouthd/levels/MontyHall"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/NES",
+        "sha256": "476d1ab770e2f2a68fb02493c51d8143564e5df42a1875ee79291fbd094f1fad",
+        "size": 5805,
+        "offset": 1638912,
+        "source": "usr/share/lbreakouthd/levels/NES"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Nations",
+        "sha256": "150cd02a70315090523beb950439ea8aa5a09992f170f81129f32c44ce4d8f49",
+        "size": 7657,
+        "offset": 1646592,
+        "source": "usr/share/lbreakouthd/levels/Nations"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Negundoid",
+        "sha256": "40aef8155ee2c749fea7f0f15af9e6e5a404924539c793fd43dcdbeae135392e",
+        "size": 12285,
+        "offset": 1655808,
+        "source": "usr/share/lbreakouthd/levels/Negundoid"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/NewBricks",
+        "sha256": "938c89dad99d30ccc7228e3027fcb7b2b178dd112a7469ec8bdb349496a9e2a3",
+        "size": 23027,
+        "offset": 1669632,
+        "source": "usr/share/lbreakouthd/levels/NewBricks"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/NewOERG1",
+        "sha256": "26bad76a54e34fa65c41bc8437b61b8477253b979cad16d78b6bcfb74f15d53c",
+        "size": 16942,
+        "offset": 1694208,
+        "source": "usr/share/lbreakouthd/levels/NewOERG1"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/ObiWan",
+        "sha256": "1ec51ffeadc21883fdbd12b7ff57bcc9f6ae2b655a1232cf4897f1951e61843f",
+        "size": 2999,
+        "offset": 1713152,
+        "source": "usr/share/lbreakouthd/levels/ObiWan"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Oceania",
+        "sha256": "e9e7665104d3703c966708d41f33fe17a7e9ef6ad16008dfccfdd3c485082fa2",
+        "size": 11526,
+        "offset": 1717760,
+        "source": "usr/share/lbreakouthd/levels/Oceania"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/OpenSource",
+        "sha256": "05ee8f085698b9db1283f5868bd10ae13a652841a109be363164369cad290fad",
+        "size": 8926,
+        "offset": 1731072,
+        "source": "usr/share/lbreakouthd/levels/OpenSource"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/OurWorld",
+        "sha256": "7691a3fce615610099445824ae6951967fd9a5cdf19560e35a91979e110c452b",
+        "size": 11603,
+        "offset": 1741824,
+        "source": "usr/share/lbreakouthd/levels/OurWorld"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/P.I.T.A.",
+        "sha256": "c14feba453de8098fc645ca5897d6baadffa0e798711464cd3d3ffd7c6bd1dbc",
+        "size": 18508,
+        "offset": 1755136,
+        "source": "usr/share/lbreakouthd/levels/P.I.T.A."
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/PCGames",
+        "sha256": "e6146796edc025818a419b704d3bb64805260d39d43ad8489c4ed980535ce454",
+        "size": 15064,
+        "offset": 1775616,
+        "source": "usr/share/lbreakouthd/levels/PCGames"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Pabelo",
+        "sha256": "38db21fc5a77bb9e5b5cee96f7ef882590b51ff363512a7407ad74945ccd6d13",
+        "size": 5799,
+        "offset": 1792512,
+        "source": "usr/share/lbreakouthd/levels/Pabelo"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Patience",
+        "sha256": "f7c83127a177a2db7149a8f943b67bb8fe306caa3a28c07def833e15fe440942",
+        "size": 13887,
+        "offset": 1800192,
+        "source": "usr/share/lbreakouthd/levels/Patience"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Pawset",
+        "sha256": "14e10c047412dc35137a2a01a93d0a44494e65fc35d626dec367807d482a0db1",
+        "size": 7043,
+        "offset": 1816064,
+        "source": "usr/share/lbreakouthd/levels/Pawset"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Ph33r",
+        "sha256": "8e11114e396963946494ce185d2369c112b5f46e21a837ae486b1215c21e95c1",
+        "size": 5740,
+        "offset": 1824768,
+        "source": "usr/share/lbreakouthd/levels/Ph33r"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/PlayAgain",
+        "sha256": "c3fe88196f1d5b2c49a287fee305ffd985a002ec6f6291a758fb729faaaed4e5",
+        "size": 14622,
+        "offset": 1832448,
+        "source": "usr/share/lbreakouthd/levels/PlayAgain"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Popcorn",
+        "sha256": "734e7af90802592cfb98b511d8289467efce41aec826e356728c110cff38206f",
+        "size": 11669,
+        "offset": 1848832,
+        "source": "usr/share/lbreakouthd/levels/Popcorn"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/R-World",
+        "sha256": "bfb5f92388b4d560e77acdf14cf697c702a51941b66adbeeff501c3f9ba8a9e8",
+        "size": 13884,
+        "offset": 1862144,
+        "source": "usr/share/lbreakouthd/levels/R-World"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/RichQuick",
+        "sha256": "164edb66e512494ba09ac55866083337a4e5db2adb314c824409d2eeda4dd233",
+        "size": 5354,
+        "offset": 1878016,
+        "source": "usr/share/lbreakouthd/levels/RichQuick"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Runes",
+        "sha256": "37ef9164ab7c5dfd44fdd3cc520a7865d64f93e73b4ceac758b7e01866ea7ad8",
+        "size": 13860,
+        "offset": 1885184,
+        "source": "usr/share/lbreakouthd/levels/Runes"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Sadistic",
+        "sha256": "b79c2360baa3744e127b36777aba025bd8e227ba47577da0a7e3ebf8cca47569",
+        "size": 3516,
+        "offset": 1901056,
+        "source": "usr/share/lbreakouthd/levels/Sadistic"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Shimitar",
+        "sha256": "c92b97e892b67ae9a9f472b35bda0e2d7bd970f2ce4ef9cecb511768db58819f",
+        "size": 9325,
+        "offset": 1906176,
+        "source": "usr/share/lbreakouthd/levels/Shimitar"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Silly",
+        "sha256": "4e4bb3661abaa9facd670d4bab4876802c101803af15672847938455d9389b23",
+        "size": 8624,
+        "offset": 1917440,
+        "source": "usr/share/lbreakouthd/levels/Silly"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/SkillShot",
+        "sha256": "bbaff83a0950210a17fca9c68e5888354c78bbf04e45b8a7d6e7245c437eaf3c",
+        "size": 10442,
+        "offset": 1927680,
+        "source": "usr/share/lbreakouthd/levels/SkillShot"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Smilies",
+        "sha256": "b9d9600474542d47e1bcbb0a08f5e191191a09149e57fc3fc8b64d5d4f542afc",
+        "size": 11534,
+        "offset": 1939968,
+        "source": "usr/share/lbreakouthd/levels/Smilies"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/SnyMaxx",
+        "sha256": "1cbeb36e5729ff671cbad5710da6df0cfe1a41866d153be37039fee009cfd4e7",
+        "size": 13328,
+        "offset": 1953280,
+        "source": "usr/share/lbreakouthd/levels/SnyMaxx"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/StarWars",
+        "sha256": "e68a1e3322226f3bb8eed776ae65670ac9e9b2377aa529b903ad211392731f99",
+        "size": 4055,
+        "offset": 1968640,
+        "source": "usr/share/lbreakouthd/levels/StarWars"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Symmetry",
+        "sha256": "5f1e300a0038c26b994faa71958c0bf0faacac9f299933ef1a007d5a97ff7e98",
+        "size": 5260,
+        "offset": 1974272,
+        "source": "usr/share/lbreakouthd/levels/Symmetry"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Symmetry-MKII",
+        "sha256": "d2d7ca29abf9cc52254240dc0f52b86d8f8494f57694102e1efff2c1fb2e4d2b",
+        "size": 5851,
+        "offset": 1981440,
+        "source": "usr/share/lbreakouthd/levels/Symmetry-MKII"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/T.C.S.",
+        "sha256": "7e85d172e9f031c8eb7c9cd65592d000f85432d300ad43ee22273940aca0e639",
+        "size": 13169,
+        "offset": 1989120,
+        "source": "usr/share/lbreakouthd/levels/T.C.S."
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/TheEnd",
+        "sha256": "dc5a632fbfdfa56b6b6a2e95af54881410c9357033d456d6e92f1a94b31890a0",
+        "size": 8688,
+        "offset": 2003968,
+        "source": "usr/share/lbreakouthd/levels/TheEnd"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/TheGauntlet",
+        "sha256": "234aa7c98122f8622e25241aa1dd8f6237ee1c23bfe0a6ee0e32c7cd4d1ebbbe",
+        "size": 4099,
+        "offset": 2014208,
+        "source": "usr/share/lbreakouthd/levels/TheGauntlet"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/TimeWaster",
+        "sha256": "e5866c87f56f9e80b51d52529f4b39103812a9e94d40fa0d8fce1c8f8f26deb7",
+        "size": 23312,
+        "offset": 2020352,
+        "source": "usr/share/lbreakouthd/levels/TimeWaster"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/TrickShot",
+        "sha256": "912ea21ca16803972e6f753411f1abb538832358792bdfeebffbcd9f08a874d4",
+        "size": 9817,
+        "offset": 2045440,
+        "source": "usr/share/lbreakouthd/levels/TrickShot"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Tricky",
+        "sha256": "8777abcfc8a9a6fb478167e68ae28122e1bd2cb9be64e1b69538397700074078",
+        "size": 8720,
+        "offset": 2057216,
+        "source": "usr/share/lbreakouthd/levels/Tricky"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Twilight",
+        "sha256": "1c5ff351e424daafdbe0f9b9cc372c3504dd74dabeaa87237a23ebe6c403fd4b",
+        "size": 15216,
+        "offset": 2067968,
+        "source": "usr/share/lbreakouthd/levels/Twilight"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Vader",
+        "sha256": "e374ab0f65d55a9239638a1fececd7bfc1ab02f70dab6384eb8652b95698fa89",
+        "size": 5923,
+        "offset": 2084864,
+        "source": "usr/share/lbreakouthd/levels/Vader"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/WTF",
+        "sha256": "ceb2c9e56a2c7e91173860135fae9dac69d55c7e75be146ed3e8c23f00a62f16",
+        "size": 20223,
+        "offset": 2092544,
+        "source": "usr/share/lbreakouthd/levels/WTF"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/WallBricks",
+        "sha256": "03d64f974b5d55ef955d5dbedd7179bac31981985ed1ff5de0fb506a89be896e",
+        "size": 23189,
+        "offset": 2114560,
+        "source": "usr/share/lbreakouthd/levels/WallBricks"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Weirdness",
+        "sha256": "cd184662c5a5d2c3c78167bec4e4512f4a284a71731b117d4e3593b0ba48b8f1",
+        "size": 19549,
+        "offset": 2139648,
+        "source": "usr/share/lbreakouthd/levels/Weirdness"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Wizi",
+        "sha256": "e6ec674369792935ee5585476fe95481eaa1e3cfd7eaf9e0d9994b4bb2592e54",
+        "size": 5797,
+        "offset": 2161152,
+        "source": "usr/share/lbreakouthd/levels/Wizi"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Wolvie",
+        "sha256": "12871b0578a38aad09974db252e2d4c13ac8a0e733b0c6a1beb11b47aba4a7f4",
+        "size": 6008,
+        "offset": 2168832,
+        "source": "usr/share/lbreakouthd/levels/Wolvie"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/WonderWalls",
+        "sha256": "c6f8639b8c9df00e231751919f9b8976e064c72b84416101e09d354f3493be1b",
+        "size": 8159,
+        "offset": 2176512,
+        "source": "usr/share/lbreakouthd/levels/WonderWalls"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/X",
+        "sha256": "6a271eabbf7a5285f86e88852ca5f0de1b741e1114a2d1403ec9536b0e30fbd5",
+        "size": 6902,
+        "offset": 2186240,
+        "source": "usr/share/lbreakouthd/levels/X"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Yexter",
+        "sha256": "24e69ec9d76346cb901fa43bf2d318b182470f10ad877028784538bb7ed3306d",
+        "size": 23054,
+        "offset": 2194944,
+        "source": "usr/share/lbreakouthd/levels/Yexter"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Yoda",
+        "sha256": "26ffede2e5be2e425b85fb154d54913e58ebd59e87cddd470adf258342cf6880",
+        "size": 1784,
+        "offset": 2220032,
+        "source": "usr/share/lbreakouthd/levels/Yoda"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Zigies",
+        "sha256": "9372b8579a14fad963b1caa646d7ff9e58feb8c95be91f67726f08442371aae8",
+        "size": 5822,
+        "offset": 2223616,
+        "source": "usr/share/lbreakouthd/levels/Zigies"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Zooligan",
+        "sha256": "6a6fb4f91bf76b70cec070d166a3f4b5168f6d2dceb2c1d6b072705a4e7a7a75",
+        "size": 9366,
+        "offset": 2231296,
+        "source": "usr/share/lbreakouthd/levels/Zooligan"
+      },
+      {
+        "path": "usr/share/lbreakouthd/levels/Zufallswelt",
+        "sha256": "6607e4606363fe8922b596d1e1d61f70ae93fb9ad8ae4b078d61c0e798309862",
+        "size": 12226,
+        "offset": 2242560,
+        "source": "usr/share/lbreakouthd/levels/Zufallswelt"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/CREDITS",
+        "sha256": "6ee86870e601e3d9122dd63845d6204dad64252f7ff50c2a0f167d43c96c492a",
+        "size": 286,
+        "offset": 2259456,
+        "source": "usr/share/lbreakouthd/themes/Standard/CREDITS"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/SIL-OFL.txt",
+        "sha256": "d73f22c5f15342b572fee0ef98ff7fdfa8cd3832cb37eff44b0c6ffe3bcd96e2",
+        "size": 4525,
+        "offset": 2261504,
+        "source": "usr/share/lbreakouthd/themes/Standard/SIL-OFL.txt"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/attach.wav",
+        "sha256": "cd03acaf5bb3c1d6fd866ff2d01fc291783ce64ca385375c7a1e956969c6580d",
+        "size": 666,
+        "offset": 2267648,
+        "source": "usr/share/lbreakouthd/themes/Standard/attach.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/back0.jpg",
+        "sha256": "67db44c015771f8f39623efba50d35f9b08ed99f7da36cec7e6ac78d797739fd",
+        "size": 206079,
+        "offset": 2270208,
+        "source": "usr/share/lbreakouthd/themes/Standard/back0.jpg"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/back1.jpg",
+        "sha256": "8d909ce8c47afbf35dab0f2b5f2a3b488b46c8cc4a35a3f5317c632229bdeef7",
+        "size": 351560,
+        "offset": 2478080,
+        "source": "usr/share/lbreakouthd/themes/Standard/back1.jpg"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/back2.jpg",
+        "sha256": "635d8c2184a477acded7481de155b9e865cac5da9d9e6b1b39758c1751039055",
+        "size": 392658,
+        "offset": 2831360,
+        "source": "usr/share/lbreakouthd/themes/Standard/back2.jpg"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/back3.jpg",
+        "sha256": "2572fd02f5fb0f2df92179aae3251f790f63f815e3f09e1577448aae97a5c779",
+        "size": 107591,
+        "offset": 3225600,
+        "source": "usr/share/lbreakouthd/themes/Standard/back3.jpg"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/back4.jpg",
+        "sha256": "70945c2930f79287632416ecdbf763ed1b933e5a3fdb580b3c5d2dc8a58d9b6f",
+        "size": 140549,
+        "offset": 3335168,
+        "source": "usr/share/lbreakouthd/themes/Standard/back4.jpg"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/ball.png",
+        "sha256": "c8bc85d8f547a66b8082b8b5f329896fe2f2fe79913a1c6c65cf9cbdfd21d1cd",
+        "size": 15159,
+        "offset": 3477504,
+        "source": "usr/share/lbreakouthd/themes/Standard/ball.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/bonusmagnet.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 3494400,
+        "source": "usr/share/lbreakouthd/themes/Standard/bonusmagnet.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/brickhit.wav",
+        "sha256": "00f52b06741ec0599f5a19a62ab7578d670f7500c1fce7515bbfb6324d80ea43",
+        "size": 25092,
+        "offset": 3501568,
+        "source": "usr/share/lbreakouthd/themes/Standard/brickhit.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/bricks.png",
+        "sha256": "dbbfdb831c014cba968a78eedb379d2f5ed29440d3bf996929252523a06f74e3",
+        "size": 63503,
+        "offset": 3528704,
+        "source": "usr/share/lbreakouthd/themes/Standard/bricks.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/chaos.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 3594240,
+        "source": "usr/share/lbreakouthd/themes/Standard/chaos.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/click.wav",
+        "sha256": "fd295372e36ae78c589bb3e26615f67bb02df179d62e612630f4e9d319c6101a",
+        "size": 3056,
+        "offset": 3601408,
+        "source": "usr/share/lbreakouthd/themes/Standard/click.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/dammit.wav",
+        "sha256": "6d8b9acdbe99d8a92e07d9b7146554c45bf969ac88ad737382676f079bc594aa",
+        "size": 17064,
+        "offset": 3606016,
+        "source": "usr/share/lbreakouthd/themes/Standard/dammit.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/damn.wav",
+        "sha256": "3a3dda479a559c3549d04602a9a41266f187d0f3cc846be4b457127488a5ada9",
+        "size": 16982,
+        "offset": 3624960,
+        "source": "usr/share/lbreakouthd/themes/Standard/damn.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/darkness.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 3643904,
+        "source": "usr/share/lbreakouthd/themes/Standard/darkness.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/disable.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 3651072,
+        "source": "usr/share/lbreakouthd/themes/Standard/disable.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/energyhit.wav",
+        "sha256": "325db990bfab243a9f8013c551b5c73447328c9a67543dd8f742951362fb8bfd",
+        "size": 25940,
+        "offset": 3658240,
+        "source": "usr/share/lbreakouthd/themes/Standard/energyhit.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/excellent.wav",
+        "sha256": "2765b07d350463e7a6381c4bd4c30631dc7f7844066c59f3c9de349dafd467f3",
+        "size": 24794,
+        "offset": 3685888,
+        "source": "usr/share/lbreakouthd/themes/Standard/excellent.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/expand.wav",
+        "sha256": "44ac3481a10cc71f3d51276490c742a6d2c61b0c820e55e42ef59ad4d6da2ef5",
+        "size": 4462,
+        "offset": 3712512,
+        "source": "usr/share/lbreakouthd/themes/Standard/expand.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/explball.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 3718656,
+        "source": "usr/share/lbreakouthd/themes/Standard/explball.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/explosion.wav",
+        "sha256": "63f0e3113e21f34d9ee90ac6ea12ff6dc67a33d9196434ddddbbeb120bd57b3d",
+        "size": 35716,
+        "offset": 3725824,
+        "source": "usr/share/lbreakouthd/themes/Standard/explosion.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/explosions.png",
+        "sha256": "34eedb313b4777d9ef0ab218868d54fcbd4c73df2d5cd2d163e5c754ee6c04b0",
+        "size": 388632,
+        "offset": 3763200,
+        "source": "usr/share/lbreakouthd/themes/Standard/explosions.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/extraball.wav",
+        "sha256": "2a3439b3bbd3436aff58f9c1b393c0a8f33f2a815510d4dd79d34f4f7bee047f",
+        "size": 582,
+        "offset": 4153856,
+        "source": "usr/share/lbreakouthd/themes/Standard/extraball.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/extras.png",
+        "sha256": "7be855ed124f0914581f5df2b91ae4114a33bc1308552d5ba5491dd059903804",
+        "size": 63413,
+        "offset": 4156416,
+        "source": "usr/share/lbreakouthd/themes/Standard/extras.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/fnormal.otf",
+        "sha256": "9b8bd174f97413334e317be808d14d0ff8f6efed79a69299d84384c7e10e9312",
+        "size": 235128,
+        "offset": 4221440,
+        "source": "usr/share/lbreakouthd/themes/Standard/fnormal.otf"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/frame.png",
+        "sha256": "f5a9b02f85fa741505f8c4262d521a073e0a09b80055e7e9149939d9ea33774a",
+        "size": 853664,
+        "offset": 4458496,
+        "source": "usr/share/lbreakouthd/themes/Standard/frame.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/freeze.wav",
+        "sha256": "673d73efc11b4a9b4fcda604d8d578f3ea2c0dd29ff908905b7c52b89e304306",
+        "size": 13704,
+        "offset": 5314048,
+        "source": "usr/share/lbreakouthd/themes/Standard/freeze.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/fsmall.otf",
+        "sha256": "6b096b47206d8f78a2c49af2f2ae46b35d93b0e3cf105a9febef59144aa2eae2",
+        "size": 229588,
+        "offset": 5329408,
+        "source": "usr/share/lbreakouthd/themes/Standard/fsmall.otf"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/gainlife.wav",
+        "sha256": "aebe41f55827061df587fdd57ac8e85da7aebb9932023bc82ce9e6f76622ed5b",
+        "size": 6708,
+        "offset": 5560832,
+        "source": "usr/share/lbreakouthd/themes/Standard/gainlife.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/ghost.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 5569536,
+        "source": "usr/share/lbreakouthd/themes/Standard/ghost.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/goldshower.wav",
+        "sha256": "1dfd88ae8a1574c7fc9bccbe5598e3122094fa371d9299e3cf94b39753f17fc8",
+        "size": 23652,
+        "offset": 5576704,
+        "source": "usr/share/lbreakouthd/themes/Standard/goldshower.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/joker.wav",
+        "sha256": "f7bf3e58fbdbcc16090ee800de26e0c0ee16d106d5c64898342f1f16f62376b6",
+        "size": 18168,
+        "offset": 5602304,
+        "source": "usr/share/lbreakouthd/themes/Standard/joker.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/life.png",
+        "sha256": "26f1329ecd6e144441a0bbedc4913e8790f9463ec080790efeac064699cec72e",
+        "size": 10756,
+        "offset": 5622272,
+        "source": "usr/share/lbreakouthd/themes/Standard/life.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/looselife.wav",
+        "sha256": "aebe41f55827061df587fdd57ac8e85da7aebb9932023bc82ce9e6f76622ed5b",
+        "size": 6708,
+        "offset": 5635072,
+        "source": "usr/share/lbreakouthd/themes/Standard/looselife.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/malusmagnet.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 5643776,
+        "source": "usr/share/lbreakouthd/themes/Standard/malusmagnet.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/menuback.jpg",
+        "sha256": "49353fc21641272105d1b6978ac5b03b80944a88fc499fce5bbe27a7902950db",
+        "size": 316157,
+        "offset": 5650944,
+        "source": "usr/share/lbreakouthd/themes/Standard/menuback.jpg"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/menuclick.wav",
+        "sha256": "fd295372e36ae78c589bb3e26615f67bb02df179d62e612630f4e9d319c6101a",
+        "size": 3056,
+        "offset": 5968896,
+        "source": "usr/share/lbreakouthd/themes/Standard/menuclick.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/menumotion.wav",
+        "sha256": "275f91d69081d0e3958fbdff5949e1dc6978b978e93f2793d584051affab8f36",
+        "size": 3556,
+        "offset": 5973504,
+        "source": "usr/share/lbreakouthd/themes/Standard/menumotion.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/paddle.png",
+        "sha256": "bc7a1e1fc0eb0dedb7b858762dbf70b9bcae4c178938fefb46166d34ecc2d038",
+        "size": 5932,
+        "offset": 5978624,
+        "source": "usr/share/lbreakouthd/themes/Standard/paddle.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/reflectbrick.wav",
+        "sha256": "92970ba4450b7c9ddd7ded4d656946687409d7b57220ec3eda0134858fce2b28",
+        "size": 298,
+        "offset": 5986304,
+        "source": "usr/share/lbreakouthd/themes/Standard/reflectbrick.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/reflectpaddle.wav",
+        "sha256": "24854e1f1d49d94f66740b91c828185f87acd67e036afb73fe4ea35922204af3",
+        "size": 298,
+        "offset": 5988352,
+        "source": "usr/share/lbreakouthd/themes/Standard/reflectpaddle.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/score.wav",
+        "sha256": "03b87b7f1d4983a95363b61d23d3edc7ca6114e8542f0f16269a9b250c65f0a2",
+        "size": 2898,
+        "offset": 5990400,
+        "source": "usr/share/lbreakouthd/themes/Standard/score.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/shine.png",
+        "sha256": "c76b8d2957c81865bee5789b7194c1ed0c9e91c441c2a5b85949c67ab3949bd5",
+        "size": 7048,
+        "offset": 5995008,
+        "source": "usr/share/lbreakouthd/themes/Standard/shine.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/shot.png",
+        "sha256": "effe186b4bd7fc060792ecc15fb20422687101095570fa1ad559822bd8045955",
+        "size": 3092,
+        "offset": 6003712,
+        "source": "usr/share/lbreakouthd/themes/Standard/shot.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/shot.wav",
+        "sha256": "61c7203a508b42f3f44d12c85e82e8dc3e32ae239729675f1c92fe28248737b3",
+        "size": 13222,
+        "offset": 6008832,
+        "source": "usr/share/lbreakouthd/themes/Standard/shot.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/shrink.wav",
+        "sha256": "44ac3481a10cc71f3d51276490c742a6d2c61b0c820e55e42ef59ad4d6da2ef5",
+        "size": 4462,
+        "offset": 6023680,
+        "source": "usr/share/lbreakouthd/themes/Standard/shrink.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/speeddown.wav",
+        "sha256": "a36e91b5d118581574ab34a6b36127f91435d6ee4b00b47a6bd2b44c22c35e01",
+        "size": 26152,
+        "offset": 6029824,
+        "source": "usr/share/lbreakouthd/themes/Standard/speeddown.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/speedup.wav",
+        "sha256": "e2e7a86a7068eb18821755f1433a6e0e676a0829d8641bd411339f196dd81904",
+        "size": 18396,
+        "offset": 6057984,
+        "source": "usr/share/lbreakouthd/themes/Standard/speedup.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/standard.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 6077952,
+        "source": "usr/share/lbreakouthd/themes/Standard/standard.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/theme.ini",
+        "sha256": "1a5938bfc6709095136a38980f1a806a86667718d60ae8b2048c9afffae9f29b",
+        "size": 702,
+        "offset": 6085120,
+        "source": "usr/share/lbreakouthd/themes/Standard/theme.ini"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/timeadd.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 6087680,
+        "source": "usr/share/lbreakouthd/themes/Standard/timeadd.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/verygood.wav",
+        "sha256": "8c5a81a83ab406ba34572b906588d87917664f5690e88f19b09dd35b8de173e4",
+        "size": 31214,
+        "offset": 6094848,
+        "source": "usr/share/lbreakouthd/themes/Standard/verygood.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/wall.wav",
+        "sha256": "29457fadc17a0986b8fe5963bd65cbc2c8a8aaf42b34f25dc6e57d8fe70dff7b",
+        "size": 15938,
+        "offset": 6127616,
+        "source": "usr/share/lbreakouthd/themes/Standard/wall.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/warp.png",
+        "sha256": "93509d272a04e7701db604af736fc0abb36944e4e34940a78e23bed6441c1919",
+        "size": 2658,
+        "offset": 6145536,
+        "source": "usr/share/lbreakouthd/themes/Standard/warp.png"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/weakball.wav",
+        "sha256": "b4d6bbd65440e70fac3ac93c37d758f95b99697fcee2b16a1c96fb0ec6baf482",
+        "size": 5332,
+        "offset": 6150144,
+        "source": "usr/share/lbreakouthd/themes/Standard/weakball.wav"
+      },
+      {
+        "path": "usr/share/lbreakouthd/themes/Standard/weapon.png",
+        "sha256": "9fe54fdb450c8738e6a8f29e96b67d40dadec102181e55c84bbb0c608ad594d9",
+        "size": 4582,
+        "offset": 6157312,
+        "source": "usr/share/lbreakouthd/themes/Standard/weapon.png"
+      }
+    ],
+    "shared": false
+  }
+]

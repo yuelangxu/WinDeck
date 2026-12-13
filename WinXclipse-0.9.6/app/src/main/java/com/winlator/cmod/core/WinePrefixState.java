@@ -37,6 +37,9 @@ public final class WinePrefixState {
                 String line=reader.readLine();
                 if(line==null || !HEADER.matcher(line).matches()) throw new IOException("Invalid Wine registry header: " + file);
                 while((line=reader.readLine())!=null) {
+                    // matches() can only succeed at column zero. Still scan every line
+                    // and reject conflicting markers anywhere in an existing registry.
+                    if(!line.startsWith("#arch="))continue;
                     Matcher arch=ARCH.matcher(line);
                     if(!arch.matches())continue;
                     hasArch=true;

@@ -10,20 +10,20 @@ import java.util.regex.Pattern;
 final class DeskTheme {
     static final String WALL = "WinDeck.wallpaper.v1";
     private static final Pattern FILE = Pattern.compile(
-        "(?:mac/(?:golden/|sequoia/|leopard/)?|wallpapers/)[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+){0,4}[.](png|jpg|webp|svg|mp4)");
+        "(?:mac/(?:golden/|sequoia/|leopard/)?|wallpapers/|win11/)[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+){0,4}[.](png|jpg|webp|svg|mp4)");
     private static final Pattern RANGE = Pattern.compile("(?i)bytes=([0-9]{0,18})-([0-9]{0,18})");
 
     static boolean accepts(String id) {
         if (id==null) return false;
         switch (id) {
-            case "aero": case "meadow": case "win95": case "win98": case "win2000":
+            case "aero": case "meadow": case "win11": case "win95": case "win98": case "win2000":
             case "mac": case "mac-golden": case "mac-sequoia": case "mac-leopard": return true;
             default: return false;
         }
     }
 
     static boolean preference(String key) {
-        return WALL.equals(key) || "WinDeck.mac.desktop.v1".equals(key) || "WinDeck.mac.widgets.v1".equals(key);
+        return WALL.equals(key) || "WinDeck.win11.start.v1".equals(key) || "WinDeck.mac.desktop.v1".equals(key) || "WinDeck.mac.widgets.v1".equals(key);
     }
 
     static String mime(String name) {

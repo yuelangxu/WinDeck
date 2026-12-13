@@ -1,9 +1,9 @@
 {
   "archive": {
-    "name": "WinDeck-1.7.1-public.1-runtime.zip",
-    "url": "https://github.com/yuelangxu/WinDeck/releases/download/v1.7.1-public.1/WinDeck-1.7.1-public.1-runtime.zip",
-    "bytes": 549483777,
-    "sha256": "a9b9de613bc67f61c43e46279a18940500229a14782ba429a83ba2e93cf34a08"
+    "name": "WinDeck-1.7.3-public.2-runtime.zip",
+    "url": "https://github.com/yuelangxu/WinDeck/releases/download/v1.7.3-public.2/WinDeck-1.7.3-public.2-runtime.zip",
+    "bytes": 549380338,
+    "sha256": "da7a8091216fe9036c7505c642fd8b3b7e4b77f2b2a28a58997047680e4cb16d"
   },
   "files": [
     {
@@ -163,8 +163,8 @@
     },
     {
       "path": "WinXclipse-0.9.6/app/src/main/assets/pulseaudio.tzst",
-      "bytes": 758126,
-      "sha256": "b80285a8e7f2b0db89d4935bfc90a70c06b7aad9c76137069d6517cd2e7f7666"
+      "bytes": 654687,
+      "sha256": "c11ca276433ddfdc056db8c45cd2733f672b7664972b7297ed72eb203a48b46f"
     },
     {
       "path": "WinXclipse-0.9.6/app/src/main/assets/wincomponents/ddraw.tzst",

@@ -19,12 +19,21 @@ final class MachO {
     static final String CF="/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation";
     static final String CONSTANT="___CFConstantStringClassReference";
     final ArrayList<Long> literals=new ArrayList<>();
-    static final String CLASS="_OBJC_CLASS_$_";
+    static final String CLASS="_OBJC_CLASS_$_",META="_OBJC_METACLASS_$_";
+    static final String ZLIB="/usr/lib/libz.1.dylib";
+    static boolean utilityLibrary(String path){
+        return "/usr/lib/libSystem.B.dylib".equals(path) || ZLIB.equals(path);
+    }
+    static final String OBJC="/usr/lib/libobjc.A.dylib";
+    final ArrayList<Long> classSlots=new ArrayList<>();
     final ArrayList<Long> selectors=new ArrayList<>();
+    long tlvBase,tlvSize,tlvDescriptors,tlvDescriptorSize;
     final ArrayList<String> libs=new ArrayList<>();
     final ArrayList<Memory.Region> segments=new ArrayList<>();
     final Map<Long,String> imports=new LinkedHashMap<>();
     final int cpu;
+    final boolean thin;
+    int minOS,sdk;
     long entry,base;
     final String arch;
     private final ByteBuffer file;
@@ -55,6 +64,7 @@ final class MachO {
         ByteBuffer b=ByteBuffer.wrap(data);
         int magic=b.getInt(0);
         if(magic!=0xcafebabe && magic!=0xcafebabf)return b.order(ByteOrder.LITTLE_ENDIAN);
+        check(!GuestBackend.THIN_ARM_ONLY,"Thin ARM64 profile rejects FAT images");
         int count=b.getInt(4),stride=magic==0xcafebabe?20:32;
         check(count>0 && count<=32,"Invalid FAT count");
         span(8,count*stride,b.limit());
@@ -79,10 +89,13 @@ final class MachO {
     }
     MachO(byte[] data,int wanted){
         file=select(data,wanted);
+        thin=file.limit()==data.length;
         ByteBuffer b=file;
         span(0,32,b.limit());
         check(b.getInt(0)==0xfeedfacf && b.getInt(12)==2,"Expected little-endian 64-bit MH_EXECUTE");
         cpu=b.getInt(4);
+        check(!GuestBackend.THIN_ARM_ONLY || cpu==ARM,"Thin ARM64 profile rejects other CPUs");
+        check(cpu!=ARM || (b.getInt(8)&0xffffff)!=2,"Unsupported CPU or subtype: arm64e requires pointer authentication");
         check(allowed(cpu,b.getInt(8)) && (wanted==0||cpu==wanted),"Unsupported CPU or subtype");
         arch=cpu==ARM?"arm64":"x86_64";
         int count=b.getInt(16),len=b.getInt(20);
@@ -104,20 +117,38 @@ final class MachO {
                     for(int s=0;s<sect;s++){
                         int rec=pos+72+80*s;
                         int type=b.getInt(rec+64)&255;
-                        String section=b.get(rec+15)==0?name(b,rec,rec+16):"";
-                        if(section.equals("__objc_selrefs") || section.equals("__cfstring")){
+                        String section=b.get(rec+15)==0?name(b,rec,rec+16):
+                            new String(b.array(),b.arrayOffset()+rec,16,StandardCharsets.US_ASCII);
+                        check(!section.equals("__objc_catlist") && !section.equals("__objc_nlclslist") &&
+                            !section.equals("__objc_nlcatlist"),"Unsupported Objective-C category or load hook");
+                        boolean classes=section.equals("__objc_classlist");
+                        if(classes || section.equals("__objc_selrefs") || section.equals("__cfstring")){
                             boolean literal=section.equals("__cfstring");
-                            ArrayList<Long> slots=literal?literals:selectors;
+                            ArrayList<Long> slots=literal?literals:classes?classSlots:selectors;
                             int width=literal?32:8;
                             long first=b.getLong(rec+32),length=b.getLong(rec+40);
                             long start=b.getLong(pos+24),space=b.getLong(pos+32);
-                            check(length>=0 && length%width==0 && length/width<=256-slots.size() &&
+                            check(length>=0 && length%width==0 && length/width<=(classes?16:256)-slots.size() &&
                                 start>0 && space>=0 && space<=Memory.MAX_IMAGE && first>=start &&
                                 first-start<=space-length && (first&7)==0 && (b.getInt(pos+60)&Memory.X)==0,
                                 "Invalid Objective-C section");
                             for(long k=0;k<length;k+=width)slots.add(first+k);
                         }
-                        check(type!=9 && type!=0x16 && type!=0x15,"Unsupported initializer or TLS");
+                        if(type==0x12 || type==0x13){
+                            long first=b.getLong(rec+32),length=b.getLong(rec+40);
+                            long start=b.getLong(pos+24),space=b.getLong(pos+32);
+                            check(start>0 && space>=0 && space<=Memory.MAX_IMAGE && first>=start &&
+                                length>0 && length<=65536 && first-start<=space-length &&
+                                b.getInt(pos+60)==(Memory.R|Memory.W),"Invalid guest TLS range");
+                            if(type==0x12){
+                                check(tlvBase==0,"Multiple TLS templates");
+                                tlvBase=first;tlvSize=length;
+                            }else{
+                                check(tlvDescriptors==0 && (first&7)==0 && length%24==0,"Invalid TLS descriptors");
+                                tlvDescriptors=first;tlvDescriptorSize=length;
+                            }
+                        }
+                        check(type!=9 && type!=0x16 && type!=0x15 && type!=0x11 && type!=0x14,"Unsupported initializer or TLS");
                     }
                     long va=b.getLong(pos+24),vm=b.getLong(pos+32);
                     long off=b.getLong(pos+40),bytes=b.getLong(pos+48);
@@ -141,8 +172,11 @@ final class MachO {
                     break;
                 case 0x32:
                     check(size>=24 && b.getInt(pos+8)==1 && !platform,"Expected macOS platform");
-                    platform=true;break;
-                case 0x24: check(size>=16 && !platform,"Invalid macOS version"); platform=true;break;
+                    check((b.getInt(pos+20)&0xffffffffL)<=(size-24)/8,"Truncated build tools");
+                    minOS=b.getInt(pos+12);sdk=b.getInt(pos+16);platform=true;break;
+                case 0x24:
+                    check(size>=16 && !platform,"Invalid macOS version");
+                    minOS=b.getInt(pos+8);sdk=b.getInt(pos+12);platform=true;break;
                 case 0x25:case 0x2f:case 0x30:throw new Fault("Expected macOS platform");
                 case 0xc:
                     check(size>=24 && b.getInt(pos+8)>=24 && b.getInt(pos+8)<size,"Invalid library name");
@@ -173,11 +207,18 @@ final class MachO {
     long bindImport(int lib,String symbol) {
         check(lib>0 && lib<=libs.size(),"Unsupported import ordinal");
         String path=libs.get(lib-1),expected="/usr/lib/libSystem.B.dylib";
-        if(symbol.startsWith("_objc_") || symbol.startsWith("_sel_") || symbol.equals("_class_addMethod"))expected="/usr/lib/libobjc.A.dylib";
+        if(symbol.startsWith("_objc_") || symbol.startsWith("_sel_") || symbol.equals("_class_addMethod") ||
+            symbol.equals("__objc_empty_cache") || symbol.equals(META+"NSObject"))expected=OBJC;
         if(symbol.startsWith(CLASS)){
             String cls=symbol.substring(CLASS.length());
-            expected=(cls.equals("NSString")||cls.equals("NSAutoreleasePool"))?FOUNDATION:KIT;
+            switch(cls){
+                case "NSObject":expected=OBJC;break;
+                case "NSString":case "NSData":case "NSAutoreleasePool":case "NSPipe":case "NSFileHandle":
+                case "NSArray":case "NSBundle":case "NSTask":expected=FOUNDATION;break;
+                default:expected=KIT;
+            }
         }else if(symbol.equals(CONSTANT))expected=CF;
+        if(GuestZlib.symbol(symbol))expected=ZLIB;
         check(path.equals(expected),"Unsupported import library: "+path);
         int idx=imports.size();
         check(idx<1024,"Too many imports");
@@ -187,6 +228,8 @@ final class MachO {
     long addressOfImport(int idx){
         long address=THUNKS+16L*idx;
         String name=imports.get(address);
+        if("__DefaultRuneLocale".equals(name))return GLOBALS+256;
+        if("_environ".equals(name))return GLOBALS+128;
         if("___stack_chk_guard".equals(name))return GLOBALS+32;
         if("___stdinp".equals(name))return GLOBALS+64;
         if("___stderrp".equals(name))return GLOBALS+72;

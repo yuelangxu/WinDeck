@@ -46,7 +46,7 @@ final class DeckPanelState {
         this(slopPx,timeoutMs,null);
     }
     DeckPanelState(int slopPx,long timeoutMs,DeckBundle bundle) {
-        application=bundle!=null && bundle.hasStoryboard();
+        application=bundle!=null && (bundle.hasStoryboard() || bundle.supportsDefaults());
         logicalWidth=bundle==null?DeckViewport.WIDTH:bundle.width();
         logicalHeight=bundle==null?DeckViewport.HEIGHT:bundle.height();
         this.slopSquared = (double) slopPx * slopPx;
@@ -68,11 +68,13 @@ final class DeckPanelState {
         return true;
     }
 
-    void resize(int width, int height) {
+    void resize(int width, int height) { resize(width,height,false); }
+
+    void resize(int width,int height,boolean alignTop) {
         cancel();
         displayed = false;
         presented=false;release=-1;
-        viewport = DeckViewport.fit(width,height,logicalWidth,logicalHeight);
+        viewport = DeckViewport.fit(width,height,logicalWidth,logicalHeight,alignTop);
     }
 
     DeckViewport viewport() {

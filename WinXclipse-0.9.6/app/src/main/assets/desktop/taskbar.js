@@ -17,6 +17,7 @@ const deckBar=(()=>{
    return order.map(key=>{
      const ids=map.get(key),id=ids.includes(topId)?topId:ids[0],a=(state.skin==='meadow'&&wins.get(id)?.shellTask)||look(id);
      return {key,ids,id,active:id===topId,live:wins.has(id),name:a.name||'Application',
+             attention:id!==topId&&ids.some(k=>!!wins.get(k)?.attention),
              icon:a.icon||'app',pinned:cfg.pinned.includes(id)}
    })
  }
@@ -50,9 +51,10 @@ const deckBar=(()=>{
    rendered=keys;
    const scroll=bar.scrollLeft;
    bar.replaceChildren();
-   groups.forEach(({id,name,icon,live,pinned,active,ids},i)=>{
+   groups.forEach(({id,name,icon,live,pinned,active,ids,attention},i)=>{
      const b=button('',e=>activate(i,e.currentTarget.getBoundingClientRect().left),
        (live?'live ':'')+(active?'top ':'')+(ids.length>1?'stack':''),name);
+     if(attention){b.classList.add('wd-attention');b.title=b.ariaLabel=name+' · App ready'}
      b.append(pic(icon));
      if(live)b.append(node('span','',name));
      bar.append(b);
@@ -129,7 +131,7 @@ const deckBar=(()=>{
     const network=system.network==='ethernet'?2:system.network==='offline'||system.wifi==='off'?0:1;
     const data={rev:revision,sound,network,density:q,height:Math.round(height*q),full,blocked,start:!menu.hidden,
        compact:innerWidth<=600||innerHeight<=510,narrow:innerWidth<=475,
-       tasks:groups.map(g=>[g.name.slice(0,180),g.icon,g.live?g.ids.length:0,g.active])};
+       tasks:groups.map(g=>[g.name.slice(0,180),g.icon,g.live?g.ids.length:0,g.active,g.attention])};
     const packed=JSON.stringify(data);
     if(last===packed)return;
     last=packed;

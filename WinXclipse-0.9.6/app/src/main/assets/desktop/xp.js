@@ -5,7 +5,7 @@ window.luna=(()=>{
  const art=key=>{const i=node('img');i.src='xp/'+key+'.png';i.alt='';return i};
  const paths=new Map([['','My Computer'],['documents','My Documents'],['shared/Music','My Music'],
    ['shared/Pictures','My Pictures'],['shared/Movies','My Videos']]);
- const location=p=>isXP()?paths.get(p):window.macShell?.location(p);
+ const location=p=>isXP()?paths.get(p):window.win11?.location(p)||window.macShell?.location(p);
  const names={computer:'My Computer',documents:'My Documents',settings:'Control Panel'};
  const originals=Object.fromEntries(Object.keys(names).map(k=>[k,look(k).name]));
  const all=$('all'),query=$('query'),list=$('results'),power=$('power');
@@ -31,7 +31,7 @@ window.luna=(()=>{
  function sync(o){
    const old=last;
    last=o.skin==='meadow'?classic()||'xp':'aero';
-   body.classList.toggle('xp',!last.startsWith('mac')&&last!=='aero');
+   body.classList.toggle('xp',!last.startsWith('mac')&&last!=='aero'&&last!=='win11');
    if(old===last)return;
    body.dataset.wdTheme=last;
    if(!menu.hidden)closePop();
@@ -48,6 +48,7 @@ window.luna=(()=>{
    }
    window.winClassic?.sync(last);
    window.sevenPlus?.sync(last);
+   window.win11?.sync(last);
    window.macShell?.sync(last);
    window.desktopWall?.sync(last);
    for(const w of wins.values())place(w);
@@ -63,6 +64,7 @@ window.luna=(()=>{
    }
  }
  function results(expanded){
+   if(window.win11?.active())return win11.results(expanded);
    if(!isXP())return false;
    if(classic())return winClassic.results(expanded);
    if(!expanded&&document.activeElement!==query&&!query.value)menu.classList.remove('wd-search','xp-run');
@@ -100,6 +102,7 @@ window.luna=(()=>{
    return true;
  }
  function places(area){
+   if(window.win11?.active())return true;
    if(!isXP()){all.classList.remove('xp-back');window.sevenPlus?.places(area);return !!window.sevenPlus}
    if(classic())return true;
    const add=(text,key,fn,bold=false)=>{
@@ -123,7 +126,7 @@ window.luna=(()=>{
    const line=node('div','xp-menuline'),tools=node('div','xp-tools'),side=node('div','xp-side');
    const split=sidebar.parentNode;
    const seven=window.sevenPlus?.explorer(sidebar);
-   const mac=window.macShell?.finder(e);
+   const mac=window.macShell?.finder(e),modern=window.win11?.explorer(e);
    panel.insertBefore(line,nav);panel.insertBefore(tools,nav);split.prepend(side);
    const closed=new Set();
    const wide=()=>panel.clientWidth>525;
@@ -213,7 +216,8 @@ window.luna=(()=>{
      if(links.children.length){part.append(h,links);side.append(part)}
    }
    function update(){
-     if(mac?.update())return;
+     const finder=mac?.update();
+     if(modern?.update()||finder)return;
      if(!isXP()){const w=wins.get('computer');if(w){delete w.shellFolder;delete w.shellTask}seven?.();return}
      refreshTools();
      const s=e.state(),{path,selected,trash,canAdd,canWrite}=s;

@@ -135,10 +135,21 @@ final class DeskFlyouts extends View {
         int width=host.getWidth(),height=host.getHeight();
         if(width<2||height<2)return;
         float bottom=height-44*getResources().getDisplayMetrics().density;
-        for(Layer l:items){
+        final float usable=Math.max(height*.8f,bottom);
+        for(int index=0;index<items.size();index++){
+            Layer l=items.get(index);
             Rect r=l.source;
-            float x=dx+r.left*scale,y=dy+r.top*scale;
-            WinePopup.Position p=WinePopup.position(x,y,scale,r.width(),r.height(),width,Math.max(height*.8f,bottom));
+            WinePopup.Position p=null;
+            for(int n=index-1;n>=0;n--){
+                Layer parent=items.get(n);
+                Rect a=parent.source;
+                if(!WinePopup.adjacent(r.left,r.top,r.width(),r.height(),a.left,a.top,a.width(),a.height()))continue;
+                RectF target=parent.target;
+                p=WinePopup.cascade(target.left,target.right,target.top,target.width()/a.width(),
+                        r.left>a.left,r.top-a.top,r.width(),r.height(),width,usable);
+                break;
+            }
+            if(p==null)p=WinePopup.position(dx+r.left*scale,dy+r.top*scale,scale,r.width(),r.height(),width,usable);
             l.target.set(p.x,p.y,p.x+r.width()*p.scale,p.y+r.height()*p.scale);
         }
         if(getVisibility()!=VISIBLE)bringToFront();

@@ -79,10 +79,11 @@ final class DeskAndroid {
     }
 
     /** Run on the caller's worker thread. Only a package and label leave this method. */
-    static JSONArray apps(Activity a) {
+    static JSONArray apps(Activity a) {return apps(a,null);}
+    static JSONArray apps(Activity a,String requested) {
         PackageManager pm = a.getPackageManager();
         Map<String, String> labels = new HashMap<>();
-        for (ResolveInfo match : pm.queryIntentActivities(launcher(), 0)) {
+        for (ResolveInfo match : pm.queryIntentActivities(launcher().setPackage(requested), 0)) {
             ActivityInfo info = match.activityInfo;
             if (!listed(a, info) || labels.containsKey(info.packageName)) continue;
             String name = info.packageName;

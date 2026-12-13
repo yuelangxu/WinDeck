@@ -1,4 +1,4 @@
-WinDeckIOS 0.6
+WinDeckIOS 0.8
 Original runtime, sample drivers, demo and project tooling are provided under the attached MIT license.
 Duet includes a separately compiled, unmodified third-party component. See the full notice below.
 The research index describes upstreams and does not relicense their contents.
@@ -12,12 +12,13 @@ The original notice and repository license accompany this file.
 DeckViewport.java adapts view fitting and point mapping from MIT-0 marked EdgeMap.kt
 https://github.com/Scion-Project/scion/blob/90ba49f5c3746a81b2f846019e4dadad7d850b34/app/src/main/java/io/github/dylanneve1/iosonpixel/EdgeMap.kt
 Copyright (c) 2025-2026 Scion Project contributors.
-Changes include Java, integer view bounds, fixed dimensions and rejecting black bar contacts.
+Changes include Java, integer view bounds, per-guest dimensions, optional top alignment and rejection of black bar contacts.
 Scion's other code, firmware and system resources are not included.
 
 The Apple platform identifiers in samples/imports.json name interfaces only.
 The separate integration probe records source identifiers only. No touchHLE or SDL library is bundled.
-No Apple SDK, Apple library, device image or third-party app is supplied.
+No Apple SDK, Apple library, device image or precompiled store app is supplied.
+The four open-source app fixtures are local rebuilds. Source credits and licenses appear below.
 
 Duet uses UIColor+FlatColors (category implementation and header, no source edits).
 https://github.com/mokagio/UIColor-FlatColors/tree/a237fdf097922b4677224f130450deb604135f62
@@ -98,7 +99,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-WinDeckIOS 0.7 source-built iOS applications
+Source-built iOS applications introduced in WinDeckIOS 0.7
 The original .m, .h and Main.storyboard files are unchanged. Each application is
 rebuilt from its pinned sources with local declarations, a new bundle identity,
 a reduced binary property list and no Apple resources. This project implements
@@ -174,3 +175,33 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+TipCalculator introduced in WinDeckIOS 0.8
+https://github.com/ndubauskas/TipCalculator/tree/52bf92ae4df36e3202b63cc2d202bacba2e8c111
+WinDeck built-in Tip is a modified MIT build. In ViewController.m the initial
+peopleCounter is 1 to match the slider. Other source files and Main.storyboard are unchanged.
+The separately reviewed original Tip remains unmodified for external imports.
+The original scene manifest is incorporated into our own bundle metadata.
+The runtime, minimal framework declarations and rendering are local implementations.
+
+MIT License
+
+Copyright (c) 2023 Nick Dubauskas
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

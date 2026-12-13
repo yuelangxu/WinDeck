@@ -1,0 +1,146 @@
+/* WinDeck 1.7.3. Load after the nine desktop themes.
+   place() marks the actual outer width below 215px as narrow and below
+   148px as both narrow and tiny. No border, caption height or client offsets change. */
+#windows > .win.glass.narrow:not(.full) > .title {
+  min-width:0;
+  gap:3px;
+}
+#windows > .win.glass.narrow > .title > span {
+  flex:1 1 0;
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  pointer-events:none;
+}
+#windows > .win.glass.narrow > .title > img,
+#windows > .win.glass.narrow > .title > .system-menu img {
+  width:16px;
+  height:16px;
+  flex:none;
+}
+#windows > .win.glass.narrow > .title > .system-menu {
+  flex:0 0 24px;
+  width:24px;
+  margin:0;
+  padding:0;
+}
+#windows > .win.glass.narrow.tiny:not(.full) > .title {gap:0}
+#windows > .win.glass.narrow.tiny > .title > :is(img,.system-menu) {display:none}
+#windows > .win.glass.narrow > .title > .controls {
+  flex:none;
+  gap:0;
+}
+#windows > .win.glass.narrow > .title > .controls > button {
+  box-sizing:border-box;
+  flex:none;
+  min-width:0;
+  padding:0;
+}
+
+/* Windows 7. Preserve the Aero group border and the original button art. */
+body:not(.xp,.wd-mac) #windows > .win.glass.narrow > .title > .controls > button {width:26px}
+body:not(.xp,.wd-mac) #windows > .win.glass.narrow > .title > .controls > button.x {width:30px}
+body:not(.xp,.wd-mac) #windows > .win.glass.narrow.tiny > .title > .controls {margin-right:-2px}
+body:not(.xp,.wd-mac) #windows > .win.glass.narrow.tiny > .title > .controls > button {width:24px}
+
+/* Luna uses two independent bitmap strips for the frame and the glyph. */
+body.xp:not(.classic) #windows > .win.glass.narrow > .title > .controls > button {width:27px}
+body.xp:not(.classic) #windows > .win.glass.narrow.tiny > .title > .controls > button {width:24px}
+body.xp:not(.classic) #windows > .win.glass.narrow.tiny > .title > .controls > button::before {width:23px;height:23px}
+body.xp:not(.classic) #windows > .win.glass.narrow.tiny > .title > .controls > button::after {width:14px;height:14px}
+
+/* Classic border and title band are separate. Keep the band at its normal height. */
+body.classic.xp #windows > .win.glass.narrow > .title > .controls > button {width:24px;height:24px}
+body.classic.xp #windows > .win.glass.narrow.tiny > .title {padding-inline:1px}
+body.classic.xp #windows > .win.glass.narrow.tiny > .title > .controls > button.x {margin-left:2px}
+
+/* The round lights keep their theme-specific shape inside larger hit boxes. */
+body.wd-mac #windows > .win.glass.narrow:not(.full) > .title {padding-inline:5px}
+body.wd-mac #windows > .win.glass.narrow > .title > span {margin-inline:0}
+body.wd-mac #windows > .win.glass.narrow > .title > .controls > button {width:24px}
+body.wd-mac #windows > .win.glass.narrow.tiny:not(.full) > .title {padding-inline:4px}
+
+/* The Finder toolbar is painted up into the title. Keep a continuous drag surface
+   between navigation and search even at the 215px boundary. */
+@container explorer (max-width:258px) {
+  body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder .fx .mac-finder-bar {
+    padding-inline:84px 4px;
+    gap:2px;
+    overflow:hidden;
+  }
+  body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder .mac-finder-bar .mac-nav-group {display:none}
+  body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder .mac-finder-bar button.mac-glyph {width:28px}
+}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder.narrow .fx .mac-finder-bar {padding-left:79px}
+@container explorer (max-width:169px) {
+  body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder.narrow .mac-finder-bar .mac-mini-search {display:none}
+}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder.tiny .mac-finder-bar .mac-side-toggle {display:none}
+body.wd-mac #windows .win.mac-finder.narrow .mac-finder-bar .fx-find {min-width:0;width:0;padding-inline:3px;gap:2px}
+body.wd-mac #windows .win.mac-finder.narrow .mac-finder-bar .fx-search {min-width:0;width:100%}
+body.wd-mac #windows .win.mac-finder.narrow .mac-finder-bar .fx-find .mac-symbol {display:none}
+
+/* Search opened from Edit or a keyboard still fits at the minimum width. */
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder.narrow .fx.mac-finding .mac-finder-bar {
+  top:0;
+  height:28px;
+  padding:0 2px;
+  background:var(--paper);
+}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder.narrow .fx.mac-finding .mac-finder-bar > * {max-height:26px}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder.narrow > .title {
+  background:var(--stripe);
+}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.mac-finder.narrow:has(.fx.mac-finding) > .title > span {
+  visibility:visible;
+}
+body.wd-mac[data-mac-style=leopard] #windows .win.glass.mac-finder.narrow > .title > span {
+  margin-inline:0;
+}
+
+/* Leopard already has a second row. Use it, leaving the top row free to drag. */
+body.wd-mac[data-mac-style=leopard] #windows .win.mac-finder.narrow .fx .mac-finder-bar {
+  padding:0 2px;
+  gap:1px;
+  overflow:hidden;
+}
+body.wd-mac[data-mac-style=leopard] #windows .win.mac-finder.narrow .mac-finder-bar button.mac-glyph {width:23px}
+body.wd-mac[data-mac-style=leopard] #windows .win.mac-finder.narrow .mac-finder-bar .mac-caption {margin:0}
+
+
+/* Don't leave a single letter and an ellipsis at the minimum. The flexible
+   span stays in flow and continues to accept caption drags through its parent. */
+#windows > .win.glass.tiny > .title {container:wd-caption / inline-size}
+@container wd-caption (max-width:105px) {
+  #windows > .win.glass.tiny > .title > span {visibility:hidden!important}
+}
+@container explorer (max-width:119px) {
+  body.wd-mac #windows .win.mac-finder.tiny .mac-caption {visibility:hidden}
+}
+body.wd-mac[data-mac-style=leopard] #windows .win.glass.mac-finder.narrow.tiny > .title > span {visibility:hidden}
+
+/* When main scales the client, its original negative toolbar offset scales too.
+   Let Finder own a toolbar row in the scaled client and leave the unscaled
+   caption to its real traffic lights, label and drag region. */
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.glass.mac-finder > .client[style*="zoom:"] .fx .mac-finder-bar {
+  position:relative;
+  inset:auto;
+  order:0;
+  flex:none;
+  height:34px;
+  margin-left:var(--fs);
+  padding-inline:6px;
+  gap:4px;
+  min-width:0;
+  overflow:hidden;
+  background:var(--stripe);
+}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.glass.mac-finder:has(> .client[style*="zoom:"]) > .title {
+  background:var(--stripe);
+}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.glass.mac-finder:has(> .client[style*="zoom:"]) > .title > span {
+  visibility:visible;
+}
+body.wd-mac:not([data-mac-style=leopard]) #windows .win.glass.mac-finder > .client[style*="zoom:"] .mac-caption {visibility:hidden}
+

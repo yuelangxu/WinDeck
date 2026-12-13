@@ -54,6 +54,11 @@ set_target_properties(openxr_loader PROPERTIES
   IMPORTED_LOCATION "{(STOCK/'libopenxr_loader.so').as_posix()}"
   INTERFACE_INCLUDE_DIRECTORIES "@INCLUDE_DIR@")
 {target}
+# The release build ID is computed before stripping. Exclude absolute
+# checkout and temporary build paths from that ID and any __FILE__ values.
+target_compile_options(winlator PRIVATE -g0
+  "-ffile-prefix-map={CPP.as_posix()}=src" "-ffile-prefix-map={str(CPP).replace(chr(92), chr(92)*2)}=src"
+  "-ffile-prefix-map=@INCLUDE-DIR-ROOT@=headers")
 target_link_options(winlator PRIVATE -Wl,--no-undefined -Wl,-z,relro -Wl,-z,now
   -Wl,-z,noexecstack -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
 """
@@ -70,6 +75,7 @@ def main():
                         help='Directory containing Khronos openxr.h and openxr_platform.h')
     parser.add_argument('--cmake', default=shutil.which('cmake') or str(MSYS/'bin/cmake.exe'))
     parser.add_argument('--ninja', default=shutil.which('ninja') or str(MSYS/'bin/ninja.exe'))
+    parser.add_argument('--match',action='store_true',help='Require the exact packaged library SHA-256')
     args = parser.parse_args()
     ndk = args.ndk.resolve()
     version = (ndk/'source.properties').read_text(encoding='utf-8')
@@ -94,7 +100,7 @@ def main():
     headers.mkdir(parents=True)
     for fp in args.openxr.glob('*.h'):
         shutil.copyfile(fp, headers/fp.name)
-    (out/'CMakeLists.txt').write_text(cmake.replace('@INCLUDE_DIR@',headers.parent.as_posix()), encoding='utf-8')
+    (out/'CMakeLists.txt').write_text(cmake.replace('@INCLUDE_DIR@',headers.parent.as_posix()).replace('@INCLUDE-DIR-ROOT@',out.as_posix()), encoding='utf-8')
     run(args.cmake, '-S', '.', '-B', 'obj', '-G', 'Ninja', '-DCMAKE_MAKE_PROGRAM='+Path(args.ninja).as_posix(),
         '-DCMAKE_TOOLCHAIN_FILE='+(ndk/'build/cmake/android.toolchain.cmake').as_posix(),
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', '-DCMAKE_BUILD_TYPE=Release',
@@ -142,6 +148,8 @@ def main():
     require(not (public_missing or strong_missing or imported_missing) and old_needed==needed,
             'Review missing exports or changed libraries')
     require(len([s for s in jni if s.startswith('Java_com_winlator_XrActivity_')])==8, 'XR exports missing')
+    if args.match:
+        require(sha(new)==sha(STOCK/new.name), 'Rebuilt libwinlator differs from the packaged library')
     if args.check_only:
         print('Verified isolated output:', new, result['sha256'])
         return

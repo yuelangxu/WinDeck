@@ -19,10 +19,10 @@ final class DeskBarModel {
     static final class Task {
         final String title, icon;
         final int count;
-        final boolean active;
+        final boolean active, attention;
 
         Task(JSONArray row) throws JSONException {
-            if (row.length()!=4) throw new JSONException("Invalid task");
+            if (row.length()!=4 && row.length()!=5) throw new JSONException("Invalid task");
             String caption=row.getString(0);
             if (caption.length()>180) throw new JSONException("Invalid caption");
             title=caption.replace('\n',' ').replace('\r',' ');
@@ -30,11 +30,12 @@ final class DeskBarModel {
             icon=ICON.matcher(name).matches()?name:"app";
             count=bounded(row.getInt(2),0,4096);
             active=row.getBoolean(3);
-            if (active&&count==0) throw new JSONException("Inactive group");
+            attention=row.length()==5 && row.getBoolean(4);
+            if ((active||attention)&&count==0 || active&&attention) throw new JSONException("Invalid task status");
         }
 
         boolean same(Task other) {
-            return other!=null&&count==other.count&&active==other.active
+            return other!=null&&count==other.count&&active==other.active&&attention==other.attention
                     &&title.equals(other.title)&&icon.equals(other.icon);
         }
     }

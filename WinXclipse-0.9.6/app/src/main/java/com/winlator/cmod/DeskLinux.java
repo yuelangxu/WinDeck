@@ -65,7 +65,7 @@ final class DeskLinux {
         File root = directory(new File(c.getFilesDir(), "DeskLinux"));
         File bin = directory(new File(root, "bin"));
         File tmp = directory(new File(root, "tmp"));
-        File desktop = directory(new File(directory(DeckEngine.library(c)), "Desktop"));
+        File desktop = directory(new File(directory(DeskWorkspace.library(c)), "Desktop"));
         boolean arm = Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a");
         if (arm && backend != Backend.SYSTEM) install(c, bin);
         Runner runner = new Runner(bin, tmp, desktop);

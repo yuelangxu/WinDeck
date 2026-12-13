@@ -23,10 +23,27 @@ import dalvik.system.InMemoryDexClassLoader;
  * Only a temporary in-memory copy changes; the original signed APK stays intact.
  */
 final class GuestViewAdapter {
-    static ClassLoader load(ByteBuffer bytes) throws IOException {
+    static ClassLoader load(ByteBuffer bytes) throws IOException { return load(bytes,false); }
+
+    static ClassLoader load(ByteBuffer bytes,boolean resourceGuest) throws IOException {
         if (!Process.isIsolated()) throw new SecurityException("Expected isolated UID");
         final String target = "L" + GuestActivity.class.getName().replace('.', '/') + ";";
-        DexFile input = new DexBackedDexFile(Opcodes.forApi(Build.VERSION.SDK_INT), bytes.array());
+        byte[] guestDex=adapt(bytes,resourceGuest,target);
+        ClassLoader parent = new ClassLoader(Activity.class.getClassLoader()) {
+            @Override protected Class<?> findClass(String name) throws ClassNotFoundException {
+                if (GuestActivity.class.getName().equals(name)) return GuestActivity.class;
+                throw new ClassNotFoundException(name);
+            }
+        };
+        return new InMemoryDexClassLoader(ByteBuffer.wrap(guestDex), parent);
+    }
+
+    // Pure conversion for one local DEX. No class loading, file access or host context.
+    private static byte[] adapt(ByteBuffer bytes,boolean resourceGuest,final String target)throws IOException{
+        // A resource set has one standalone DEX, never a multi-DEX container.
+        int sourceVersion=resourceGuest?com.winlator.cmod.aexe.PrivateParts.dexVersion(bytes.array()):0;
+        Opcodes opcodes=resourceGuest?Opcodes.forDexVersion(sourceVersion):Opcodes.forApi(Build.VERSION.SDK_INT);
+        DexFile input = new DexBackedDexFile(opcodes, bytes.array());
         for (org.jf.dexlib2.iface.ClassDef c : input.getClasses()) {
             if (target.equals(c.getType()) || c.getType().startsWith("Landroid/"))
                 throw new IOException("Reserved guest class");
@@ -43,12 +60,9 @@ final class GuestViewAdapter {
         MemoryDataStore out = new MemoryDataStore();
         DexPool.writeTo(out, adapter.getDexFileRewriter().rewrite(input));
         if (out.getSize() > (16 << 20)) throw new IOException("Guest code too large");
-        ClassLoader parent = new ClassLoader(Activity.class.getClassLoader()) {
-            @Override protected Class<?> findClass(String name) throws ClassNotFoundException {
-                if (GuestActivity.class.getName().equals(name)) return GuestActivity.class;
-                throw new ClassNotFoundException(name);
-            }
-        };
-        return new InMemoryDexClassLoader(ByteBuffer.wrap(out.getData()), parent);
+        byte[] converted=out.getData();
+        if(resourceGuest && com.winlator.cmod.aexe.PrivateParts.dexVersion(converted)!=sourceVersion)
+            throw new IOException("Guest DEX format changed");
+        return converted;
     }
 }

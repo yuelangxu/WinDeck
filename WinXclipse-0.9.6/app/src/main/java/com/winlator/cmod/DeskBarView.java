@@ -253,7 +253,7 @@ final class DeskBarView extends LinearLayout {
         void task(DeskBarModel.Task next){
             if(next.same(task))return;
             task=next;
-            label(task.title+(task.count>1?", "+task.count+" windows":""));
+            label(task.title+(task.count>1?", "+task.count+" windows":"")+(task.attention?", app ready":""));
             setSelected(task.active);
             invalidate();
         }
@@ -352,6 +352,12 @@ final class DeskBarView extends LinearLayout {
                 if(task.active)c.drawColor(0x459ac3d9);
                 else if(task.count>0)c.drawColor(0x196396ba);
                 bitmap(c,art.chrome(bg),0);
+                if(task.attention){
+                    c.drawColor(0x80f79516);
+                    paint.setColor(0xffffcf59);
+                    c.drawRect(0,h-model.px(3),w,h,paint);
+                    paint.setColor(Color.WHITE);
+                }
                 if(task.count>1){
                     Bitmap stack=art.chrome(task.active?(task.count>2?"stack-active-triple":"stack-active-double"):
                             task.count>2?"stack-triple":"stack-double");

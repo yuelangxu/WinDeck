@@ -5,7 +5,7 @@ window.labScene=(()=>{
   const outOfEdits='This session cannot accept another edit. Copy the draft before reopening.';
   const outOfActions='No more actions are available. Copy your draft before reopening.';
   const declined='The edit was not confirmed. Your draft is still here.';
-  const tags={FIELD:'input',EDITOR:'textarea',BUTTON:'button',LABEL:'div'};
+  const tags={PREVIEW:'div',FIELD:'input',EDITOR:'textarea',BUTTON:'button',LABEL:'div'};
   const editable=item=>item.kind==='FIELD'||item.kind==='EDITOR';
   const current=v=>v.root.isConnected && v.root.parentElement===v.stage;
   const live=(v,item)=>current(v)&&v.items.get(item.id)===item;
@@ -20,13 +20,15 @@ window.labScene=(()=>{
   }
   function problem(item,text){
     if(/[\0\uD800-\uDFFF]/u.test(text))return 'Remove invalid characters before continuing.';
+    if(item.kind==='FIELD'&&text.length>item.limit)
+      return 'This statement exceeds '+item.limit+' UTF-16 units. Shorten it before running.';
     if(item.kind==='EDITOR'&&(text.length>8192||new TextEncoder().encode(text).length>8192))
       return 'This document exceeds 8 KiB of UTF-8. Shorten the text to continue.';
     return '';
   }
   function limit(v,key){
     if(!v.document)return Infinity;
-    if(v.editor&&v.document.editorId!==v.editor.id)return 0;
+    if(!v.document.binary&&v.editor&&v.document.editorId!==v.editor.id)return 0;
     const n=v.document[key];
     return Number.isInteger(n)&&n>=0?n:0;
   }
@@ -39,7 +41,7 @@ window.labScene=(()=>{
     return problem(item,text);
   }
   function notify(v){
-    if(!v.editor||v.notifying)return;
+    if(!(v.editor||v.document?.binary)||v.notifying)return;
     v.notifying=true;
     queueMicrotask(()=>{
       v.notifying=false;
@@ -55,7 +57,7 @@ window.labScene=(()=>{
   }
   function editorView(stage){
     const v=views.get(stage?.firstElementChild);
-    return v&&current(v)&&v.editor?v:null;
+    return v&&current(v)&&(v.editor||v.document?.binary)?v:null;
   }
   function saveButton(v){
     let button;
@@ -64,11 +66,20 @@ window.labScene=(()=>{
       if(button)return null;
       button=item;
     }
-    return button;
+    return button?.el.disabled?null:button;
   }
   function state(stage){
     const v=editorView(stage);
     if(!v)return null;
+    if(v.document?.binary){
+      const field=[...v.items.values()].find(i=>i.kind==='FIELD');
+      const composing=!!(field?.composing||field?.settling);
+      const busy=!!(v.pending||v.button||v.edits.size);
+      const more=limit(v,'actionsRemaining')>0;
+      const error=!more?outOfActions:'';
+      return {binary:true,dirty:!!v.document.dirty,busy,composing,error,unsubmitted:false,
+              canSaveAs:!!(more&&!busy&&!composing&&saveButton(v))};
+    }
     const item=v.editor,text=draft(item),unsubmitted=text!==item.raw;
     const dirty=item.baseline===undefined||text!==item.baseline;
     const composing=!!(item.composing||item.settling);
@@ -83,7 +94,7 @@ window.labScene=(()=>{
   function flush(stage){
     const v=editorView(stage);
     if(!v)return null;
-    if(!v.editor.el.readOnly){
+    if(v.editor&&!v.editor.el.readOnly){
       v.edits.add(v.editor);
       pump(v);
     }
@@ -123,14 +134,14 @@ window.labScene=(()=>{
       return;
     }
     const target=v.button;v.button=null;
-    if(!target||!live(v,target))return;
+    if(!target||!live(v,target)||target.el.disabled){notify(v);return}
     remember(v);
     v.pending={item:target};notify(v);
     for(const item of v.items.values())if(editable(item))item.el.readOnly=true;
     v.submit({revision:v.revision,index:target.id});
   }
   function click(v,item){
-    if(!live(v,item)||v.button||v.pending?.item.kind==='BUTTON')return false;
+    if(!live(v,item)||item.el.disabled||v.button||v.pending?.item.kind==='BUTTON')return false;
     if(!limit(v,'actionsRemaining')){warn(v,outOfActions);return false}
     // Set the target first so a synchronous blur reply cannot bypass validation.
     v.button=item;
@@ -145,7 +156,13 @@ window.labScene=(()=>{
     el.className='wd-scene-'+c.kind.toLowerCase();
     if(editable(item)){
       const single=c.kind==='FIELD';
-      if(single){el.type='text';el.maxLength=128;el.enterKeyHint='done'}
+      if(single){
+        el.type='text';item.limit=v.limit;
+        // A partial paste must not run as SQL. Keep the entire field and
+        // reject an oversized statement before sending any part of it.
+        if(!v.document?.binary)el.maxLength=item.limit;
+        el.enterKeyHint=v.document?.binary?'go':'done';
+      }
       else{el.wrap='soft';el.enterKeyHint='enter'}
       el.spellcheck=false;el.autocomplete='off';el.autocapitalize='off';
       el.addEventListener('compositionstart',()=>{item.composing=true;notify(v)});
@@ -168,9 +185,15 @@ window.labScene=(()=>{
       el.onkeydown=e=>{
         if(item.composing||e.isComposing||e.keyCode===229){e.stopPropagation();return}
         if(single&&e.key==='Enter'){
-          e.preventDefault();e.stopPropagation();el.blur();
+          e.preventDefault();e.stopPropagation();
+          if(e.repeat)return;
+          const primary=[...v.items.values()].find(i=>i.defaultAction&&!i.el.disabled);
+          if(primary)click(v,primary);else el.blur();
         }
       };
+    }else if(c.kind==='PREVIEW'){
+      el.tabIndex=0;el.setAttribute('role','textbox');el.setAttribute('aria-readonly','true');
+      el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Read-only text');
     }else if(c.kind==='BUTTON'){
       el.type='button';
       el.onclick=()=>click(v,item);
@@ -231,7 +254,7 @@ window.labScene=(()=>{
       // A rejected event can return the original revision with an exhausted
       // budget. Never replay the rejected edit or the button waiting for it.
       const pending=v.pending?.item;
-      if(revision===v.revision&&pending&&v.editor&&o.document?.editorId===v.editor.id){
+      if(revision===v.revision&&pending&&(v.document?.binary||v.editor&&o.document?.editorId===v.editor.id)){
         const key=pending.kind==='EDITOR'?'editsRemaining':'actionsRemaining';
         if(o.document[key]===0){
           v.document={...v.document,[key]:0};v.pending=null;
@@ -248,6 +271,11 @@ window.labScene=(()=>{
     const ack=v.pending;
     v.revision=revision;v.submit=submit;v.pending=null;
     v.document=o.document||null;v.editor=null;
+    v.limit=v.document?.binary&&o.fieldLimit===2048?2048:128;
+    v.root.toggleAttribute('data-table',!!v.document?.binary);
+    // A local bundle with the same title must keep its own layout.
+    const query=o.queryDesk===true&&o.controls.map(c=>c.kind).join(' ')==='LABEL BUTTON PREVIEW LABEL FIELD BUTTON LABEL BUTTON PREVIEW BUTTON BUTTON';
+    v.root.toggleAttribute('data-query',query);
     v.canvas.setAttribute('aria-label',o.title||'Application');
     const scale=points=>'min('+(100*points/w)+'cqw, '+(100*points/h)+'cqh)';
     v.canvas.style.width=scale(w);v.canvas.style.height=scale(h);
@@ -259,19 +287,26 @@ window.labScene=(()=>{
       if(item&&item.kind!==c.kind){v.items.delete(c.id);item.el.remove();item=null}
       if(!item){item=create(v,c);v.items.set(c.id,item)}
       const el=item.el;
+      item.defaultAction=c.kind==='BUTTON'&&(c.defaultAction===true||query&&o.controls[5]===c);
+      if(query&&c.kind==='PREVIEW')el.setAttribute('aria-label',o.controls[2]===c?'JSON input':'Query result');
+      el.toggleAttribute('data-default',item.defaultAction);
+      if(c.kind==='BUTTON')el.disabled=c.enabled===false||!limit(v,'actionsRemaining');
       Object.assign(el.style,{left:100*c.x/w+'%',top:100*c.y/h+'%',
         width:100*c.width/w+'%',height:100*c.height/h+'%',
         fontSize:scale(Math.min(c.kind==='LABEL'?20:16,c.height*.57))});
       const text=String(c.text??'');
-      if(editable(item))updateText(v,item,text,ack,saved?.get(item.id));
+      if(editable(item)){
+        updateText(v,item,text,ack,saved?.get(item.id));
+        if(c.enabled===false)el.readOnly=true;
+        if(v.document?.binary)el.setAttribute('aria-label','SQL statement');
+        if(query)el.setAttribute('aria-label','jq filter');
+      }
       else if(el.textContent!==text){el.textContent=text;el.title=text}
     }
     for(const [id,item] of v.items)if(!seen.has(id)){
       v.items.delete(id);item.el.remove();
     }
     if(v.editor){
-      for(const item of v.items.values())if(item.kind==='BUTTON')
-        item.el.disabled=!limit(v,'actionsRemaining');
       // Keep the real guest layout on large windows. Collapse stacked note
       // controls into a fluid grid only when their point size gets too small.
       const rows=o.controls.slice(2);

@@ -168,11 +168,12 @@ window.createMacWidgets=kit=>{
    el.replaceChildren(globe,node('b','',m.name),node('span','',m.percent+'% illuminated'))
  }
  function battery(el){
-   const pct=Number.isFinite(state.battery)&&state.battery>=0&&state.battery<=100?Math.round(state.battery):null;
+   const power=control.power(),pct=power.level;
+   el.parentNode.title=power.title;el.parentNode.setAttribute('aria-label',power.title);
    const ring=node('div','mac-storage-ring');ring.style.setProperty('--used',((pct??0)*3.6)+'deg');
-   ring.style.setProperty('--hot',pct!==null&&pct<=20?'#ff453a':'#26c955');
+   ring.style.setProperty('--hot',pct!==null&&pct<=20&&power.mode==='battery'?'#ff453a':'#26c955');
    ring.append(sym('battery.'+Math.round((pct??0)/25)*25+'percent'));
-   el.replaceChildren(ring,node('b','',pct===null?'Unavailable':pct+'%'),node('span','','Device battery'))
+   el.replaceChildren(ring,node('b','',pct===null?'Unavailable':pct+'%'),node('span','',power.label||'Device battery'))
  }
  function pictures(el,now){
    const card=window.desktopWall?.card(now);
@@ -228,7 +229,7 @@ window.createMacWidgets=kit=>{
    if(!mounted)return;
    const now=new Date();
    if(data.due&&Date.now()>=data.due){
-     data.due=data.remaining=0;persist();hint('Timer finished');call('cue','notify');
+     data.due=data.remaining=0;persist();deskDialogs.show({kind:'info',title:'Timer',text:'Timer finished',icon:'calendar',cue:'timer'});
      if(kit.current()==='widget-edit:timer')timerEditor(panel)
    }
    for(const [id,el] of elements)if(el.isConnected)refreshOne(id,el,now,force);
@@ -237,7 +238,7 @@ window.createMacWidgets=kit=>{
  }
  function system(){
    if(!mounted)return;
-   const s=state.system||{},stamp=s.storageFree+'/'+s.storageTotal+'/'+state.battery;
+   const s=state.system||{},stamp=s.storageFree+'/'+s.storageTotal+'/'+state.battery+'/'+state.plugged+'/'+state.charging;
    const w=currentMedia(),ms=(w?.cap.textContent||'')+w?.client.querySelector('.wd-media-tools button')?.textContent;
    if(lastStatus===stamp&&lastMedia===ms)return;
    lastStatus=stamp;lastMedia=ms;

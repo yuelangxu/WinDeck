@@ -29,7 +29,9 @@
   "games",
   "store",
   "android",
-  "linuxapps"
+  "linuxapps",
+  "linuxlite",
+  "linuxxl"
  ],
  "items": {
   "computer": [
@@ -246,6 +248,36 @@
    "Android Apps",
    "monitor",
    "Open apps on this device"
+  ],
+  "linuxink": [
+   "Ink pad",
+   "paint",
+   "Drawing · ARM64 Linux"
+  ],
+  "linuxbreakout": [
+   "LBreakoutHD",
+   "games",
+   "Alpine Linux · Touch controls · Muted"
+  ],
+  "linuxtouch": [
+   "Linux Touch",
+   "run",
+   "Touch applications · ARM64 Linux"
+  ],
+  "linuxdeb": [
+   "GNU Hello",
+   "run",
+   "Debian package · ARM64 Linux"
+  ],
+  "linuxxl": [
+   "Lite XL",
+   "notepad",
+   "Lite XL 2.1.6 · ARM64 Linux"
+  ],
+  "linuxlite": [
+   "Lite Editor",
+   "notepad",
+   "Text editor · ARM64 Linux"
   ],
   "linuxapps": [
    "Linux Tools",

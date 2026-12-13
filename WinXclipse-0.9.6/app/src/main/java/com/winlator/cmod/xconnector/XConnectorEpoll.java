@@ -14,7 +14,7 @@ public class XConnectorEpoll implements Runnable {
     private final int serverFd;
     private final int shutdownFd;
     private Thread epollThread;
-    private boolean running = false;
+    private volatile boolean running;
     private boolean multithreadedClients = false;
     private boolean canReceiveAncillaryMessages = false;
     private int initialInputBufferCapacity = 4096;
@@ -47,9 +47,9 @@ public class XConnectorEpoll implements Runnable {
         }
 
         shutdownFd = createEventFd();
-        if (!addFdToEpoll(epollFd, shutdownFd)) {
+        if (shutdownFd < 0 || !addFdToEpoll(epollFd, shutdownFd)) {
             closeFd(serverFd);
-            closeFd(shutdownFd);
+            if (shutdownFd >= 0) closeFd(shutdownFd);
             closeFd(epollFd);
             throw new RuntimeException("Failed to add shutdown fd to epoll.");
         }
@@ -68,48 +68,81 @@ public class XConnectorEpoll implements Runnable {
         running = false;
         requestShutdown();
 
-        while (epollThread.isAlive()) {
-            try {
-                epollThread.join();
-            }
-            catch (InterruptedException e) {}
-        }
+        awaitExit(epollThread);
         epollThread = null;
+    }
+
+    private static void awaitExit(Thread worker) {
+        if (worker == null || worker == Thread.currentThread()) return;
+        boolean interrupted = false;
+        while (worker.isAlive()) {
+            try { worker.join(); }
+            catch (InterruptedException e) { interrupted = true; }
+        }
+        if (interrupted) Thread.currentThread().interrupt();
     }
 
     @Override
     public void run() {
-        while (running && doEpollIndefinitely(epollFd, serverFd, !multithreadedClients));
-        shutdown();
+        try {
+            while (running && doEpollIndefinitely(epollFd, serverFd, !multithreadedClients)) {}
+        } finally {
+            running = false;
+            shutdown();
+        }
     }
 
     @Keep
     private void handleNewConnection(int fd) {
+        if (!running) {
+            closeFd(fd);
+            return;
+        }
         final Client client = new Client(this, new ClientSocket(fd));
         client.connected = true;
         if (multithreadedClients) {
             client.shutdownFd = createEventFd();
+            if (client.shutdownFd < 0) {
+                closeFd(fd);
+                return;
+            }
             client.pollThread = new Thread(() -> {
-                connectionHandler.handleNewConnection(client);
-                while (client.connected && waitForSocketRead(client.clientSocket.fd, client.shutdownFd));
+                boolean opened = false;
+                try {
+                    connectionHandler.handleNewConnection(client);
+                    opened = true;
+                    while (client.connected && running && waitForSocketRead(fd, client.shutdownFd)) {}
+                } finally {
+                    finishClient(client, opened);
+                }
             });
-            client.pollThread.start();
         }
-        else connectionHandler.handleNewConnection(client);
-        connectedClients.put(fd, client);
+        // A new worker may read or disconnect immediately. Publish the
+        // identity before it can run and let it own final cleanup.
+        synchronized (connectedClients) {
+            connectedClients.put(fd, client);
+            if (client.pollThread != null) client.pollThread.start();
+        }
+        if (client.pollThread == null) {
+            try { connectionHandler.handleNewConnection(client); }
+            catch (RuntimeException | Error failure) {
+                finishClient(client, false);
+                throw failure;
+            }
+        }
     }
 
     @Keep
     private void handleExistingConnection(int fd) {
-        Client client = connectedClients.get(fd);
-        if (client == null) return;
+        Client client = getClient(fd);
+        if (client == null || !running || !client.connected) return;
 
         XInputStream inputStream = client.getInputStream();
         try {
             if (inputStream != null) {
                 if (inputStream.readMoreData(canReceiveAncillaryMessages) > 0) {
                     int activePosition = 0;
-                    while (running && requestHandler.handleRequest(client)) activePosition = inputStream.getActivePosition();
+                    while (running && client.connected && requestHandler.handleRequest(client)) activePosition = inputStream.getActivePosition();
                     inputStream.setActivePosition(activePosition);
                 }
                 else killConnection(client);
@@ -122,41 +155,54 @@ public class XConnectorEpoll implements Runnable {
     }
 
     public SparseArray<Client> getConnectedClients() {
-        return connectedClients;
+        synchronized (connectedClients) { return connectedClients.clone(); }
     }
 
     public Client getClient(int fd) {
-        return connectedClients.get(fd);
+        synchronized (connectedClients) { return connectedClients.get(fd); }
     }
 
     public void killConnection(Client client) {
-        client.connected = false;
-        connectionHandler.handleConnectionShutdown(client);
-        if (multithreadedClients) {
-            if (Thread.currentThread() != client.pollThread) {
-                client.requestShutdown();
-
-                while (client.pollThread.isAlive()) {
-                    try {
-                        client.pollThread.join();
-                    }
-                    catch (InterruptedException e) {}
-                }
-
-                client.pollThread = null;
-            }
-            closeFd(client.shutdownFd);
+        if (client == null) return;
+        if (client.pollThread == null) {
+            finishClient(client, true);
+            return;
         }
-        else removeFdFromEpoll(epollFd, client.clientSocket.fd);
-        closeFd(client.clientSocket.fd);
-        connectedClients.remove(client.clientSocket.fd);
+        synchronized (connectedClients) {
+            if (connectedClients.get(client.clientSocket.fd) != client) return;
+            if (client.connected) {
+                client.connected = false;
+                if (client.pollThread != Thread.currentThread()) client.requestShutdown();
+            }
+        }
+        // No table lock across a callback or join. The listener may already
+        // be handling EOF and racing shutdown on another thread.
+        awaitExit(client.pollThread);
+    }
+
+    private void finishClient(Client client, boolean opened) {
+        int fd = client.clientSocket.fd;
+        synchronized (connectedClients) {
+            if (client.closing || connectedClients.get(fd) != client) return;
+            client.closing = true;
+            client.connected = false;
+        }
+        try {
+            if (opened) connectionHandler.handleConnectionShutdown(client);
+        } finally {
+            client.clientSocket.releasePendingFds();
+            synchronized (connectedClients) {
+                if (client.pollThread != null) closeFd(client.shutdownFd);
+                else removeFdFromEpoll(epollFd, fd);
+                connectedClients.remove(fd);
+                closeFd(fd);
+            }
+        }
     }
 
     private void shutdown() {
-        while (connectedClients.size() > 0) {
-            Client client = connectedClients.valueAt(connectedClients.size()-1);
-            killConnection(client);
-        }
+        SparseArray<Client> snapshot = getConnectedClients();
+        for (int i = snapshot.size() - 1; i >= 0; i--) killConnection(snapshot.valueAt(i));
 
         removeFdFromEpoll(epollFd, serverFd);
         removeFdFromEpoll(epollFd, shutdownFd);

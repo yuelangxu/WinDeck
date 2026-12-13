@@ -1,0 +1,22 @@
+SQLite 3.55.0, released 2026-12-07
+https://www.sqlite.org/releaselog/3_55_0.html
+https://www.sqlite.org/copyright.html
+The SQLite authors dedicate SQLite deliverable code and documentation to the
+public domain. See the upstream declaration for details and jurisdictions.
+
+These two unmodified, thin ARM64 macOS executables are from
+https://www.sqlite.org/2026/sqlite-tools-osx-arm64-3550000.zip
+Published SHA3-256 at https://www.sqlite.org/download.html
+0317daee1cd64cae4f4e2dd7b973ee5a1a2cb1cbdd070bfc8e14b86be36a0510
+ZIP SHA-256 (2,890,564 bytes)
+46953198ba5d158507d41b518c8e7aa5621e5ceb9da19f128f18b9f90195e9eb
+
+Local SHA-256
+795f7ab9f857e1d6189017f1cc3c5aa1f4866ab7691a2f7074e1371f03d806a3  sqlite3
+9906901db694e49f7034d70d27028047e37fcfaa7fdc6b3a4016a0093ba6e136  sqldiff
+
+The archive itself and the other tools are not included. No upstream
+signature is asserted. The host verifies pinned digests before interpretation.
+The Mac system libraries referenced by the tools are not distributed.
+Table Desk and the interpreter are separate WinDeckMac work. The SQLite
+project does not sponsor or endorse this integration.

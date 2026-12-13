@@ -14,6 +14,7 @@ final class StorySurface {
         Arrays.fill(base,scene.background);
         for(StoryLayout.Item item:scene.items) {
             if(item.bg!=0)fill(base,item,item.bg);
+            if(scene.modern && item.button)outline(base,item,1,item.fg);
             if(item.button || item.outlet==null)draw(base,item,item.text,item.outlet==null);
         }
         if(scene.title!=null) {
@@ -21,31 +22,48 @@ final class StorySurface {
             rect(base,0,63,scene.width,1,0,0xffc9d0da);
             line(base,53,16,214,48,17,scene.title,0xff20232b,true,true);
         }
-        keyboard=scene.hasFields?new int[base.length]:null;
+        keyboard=scene.hasFields?new int[(scene.height-scene.padTop)*scene.width]:null;
         if(keyboard!=null) {
-            rect(keyboard,0,DecimalPad.TOP,scene.width,scene.height-DecimalPad.TOP,0,0xffe2e6ed);
-            rect(keyboard,0,DecimalPad.TOP,scene.width,1,0,0xffc2c8d3);
+            rect(keyboard,0,0,scene.width,scene.height-scene.padTop,0,0xffe2e6ed);
+            rect(keyboard,0,0,scene.width,1,0,0xffc2c8d3);
             for(int key=0;key<DecimalPad.KEYS.length;key++) {
-                int x=DecimalPad.left(key),y=DecimalPad.top(key),w=DecimalPad.width(key);
+                int x=DecimalPad.left(scene,key),y=DecimalPad.top(scene,key)-scene.padTop,w=DecimalPad.width(scene,key);
                 boolean side=key%4==3,done=key==14;
-                rect(keyboard,x,y+1,w,54,8,0xffb6beca);
-                rect(keyboard,x,y,w,54,8,done?0xff1565dc:side?0xffc8d2e1:0xffffffff);
-                line(keyboard,x,y,w,54,done?19:side?17:25,DecimalPad.KEYS[key],
+                rect(keyboard,x,y+1,w,DecimalPad.height(scene),8,0xffb6beca);
+                rect(keyboard,x,y,w,DecimalPad.height(scene),8,done?0xff1565dc:side?0xffc8d2e1:0xffffffff);
+                line(keyboard,x,y,w,DecimalPad.height(scene),done?19:side?17:25,DecimalPad.KEYS[key],
                         done?0xffffffff:0xff131c2a,done,true);
             }
         }
+    }
+    java.util.List<DeckSession.Control> controls(String[] texts,StoryLayout.Item pressed,DecimalPad pad) {
+        java.util.List<DeckSession.Control> items=new java.util.ArrayList<>();
+        for(int i=0;i<scene.items.length;i++) {
+            StoryLayout.Item v=scene.items[i];
+            if(pad!=null && pad.focused>=0 && v.y>=scene.padTop)continue;
+            if(v.slider) {
+                items.add(new DeckSession.Control(v,pad.app.window.values[i],pad.fieldDown(i)));
+                continue;
+            }
+            if(!v.button && !v.field)continue;
+            items.add(new DeckSession.Control(v.field?DeckSession.Control.Role.FIELD:DeckSession.Control.Role.BUTTON,
+                    texts[i],v.outlet,v.field?v.placeholder:null,v.x,v.y,v.w,v.h,
+                    v.field && pad.focused==i,pad!=null?pad.fieldDown(i):pressed==v));
+        }
+        if(pad!=null)pad.describe(items);
+        return java.util.Collections.unmodifiableList(items);
     }
     void render(Display display,String[] texts,boolean[] fitting,StoryLayout.Item pressed,DecimalPad pad) {
         int[] pixels=display.pixels;
         System.arraycopy(base,0,pixels,0,base.length);
         if(pad!=null && pad.rightButton)line(pixels,263,16,54,48,16,"Done",0xff1368d8,true,true);
         if(pad!=null && pad.focused>=0) {
-            int at=DecimalPad.TOP*scene.width;
-            System.arraycopy(keyboard,at,pixels,at,keyboard.length-at);
+            int at=scene.padTop*scene.width;
+            System.arraycopy(keyboard,0,pixels,at,keyboard.length);
             int key=pad.pressed;
             if(key>=0 && key<DecimalPad.KEYS.length) {
-                int left=DecimalPad.left(key),top=DecimalPad.top(key);
-                for(int y=top;y<top+54;y++)for(int x=left;x<left+DecimalPad.width(key);x++) {
+                int left=DecimalPad.left(scene,key),top=DecimalPad.top(scene,key);
+                for(int y=top;y<top+DecimalPad.height(scene);y++)for(int x=left;x<left+DecimalPad.width(scene,key);x++) {
                     int p=y*scene.width+x;
                     pixels[p]=blend(pixels[p],0xff0a326d,44);
                 }
@@ -53,8 +71,11 @@ final class StorySurface {
         }
         for(int i=0;i<scene.items.length;i++) {
             StoryLayout.Item item=scene.items[i];
-            if(item.button) {
-                if(item==pressed) {
+            if(pad!=null && pad.focused>=0 && item.y>=scene.padTop)continue;
+            if(item.slider) {
+                slider(pixels,item,pad.app.window.values[i],pad.fieldDown(i));
+            } else if(item.button) {
+                if(item==pressed || (pad!=null && pad.fieldDown(i))) {
                     for(int y=item.y;y<item.y+item.h;y++)for(int x=item.x;x<item.x+item.w;x++) {
                         int p=y*scene.width+x;
                         pixels[p]=blend(pixels[p],0xff000000,55);
@@ -72,9 +93,30 @@ final class StorySurface {
                     empty?0xff778493:item.fg,false,item.centered);
             } else if(item.outlet!=null) {
                 display.labels.put(item.outlet,texts[i]);
-                draw(pixels,item,texts[i],fitting[i] || pad!=null);
+                if(scene.modern && pad.app.window.borderWidth[i]>0) {
+                    int margin=pad.app.window.borderWidth[i];
+                    outline(pixels,item,margin,pad.app.window.borderColor[i]);
+                    line(pixels,item.x+margin+3,item.y,item.w-2*margin-6,item.h,item.font,texts[i],item.fg,false,item.centered);
+                } else draw(pixels,item,texts[i],fitting[i] || pad!=null);
             }
         }
+    }
+    private void outline(int[] pixels,StoryLayout.Item item,int n,int color) {
+        if(color==0 || n<=0)return;
+        rect(pixels,item.x,item.y,item.w,n,0,color);
+        rect(pixels,item.x,item.y+item.h-n,item.w,n,0,color);
+        rect(pixels,item.x,item.y,n,item.h,0,color);
+        rect(pixels,item.x+item.w-n,item.y,n,item.h,0,color);
+    }
+    private void slider(int[] pixels,StoryLayout.Item item,float value,boolean pressed) {
+        int y=item.y+item.h/2,left=item.x+14,track=WindowScene.track(item);
+        int amount=(int)Math.round(track*WindowScene.share(item,value));
+        int x=left+amount;
+        rect(pixels,left,y-2,track,5,2,0xffdfebeb);
+        if(amount>0)rect(pixels,left,y-2,amount,5,Math.min(2,amount/2),item.fg);
+        int radius=Math.min((item.h-2)/2,pressed?14:12);
+        rect(pixels,x-radius,y-radius+1,radius*2,radius*2,radius,0xff619a92);
+        rect(pixels,x-radius,y-radius,radius*2,radius*2,radius,pressed?0xffe5fbff:0xffffffff);
     }
     private void rect(int[] dst,int x,int y,int w,int h,int radius,int color) {
         for(int j=0;j<h;j++) {
@@ -198,6 +240,15 @@ final class StorySurface {
                     .q(3,49,3,71).q(3,95,30,95).q(57,95,57,71).q(57,49,30,47);break;
                 case '9':move(7,80).q(13,95,29,95).q(56,95,56,45).q(56,5,29,5).q(4,5,4,33)
                     .q(4,59,29,59).q(54,59,55,32);break;
+                case 'A':move(2,94).line(30,5).line(58,94).move(12,64).line(48,64);break;
+                case 'B':move(6,95).line(6,5).line(30,5).q(54,5,54,26).q(54,48,30,48).line(6,48)
+                    .move(30,48).q(57,48,57,71).q(57,95,30,95).line(6,95);break;
+                case ':':move(29,35).line(31,35).move(29,88).line(31,88);break;
+                case '%':move(3,93).line(58,7)
+                    .move(14,7).q(3,7,3,22).q(3,37,14,37).q(25,37,25,22).q(25,7,14,7)
+                    .move(46,63).q(35,63,35,78).q(35,93,46,93).q(57,93,57,78).q(57,63,46,63);break;
+                case '$':move(30,1).line(30,99).move(51,22).q(43,13,30,13).q(7,13,7,33).q(7,45,31,50)
+                    .q(54,56,54,69).q(54,87,30,87).q(15,87,5,76);break;
                 case 'C':move(57,24).q(51,5,31,5).q(2,5,2,50).q(2,95,31,95).q(51,95,57,76);break;
                 case '+':move(30,22).line(30,78).move(2,50).line(58,50);break;
                 case '-':move(5,50).line(55,50);break;

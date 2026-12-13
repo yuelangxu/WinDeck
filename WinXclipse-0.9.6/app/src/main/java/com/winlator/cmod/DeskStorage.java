@@ -67,13 +67,14 @@ final class DeskStorage {
             "(?i)^(?:windows(?:\\.old)?|winnt|system32|syswow64|program files(?: \\([^)]*\\))?|programdata|users|documents and settings|perflogs|recovery|boot|bootmgr|system volume information|windowsapps|recycler|autoexec\\.bat|config\\.sys)$");
     private static final long LAUNCH_LIMIT = 12L << 30;
     private static final String PROGRAMS = SYSTEM + "/Programs";
+    private static final String SHARED_PROGRAMS = LIBRARY + "/Programs";
     private static final String ANDROID_GROUP = " [Android]";
     private static final Pattern PACKAGE_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+");
     private static final Pattern LAUNCH_NAME = Pattern.compile("[\\p{L}\\p{M}\\p{N} _.+()\\[\\]-]+");
     private static final Pattern TOKEN = Pattern.compile("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
     private final Activity owner;
     private final SharedPreferences recycle;
-    private final SharedPreferences systemFiles;
+    private final SharedPreferences systemFiles, openModes;
     // Scope the lookup to one serialized request. Never cache a selected C: across engine changes.
     private File driveC;
     private String workspace;
@@ -81,6 +82,7 @@ final class DeskStorage {
 
     DeskStorage(Activity activity) {
         owner = activity;
+        openModes = activity.getSharedPreferences("desk_open_modes", Context.MODE_PRIVATE);
         recycle = activity.getSharedPreferences("desk_recycle", Context.MODE_PRIVATE);
         systemFiles = activity.getSharedPreferences("desk_c_user_files", Context.MODE_PRIVATE);
     }
@@ -155,7 +157,7 @@ final class DeskStorage {
         // An unrelated user directory at this address can coexist with legacy
         // downloads. Protect the alias only when it really is our download root.
         return "library/Downloads".equals(path) &&
-                Files.isDirectory(new File(DeckEngine.library(owner), "Downloads").toPath(), NOFOLLOW_LINKS) &&
+                Files.isDirectory(new File(DeskWorkspace.library(owner), "Downloads").toPath(), NOFOLLOW_LINKS) &&
                 !Files.exists(new File(owner.getFilesDir(), "BrowserDownloads").toPath(), NOFOLLOW_LINKS);
     }
     private static String label(String id) {
@@ -182,7 +184,7 @@ final class DeskStorage {
      */
     static synchronized File downloads(Activity activity) throws IOException {
         File files = activity.getFilesDir().getCanonicalFile();
-        File library = new File(files, "Library");
+        File library = DeskWorkspace.library(files);
         File legacy = new File(files, "BrowserDownloads");
         File target = new File(library, "Downloads");
         if (Files.notExists(library.toPath(), NOFOLLOW_LINKS)) library.mkdir();
@@ -229,7 +231,7 @@ final class DeskStorage {
         switch (id) {
             case SYSTEM: return systemRoot();
             case DESKTOP: dir = new File(root(LIBRARY), "Desktop"); break;
-            case LIBRARY: dir = DeckEngine.library(owner); break;
+            case LIBRARY: dir = DeskWorkspace.library(owner); break;
             case DOWNLOADS: return downloads(owner);
             case DOCS: dir = owner.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS); break;
             case SHARED:
@@ -388,6 +390,16 @@ final class DeskStorage {
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
+    /** Resolve the folder under the same permission and link checks as a listing. */
+    File watchFolder(String route)throws IOException{
+        synchronized(LOCK){
+            resetWorkspace();
+            File selected=resolve(route);
+            if(!Files.isDirectory(selected.toPath(),NOFOLLOW_LINKS))throw invalid();
+            return selected;
+        }
+    }
+
     JSONObject notePage(String location,int first,int count) throws JSONException {
         synchronized (LOCK) {
             resetWorkspace();
@@ -407,18 +419,91 @@ final class DeskStorage {
 
     /** A fresh text document only. Never truncate an existing file, even if another app just created it. */
     OutputStream newNote(String folder, String name,String folderId) throws IOException {
+        return newDocument(folder,name,folderId,"txt");
+    }
+
+    /** The chooser supplies a single extension from its active document request.
+     * Neither a guest path nor a guest-supplied output filename is accepted. */
+    OutputStream newDocument(String folder,String name,String folderId,String suffix) throws IOException {
         synchronized (LOCK) {
             resetWorkspace();
-            if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) throw invalid();
+            if(suffix==null||!suffix.matches("txt|csv|sql|json|db|zip|zlib")||
+                    !DeskRuntimeRegistry.extension(name).equals(suffix))throw invalid();
             checkDestination(folder, name);
             File parent = writableFolder(folder);
             if (folderId!=null && !noteIdentity(parent).equals(folderId)) throw conflict();
             File dest = unused(parent, name);
+            if(suffix.equals("db"))withoutSidecars(dest);
             OutputStream created=Files.newOutputStream(dest.toPath(), StandardOpenOption.CREATE_NEW,
                     StandardOpenOption.WRITE, NOFOLLOW_LINKS);
             noteRootItem(folder+"/"+name);
             return created;
         }
+    }
+
+    // Never import a live journal or try to merge an unknown snapshot. After
+    // validation the interpreter only sees bytes; it never receives a path.
+    private static void withoutSidecars(File file)throws IOException{
+        for(String tail:new String[]{"-wal","-shm","-journal"})
+            if(!Files.notExists(file.toPath().resolveSibling(file.getName()+tail),NOFOLLOW_LINKS))throw conflict();
+    }
+
+    // Snapshots are read under the same path and revision checks as Explorer.
+    // Adjacent journal metadata can veto a choice. It never grants file access.
+    static final int TABLE_LOG_LIMIT=1024*1024;
+    static boolean logName(String name){
+        String value=name.toLowerCase(java.util.Locale.ROOT);
+        return value.length()>4&&(value.endsWith(".wal")||value.endsWith("-wal"));
+    }
+    static boolean archiveName(String name){
+        String ext=DeskRuntimeRegistry.extension(name);
+        return ext.equals("zip")||ext.equals("zlib");
+    }
+    static final class TableInput{
+        final byte[] bytes;
+        final boolean companionRequired;
+        TableInput(byte[] bytes,boolean required){this.bytes=bytes;companionRequired=required;}
+    }
+    private static boolean companion(File file)throws IOException{
+        Path p=file.toPath();
+        for(String tail:new String[]{"-shm","-journal"})
+            if(!Files.notExists(p.resolveSibling(file.getName()+tail),NOFOLLOW_LINKS))throw conflict();
+        Path journal=p.resolveSibling(file.getName()+"-wal");
+        if(Files.notExists(journal,NOFOLLOW_LINKS))return false;
+        if(!Files.isRegularFile(journal,NOFOLLOW_LINKS))throw conflict();
+        return true;
+    }
+    TableInput tableInput(String path,String version,boolean log)throws IOException{
+        synchronized(LOCK){
+            File file=mediaFile(path);
+            String name=file.getName();
+            boolean database=DeskRuntimeRegistry.databaseName(name);
+            if(log?!logName(name):!database&&!archiveName(name))throw invalid();
+            BasicFileAttributes before=attrs(file);
+            if(before.size()<(log?32:database?512:8)||
+                    before.size()>(log?TABLE_LOG_LIMIT:DeskRuntimeRegistry.DATABASE_LIMIT))throw invalid();
+            if(!entryVersion(file,before).equals(version))throw conflict();
+            boolean required=database&&companion(file);
+            ByteArrayOutputStream copy=new ByteArrayOutputStream((int)before.size());
+            digest(file.toPath(),before,copy);
+            if(!file.equals(resolve(path))||!entryVersion(file,attrs(file)).equals(version))throw conflict();
+            if(database&&required!=companion(file))throw conflict();
+            byte[] bytes=copy.toByteArray();
+            if(database){
+                if(DeskRuntimeRegistry.sniff(bytes,bytes.length)!=DeskRuntimeRegistry.Kind.SQLITE)throw invalid();
+                if(required&&bytes[18]!=2)throw conflict();
+                int page=(bytes[16]&255)*256+(bytes[17]&255);
+                if(bytes.length%(page==1?65536:page)!=0)throw invalid();
+            }
+            return new TableInput(bytes,required);
+        }
+    }
+    // Existing callers do not possess an explicit WAL grant.
+    InputStream databaseSnapshot(String path,String version)throws IOException{
+        if(!DeskRuntimeRegistry.databaseName(path))throw invalid();
+        TableInput f=tableInput(path,version,false);
+        if(f.companionRequired||f.bytes[18]!=1)throw invalid();
+        return new java.io.ByteArrayInputStream(f.bytes);
     }
 
     InputStream openNote(String path,String version) throws IOException {
@@ -468,21 +553,83 @@ final class DeskStorage {
         return result().put("text", doc.text);
     }
 
+    private static DeskRuntimeRegistry.Kind signature(File f) throws IOException {
+        byte[] b=new byte[32];
+        int total=0;
+        try(InputStream in=Files.newInputStream(f.toPath(),NOFOLLOW_LINKS)){
+            while(total<b.length){
+                int n=in.read(b,total,b.length-total);
+                if(n<=0)break;
+                total+=n;
+            }
+        }
+        return DeskRuntimeRegistry.sniff(b,total);
+    }
+
+    /** Recheck the file on a chooser response. Only actions offered for this
+     * exact revision may run or become a preference. Never scan the directory
+     * or start an engine to discover an association. */
+    private JSONObject openPlan(JSONObject request,String path) throws IOException,JSONException {
+        File file=resolve(path);
+        BasicFileAttributes before=attrs(file);
+        String name=file.getName(),version=entryVersion(file,before),asked=request.optString("version","");
+        if(!asked.isEmpty()&&!version.equals(asked))throw conflict();
+        boolean folder=before.isDirectory();
+        int bundle=bundleType(file,folder);
+        boolean mac=(bundle&BUNDLE_MAC)!=0,ios=(bundle&BUNDLE_IOS)!=0;
+        boolean local=LIBRARY.equals(rootId(path))||DESKTOP.equals(rootId(path))
+                ||DOWNLOADS.equals(rootId(path))||DOCS.equals(rootId(path));
+        DeskRuntimeRegistry.FileType type=new DeskRuntimeRegistry.FileType(name,folder,local,before.size(),
+                folder?DeskRuntimeRegistry.Kind.OTHER:signature(file),ios,mac);
+        DeskRuntimeRegistry.Choice plan=DeskRuntimeRegistry.resolve(type);
+        String key=request.optString("action","");
+        boolean many=plan.actions.size()>1&&!plan.group.isEmpty();
+        DeskRuntimeRegistry.Action selected=plan.selected(!key.isEmpty()?key:many?openModes.getString(plan.group,""):"");
+        if(!key.isEmpty()&&(asked.isEmpty()||selected==null||!key.equals(selected.name())))throw conflict();
+        JSONArray actions=new JSONArray();
+        for(DeskRuntimeRegistry.Action action:plan.actions)
+            actions.put(new JSONObject().put("key",action.name()).put("name",action.title)
+                    .put("platform",action.platform.name()).put("icon",action.icon));
+        JSONObject result=result().put("entry",entry(path,file,before,sharedWrite(),bundle))
+                .put("handlers",actions).put("remember",many).put("warning",plan.warning)
+                .put("selected",selected==null?"":selected.name());
+        if(selected==DeskRuntimeRegistry.Action.IOS_ENTRY||selected==DeskRuntimeRegistry.Action.MAC_ENTRY
+                ||selected==DeskRuntimeRegistry.Action.LINUX_ENTRY){
+            if(before.size()>512)throw invalidLink();
+            DeskRuntimeRegistry.Program program=DeskRuntimeRegistry.Program.match(name,new Document(file).text);
+            if(program==null||program.platform!=selected.platform)throw new Problem("format","This program entry is damaged or unknown.");
+            result.put("program",program.id);
+        }
+        if(!unchanged(before,attrs(resolve(path)))||!version.equals(entryVersion(file,attrs(file))))throw conflict();
+        if(many&&!key.isEmpty()){
+            if(request.optBoolean("remember",false))openModes.edit().putString(plan.group,key).apply();
+            else if(request.optBoolean("forget",false))openModes.edit().remove(plan.group).apply();
+        }
+        return result;
+    }
+
     /** Inspect just the selected revision. Parsers are bounded and never install or execute the input. */
     private JSONObject linuxInfo(String path, String version) throws IOException, JSONException {
         File f = mediaFile(path);
         BasicFileAttributes before = attrs(f);
         if (!entryVersion(f, before).equals(version)) throw conflict();
-        String ext = f.getName().toLowerCase(java.util.Locale.ROOT);
-        boolean deb = ext.endsWith(".deb");
-        if (!deb && !ext.endsWith(".elf") && !ext.endsWith(".appimage")) throw invalid();
+        DeskRuntimeRegistry.Kind kind=signature(f);
+        boolean deb=kind==DeskRuntimeRegistry.Kind.DEB;
+        if(kind==DeskRuntimeRegistry.Kind.GZIP&&f.getName().toLowerCase(Locale.ROOT).endsWith(".apk")){
+            if(!unchanged(before,attrs(resolve(path))))throw conflict();
+            return result().put("info","Gzip archive with an .apk extension\n"+before.size()+
+                    " bytes\n\nThis may be an Alpine Linux package. An Android APK requires a ZIP container. No files were installed or run.");
+        }
+        if(!deb&&kind!=DeskRuntimeRegistry.Kind.ELF)throw new Problem("format","Choose a Debian package or an ELF file.");
         long max = deb ? DeskDeb.MAX_PACKAGE : DeskElf.MAX_BYTES;
         if (before.size() > max)
             throw new Problem("large", "Inspect a Debian package up to 4 MiB or an ARM64 ELF file up to 2 MiB.");
         String info;
+        boolean canRun=false;
         try (InputStream in = Files.newInputStream(f.toPath(), NOFOLLOW_LINKS)) {
             if (deb) {
                 DeskDeb.Report d = DeskDeb.inspect(in);
+                canRun = DeskDebRun.supports(d);
                 info = "Debian package\n" + d.name + "   " + d.version + "   " + d.architecture +
                         "\n" + d.files + " files   " + d.contentBytes + " bytes unpacked\nSHA-256   " + d.sha256;
             } else {
@@ -497,7 +644,23 @@ final class DeskStorage {
         }
         if (!unchanged(before, attrs(resolve(path)))) throw conflict();
         if (info.length() > 720) info = info.substring(0, 719) + "\u2026";
-        return result().put("info", info + "\n\nRead-only inspection. No files were installed or run.");
+        return result().put("canRun",canRun).put("info", info + "\n\nRead-only inspection. No files were installed or run.");
+    }
+
+    /** Copy and verify one explicitly selected version. No path is passed to a process. */
+    DeskDebRun.Job debSnapshot(String path, String version) throws IOException {
+        synchronized (LOCK) {
+            resetWorkspace();
+            File file=mediaFile(path);
+            BasicFileAttributes before=attrs(file);
+            if(version==null||version.isEmpty()||!entryVersion(file,before).equals(version))throw conflict();
+            DeskDebRun.Job job;
+            try(InputStream in=Files.newInputStream(file.toPath(),NOFOLLOW_LINKS)){
+                job=DeskDebRun.prepare(in);
+            }
+            if(!unchanged(before,attrs(resolve(path)))||!version.equals(entryVersion(file,attrs(file))))throw conflict();
+            return job;
+        }
     }
 
     File mediaFile(String path) throws IOException {
@@ -557,18 +720,39 @@ final class DeskStorage {
     }
     private static String entryVersion(File file,BasicFileAttributes a) throws IOException {
         // Do not read document contents just to enumerate a directory.
-        if (a.isRegularFile() && a.size()<=8192 && NOTE_TEXT.matcher(file.getName()).matches())
+        if(a.isRegularFile()&&(a.size()<=8192&&NOTE_TEXT.matcher(file.getName()).matches()
+                ||a.size()<=DeskRuntimeRegistry.DATABASE_LIMIT&&(DeskRuntimeRegistry.databaseName(file.getName())||archiveName(file.getName()))
+                ||a.size()<=TABLE_LOG_LIMIT&&logName(file.getName())))
             return stamp(a)+"-"+noteIdentity(file);
         return stamp(a);
     }
 
-    private static final Pattern NOTE_TEXT=Pattern.compile("(?i).+\\.(txt|md|log|csv)");
+    private static final Pattern NOTE_TEXT=Pattern.compile("(?i).+\\.(txt|md|log|csv|json|sql)");
+    private static final int BUNDLE_IOS=1,BUNDLE_MAC=2;
+    // No plist parsing or directory scans for list rows. This is a format hint only.
+    // Opening rechecks the layout, then the target handler validates the actual bundle.
+    private static int bundleType(File file,boolean directory){
+        if(!directory)return 0;
+        String name=file.getName();
+        if(!name.regionMatches(true,name.length()-4,".app",0,4))return 0;
+        Path root=file.toPath(),contents=root.resolve("Contents");
+        int flags=Files.isRegularFile(root.resolve("Info.plist"),NOFOLLOW_LINKS)?BUNDLE_IOS:0;
+        if(Files.isDirectory(contents,NOFOLLOW_LINKS)&&Files.isRegularFile(contents.resolve("Info.plist"),NOFOLLOW_LINKS))
+            flags|=BUNDLE_MAC;
+        return flags;
+    }
     private JSONObject entry(String path, File file, BasicFileAttributes a, boolean sharedWritable)
             throws JSONException, IOException {
-        return new JSONObject().put("path", path).put("name", label(path)).put("dir", a.isDirectory())
+        return entry(path,file,a,sharedWritable,bundleType(file,a.isDirectory()));
+    }
+    private JSONObject entry(String path, File file, BasicFileAttributes a, boolean sharedWritable,int bundle)
+            throws JSONException, IOException {
+        JSONObject row=new JSONObject().put("path", path).put("name", label(path)).put("dir", a.isDirectory())
                 .put("size", a.isDirectory() ? 0 : a.size()).put("mtime", a.lastModifiedTime().toMillis())
                 .put("version", entryVersion(file,a)).put("writable", writable(file, path, sharedWritable))
                 .put("root", storageRoot(path));
+        if(bundle!=0)row.put("bundle",bundle==BUNDLE_IOS?"IOS":bundle==BUNDLE_MAC?"MACOS":"BOTH");
+        return row;
     }
     private JSONObject entry(String path) throws IOException, JSONException {
         File f = resolve(path);
@@ -719,12 +903,14 @@ final class DeskStorage {
     }
 
     /** Preserve C:/ programs in place. All other results are relative to D:. Never starts a process. */
-    String prepareLaunch(String path) throws IOException {
+    String prepareLaunch(String path) throws IOException {return prepareLaunch(path,null);}
+    String prepareLaunch(String path,String expected) throws IOException {
         synchronized (LOCK) {
             resetWorkspace();
             if (path == null || path.isEmpty()) throw invalid();
             File source = resolve(path);
             BasicFileAttributes before = attrs(source);
+            if(expected!=null&&!expected.equals(entryVersion(source,before)))throw conflict();
             String name = source.getName();
             String lower = name.toLowerCase(Locale.ROOT);
             boolean msi = lower.endsWith(".msi");
@@ -747,6 +933,24 @@ final class DeskStorage {
             if (local) return system ? "C:/" + relative : relative;
             File cached = cachedCopy(source, before, new File(library, ".launch"), msi ? ".msi" : ".exe");
             return ".launch/" + cached.getName();
+        }
+    }
+
+    com.winlator.cmod.aexe.AexeInstaller.Source snapshotAexe(String path) throws IOException {return snapshotAexe(path,null);}
+    com.winlator.cmod.aexe.AexeInstaller.Source snapshotAexe(String path,String expected) throws IOException {
+        synchronized (LOCK) {
+            resetWorkspace();
+            File source=resolve(path);
+            BasicFileAttributes before=attrs(source);
+            if(expected!=null&&!expected.equals(entryVersion(source,before)))throw conflict();
+            if(!before.isRegularFile() || !source.canRead() ||
+                    !com.winlator.cmod.aexe.AexeSet.accepts(source.getName())) throw invalid();
+            com.winlator.cmod.aexe.AexeInstaller.Source result=
+                com.winlator.cmod.aexe.AexeInstaller.capture(owner,source);
+            try {
+                if(!unchanged(before,attrs(resolve(path)))) throw conflict();
+                return result;
+            } catch(IOException | RuntimeException error) {result.close();throw error;}
         }
     }
 
@@ -1233,12 +1437,46 @@ final class DeskStorage {
         return writableFolder(PROGRAMS).toPath();
     }
 
-    private String programGroup(Path index, String stem, String platform, boolean exclusive) throws IOException {
+    /** The shared index is in private D: storage. A missing or changing Wine
+     * prefix, including a read-only C:\Programs, has no effect on this path. */
+    private Path desktopPrograms() throws IOException {
+        Path dir=writableFolder(LIBRARY).toPath(),index=dir.resolve("Programs");
+        checkDestination(LIBRARY,"Programs");
+        try(DirectoryStream<Path> rows=Files.newDirectoryStream(dir)){
+            for(Path row:rows){
+                String s=row.getFileName().toString();
+                if("Programs".equalsIgnoreCase(s)&&!"Programs".equals(s))
+                    throw new Problem("name","A different Programs folder already exists on D:.");
+            }
+        }
+        if(!Files.exists(index,NOFOLLOW_LINKS))Files.createDirectory(index);
+        if(!Files.isDirectory(index,NOFOLLOW_LINKS))throw invalid();
+        return writableFolder(SHARED_PROGRAMS).toPath();
+    }
+
+    private JSONObject programFolders() throws IOException, JSONException {
+        Path index=desktopPrograms();
+        Set<String> reserved=new HashSet<>();
+        try(DirectoryStream<Path> rows=Files.newDirectoryStream(index)){
+            for(Path row:rows)reserved.add(row.getFileName().toString().toLowerCase(Locale.ROOT));
+        }
+        int added=0;
+        for(DeskRuntimeRegistry.Program p:DeskRuntimeRegistry.Program.values()){
+            String group=p.title+" ["+p.group+"]";
+            if(!reserved.add(group.toLowerCase(Locale.ROOT)))continue;
+            String id=programGroup(index,SHARED_PROGRAMS,p.title,p.group,true),name=p.title+p.suffix;
+            write(id+"/"+name,unused(writableFolder(id),name),p.descriptor(),null);
+            added++;
+        }
+        return result().put("path",SHARED_PROGRAMS).put("added",added);
+    }
+
+    private String programGroup(Path index,String prefix,String stem,String platform,boolean exclusive) throws IOException {
         String group = newName(stem + " [" + platform + "]");
         Path folder = index.resolve(group);
         if (exclusive || !Files.exists(folder, NOFOLLOW_LINKS)) Files.createDirectory(folder);
         if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) throw protectedC();
-        return PROGRAMS + "/" + group;
+        return prefix + "/" + group;
     }
 
     private static boolean validPackage(String pkg) {
@@ -1273,7 +1511,7 @@ final class DeskStorage {
         private final Pattern suffix=Pattern.compile(" \\([0-9]{1,4}\\)$");
 
         AndroidIndex() throws IOException {
-            index=programIndex();
+            index=desktopPrograms();
             try(DirectoryStream<Path> entries=Files.newDirectoryStream(index)){
                 for(Path entry:entries)remember(entry.getFileName().toString());
             }
@@ -1290,7 +1528,7 @@ final class DeskStorage {
             if(!validPackage(pkg))throw invalidLink();
             String title=androidTitle(name,pkg);
             for(String stem:candidates.getOrDefault(title,java.util.Collections.emptyList())){
-                String id=PROGRAMS+"/"+stem+ANDROID_GROUP+"/"+stem+".aexe";
+                String id=SHARED_PROGRAMS+"/"+stem+ANDROID_GROUP+"/"+stem+".aexe";
                 try { if(pkg.equals(readAndroidEntry(id)))return id; }
                 catch(IOException unavailable){ /* The name is still reserved. */ }
             }
@@ -1299,7 +1537,7 @@ final class DeskStorage {
                 String stem=n==1?title:title+" ("+n+")",dir=stem+ANDROID_GROUP;
                 if(occupied.contains(dir.toLowerCase(Locale.ROOT)))continue;
                 try{
-                    String group=programGroup(index,stem,"Android",true);
+                    String group=programGroup(index,SHARED_PROGRAMS,stem,"Android",true);
                     remember(dir);
                     String filename=stem+".aexe",id=group+"/"+filename;
                     write(id,unused(writableFolder(group),filename),json,null);
@@ -1334,9 +1572,14 @@ final class DeskStorage {
     }
 
     /** A copied entry is still data. The launch bridge must recheck LAUNCHER visibility. */
-    String androidPackage(String path) throws IOException {
+    String androidPackage(String path) throws IOException {return androidPackage(path,null);}
+    String androidPackage(String path,String expected) throws IOException {
         synchronized (LOCK) {
             resetWorkspace();
+            if(expected!=null){
+                File source=resolve(path);
+                if(!expected.equals(entryVersion(source,attrs(source))))throw conflict();
+            }
             return readAndroidEntry(path);
         }
     }
@@ -1407,7 +1650,9 @@ final class DeskStorage {
         String json = new JSONObject().put("version", 1).put("kind", kind).put("target", target)
                 .put("icon", icon).put("platform", platform).toString();
         if (path.isEmpty()) path = DESKTOP;
-        if (path.equals("programs")) path = programGroup(programIndex(), stem, platform, false);
+        if(path.equals("catalog")||path.equals("programs")&&!"Windows".equals(platform))
+            path=programGroup(desktopPrograms(),SHARED_PROGRAMS,stem,platform,false);
+        else if(path.equals("programs"))path=programGroup(programIndex(),PROGRAMS,stem,platform,false);
         File dir = writableFolder(path);
         for (int i = 1; i <= 1000; i++) {
             String candidate = i == 1 ? name : stem + " (" + i + ").wdl";
@@ -1428,6 +1673,8 @@ final class DeskStorage {
         String path = request.optString("path", "");
         String name = request.optString("name", "");
         switch (op) {
+            case "openPlan": return openPlan(request,path);
+            case "programFolders": return programFolders();
             case "roots": return roots();
             case "list": return list(path, request.optInt("offset", 0), request.optInt("limit", 1024));
             case "shortcut": return shortcut(request, path, name);

@@ -16,9 +16,13 @@ final class Display {
     final double px,py;
     Display() {this(-1,0,0);}
     Display(int phase,double px,double py) {this(phase,px,py,WIDTH,HEIGHT);}
-    Display(int phase,double px,double py,int w,int h) {
+    final boolean borrowed;
+    Display(int phase,double px,double py,int w,int h) {this(phase,px,py,w,h,null);}
+    Display(int phase,double px,double py,int w,int h,int[] buffer) {
+        borrowed=buffer!=null;
+        require(!borrowed || buffer.length==w*h,"FRAME_SIZE");
         this.phase=phase;this.px=px;this.py=py;
-        width=w;height=h;pixels=new int[w*h];
+        width=w;height=h;pixels=borrowed?buffer:new int[w*h];
     }
     boolean hasTouch() {return phase>=0;}
     private int color=0xff000000;
@@ -30,6 +34,7 @@ final class Display {
     final int[] pixels;
     final Map<String,String> labels=new LinkedHashMap<>();
     final Map<String,String> fields=new LinkedHashMap<>();
+    java.util.List<Control> controls=java.util.Collections.emptyList();
     String activeField;
     boolean inputLimited;
     final Map<String,Integer> counts=new LinkedHashMap<>();

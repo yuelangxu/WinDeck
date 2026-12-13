@@ -5,7 +5,16 @@ import static dev.windeck.mac.Fault.check;
 
 /** Immutable single-editor checkpoint. Contains document text, never a host path or stream. */
 public final class DocumentState {
-    public enum Outcome { NONE, OPENED, SAVED, CANCELLED, DENIED, FAILED, INVALID_TEXT }
+    public enum Outcome { NONE, OPENED, SAVED, CANCELLED, DENIED, FAILED, INVALID_TEXT, INVALID_DATA, EXPORTED }
+    /** Operation progress also available to windows that have only read-only previews. */
+    public static final class Receipt {
+        public final DocumentRequest.Kind operation;
+        public final Outcome outcome;
+        public final int completions;
+        Receipt(DocumentBridge bridge){
+            operation=bridge.operation;outcome=bridge.outcome;completions=bridge.completions;
+        }
+    }
     public final int editorId, version, completions, editsRemaining, actionsRemaining;
     public final String text;
     public final boolean dirty;

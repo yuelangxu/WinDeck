@@ -34,7 +34,7 @@ public final class DeskIos extends Fragment {
                DocumentsContract.isTreeUri(tree)&&FOLDER.equals(DocumentsContract.getTreeDocumentId(tree));
     }
     static void inspect(Activity owner,DeskWeb web,DeskStorage storage,String path,int seq){
-        DeckEngine.work.execute(()->{
+        DeskWorkers.IOS.execute(()->{
             try{
                 boolean directory=path.endsWith(".app");
                 File ipa=directory?null:source(storage,path);
@@ -114,7 +114,7 @@ public final class DeskIos extends Fragment {
     private static void transfer(Context owner,DeskWeb web,DeskStorage storage,String path,int seq,Uri tree){
         Context app=owner.getApplicationContext();
         web.iosNotice(seq,"Checking the package and touchHLE library…",false);
-        DeckEngine.work.execute(()->{
+        DeskWorkers.IOS.execute(()->{
             File tmp=null;Uri created=null;
             ContentResolver cr=app.getContentResolver();String message;boolean ok=false;
             try{
